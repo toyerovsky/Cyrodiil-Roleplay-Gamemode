@@ -14,6 +14,7 @@ internal sealed class FishingLine(Func<double> roll)
     private readonly Queue<long> _nibbles = new();
     private readonly PacedInput<bool> _reel = new(false);
     private readonly PacedInput<int> _lean = new(0);
+    private readonly PacedInput<bool> _woundUp = new(false);
     private LineCast? _cast;
     private long _biteAtMs;
     private long? _approachAtMs;
@@ -28,6 +29,7 @@ internal sealed class FishingLine(Func<double> roll)
     private long _lastTickMs;
     private long _nextPullAtMs;
     private long _pullSinceMs;
+    private FishPull? _coming;
     private long _hookedAtMs;
     private bool _reeled;
     private bool _jolted;
@@ -48,9 +50,16 @@ internal sealed class FishingLine(Func<double> roll)
 
     public FishPull Pull { get; private set; } = FishPull.Rest;
 
+    // The run the fish is about to turn to, null while none is coming. A spent fish makes none.
+    public FishPull? Coming =>
+        Stage == FishingStage.Fight && Stamina > 0 && _coming is { } pull && pull != Pull && pull != FishPull.Rest ? pull : null;
+
     public bool Reeling => _reel.Value;
 
     public int Lean => _lean.Value;
+
+    // The rod is drawn back for the cast: Space is held to charge it.
+    public bool IsWoundUp => Stage == FishingStage.Aim && _woundUp.Value;
 
     // How near a line slack now is to throwing the hook, 0 to 1.
     public double SlackShare => Tension <= FishFightRules.SlackFrom ? Math.Min(1.0, (double)_slackMs / Ms(FishFightRules.SlackLoses)) : 0;
@@ -87,6 +96,7 @@ internal sealed class FishingLine(Func<double> roll)
         _provoked = false;
         _reel.Reset(false);
         _lean.Reset(0);
+        _woundUp.Reset(false);
         ScheduleFish(now, FishingRules.ApproachSoonest);
         return LineChange.Cast;
     }
@@ -137,6 +147,11 @@ internal sealed class FishingLine(Func<double> roll)
 
     public LineChange Release(long now) => Stage == FishingStage.Fight ? Hold(_reel, now, false) : LineChange.None;
 
+    public LineChange WindUp(long now, bool up) => Stage == FishingStage.Aim ? Hold(_woundUp, now, up) : LineChange.None;
+
+    // A cast that was refused throws nothing: the rod comes down.
+    public void Unwind() => _woundUp.Reset(false);
+
     // -1 to the left, 0 straight, 1 to the right, from the bite on: the rod may already lean as the fish is hooked.
     public LineChange LeanTo(long now, int lean)
     {
@@ -162,8 +177,14 @@ internal sealed class FishingLine(Func<double> roll)
         FishingStage.Bite => now - _biteAtMs > Ms(StrikeWindow + FishingRules.StrikeLatency) ? Lose(now, LineChange.LostLate) : LineChange.None,
         FishingStage.Fight => Fight(now),
         FishingStage.Rest => now >= _readyAtMs ? Ready() : LineChange.None,
-        FishingStage.Aim => LineChange.None,
+        FishingStage.Aim => Aim(now),
     };
+
+    private LineChange Aim(long now)
+    {
+        _woundUp.Settle(now);
+        return LineChange.None;
+    }
 
     private LineChange WaitOn(long now)
     {
@@ -207,6 +228,7 @@ internal sealed class FishingLine(Func<double> roll)
         _reel.Reset(false);
         _reeled = false;
         _jolted = false;
+        _coming = null;
         _hookedAtMs = now;
         _lastTickMs = now;
         _nextPullAtMs = now;
@@ -236,7 +258,16 @@ internal sealed class FishingLine(Func<double> roll)
         if (now - _hookedAtMs > Ms(FishFightRules.LongestFight))
             return Lose(now, LineChange.LostSlack);
 
-        var turned = now >= _nextPullAtMs ? Turn(now, NextPull()) : LineChange.Fought;
+        var turned = LineChange.Fought;
+        if (now >= _nextPullAtMs)
+            turned = Turn(now, _coming is { } told && Stamina > 0 ? told : NextPull());
+        else if (_coming is null && now >= _nextPullAtMs - Ms(FishFightRules.TurnTell))
+        {
+            _coming = NextPull();
+            if (Coming is not null)
+                turned = LineChange.Stirred;
+        }
+
         _reel.Settle(now);
         _lean.Settle(now);
         Jolt(now);
@@ -250,7 +281,7 @@ internal sealed class FishingLine(Func<double> roll)
                 return outcome;
         }
 
-        return turned == LineChange.Fought && Pull != pullBefore ? LineChange.Turned : turned;
+        return turned is (LineChange.Fought or LineChange.Stirred) && Pull != pullBefore ? LineChange.Turned : turned;
     }
 
     // A press of the reel into a run jerks the line, so tapping the reel through a run strains it as holding does.
@@ -407,13 +438,14 @@ internal sealed class FishingLine(Func<double> roll)
 
     private void Drift(double seconds)
     {
+        var most = FishFightRules.DriftMostAt(DistanceCm);
         var toward = Pull switch
         {
-            FishPull.Left => -FishFightRules.DriftMost,
-            FishPull.Right => FishFightRules.DriftMost,
+            FishPull.Left => -most,
+            FishPull.Right => most,
             FishPull.Away or FishPull.Rest => 0,
         };
-        var speed = toward == 0 ? FishFightRules.DriftBack : FishFightRules.DriftSpeed;
+        var speed = most / (toward == 0 ? FishFightRules.DriftBackSeconds : FishFightRules.DriftSeconds);
         var step = speed * seconds;
         DriftCm = Math.Abs(toward - DriftCm) <= step ? toward : DriftCm + Math.Sign(toward - DriftCm) * step;
     }
@@ -445,6 +477,7 @@ internal sealed class FishingLine(Func<double> roll)
             _pullSinceMs = now;
         if (pull == FishPull.Rest)
             _jolted = false;
+        _coming = null;
         Pull = pull;
         var jumped = pull != FishPull.Rest && roll() < fight.Jumpiness;
         _nextPullAtMs = now + (long)(MsPerSecond * (fight.ChangeSoonestSeconds + (fight.ChangeLatestSeconds - fight.ChangeSoonestSeconds) * roll()));
@@ -530,6 +563,7 @@ internal sealed class FishingLine(Func<double> roll)
     private LineChange Ready()
     {
         Stage = FishingStage.Aim;
+        _woundUp.Reset(false);
         _showing = false;
         Tension = 0;
         Stamina = 0;

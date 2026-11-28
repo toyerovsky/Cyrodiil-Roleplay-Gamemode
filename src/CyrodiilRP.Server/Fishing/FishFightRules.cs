@@ -85,10 +85,17 @@ internal static class FishFightRules
     public const double RestSpent = 0.65;
     public const double AwayShare = 0.3;
 
-    // How far aside a run drags the float, and how fast it goes and comes back. Centimetres.
+    // The fish's next turn to a run is decided and told this long before it comes.
+    public static readonly TimeSpan TurnTell = TimeSpan.FromMilliseconds(450);
+
+    // A run drags the float aside by this share of the fish's distance, this far at the least (centimetres), there
+    // and back in these seconds.
     public const double DriftMost = 300;
-    public const double DriftSpeed = 150;
-    public const double DriftBack = 100;
+    public const double DriftShare = 0.3;
+    public const double DriftSeconds = 1.5;
+    public const double DriftBackSeconds = 2.5;
+
+    public static double DriftMostAt(double distanceCm) => Math.Max(DriftMost, DriftShare * distanceCm);
 
     // The feel of a fish by its strength x size.
     public const double FairFrom = 0.3;
@@ -101,7 +108,8 @@ internal static class FishFightRules
     // The tension each bend of the rod starts at. A bend holds until the tension passed its edge by BendHolds.
     public const int MostBend = FishingGear.MostBend;
     public const double BendHolds = 0.03;
-    private static readonly double[] BendFrom = [TiringFrom, 0.3, 0.45, 0.62, TensionWarn];
+    private static readonly double[] BendFrom = [0.05, 0.2, 0.4, 0.6, TensionWarn];
+    public const int BiteBend = 2;
 
     public static int BendOf(double tension, int before)
     {

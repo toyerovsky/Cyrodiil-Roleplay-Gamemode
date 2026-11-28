@@ -17,7 +17,7 @@ const LINE = {
   skill: { level: 7, xp: 40, xpNext: 62 },
   outcome: null,
 };
-const FIGHT = { tension: 0.42, tensionWarn: 0.8, stamina: 0.7, distanceCm: 640, pull: "Left", lean: 1, reeling: false, slack: 0, feel: "Fair" };
+const FIGHT = { tension: 0.42, tensionWarn: 0.8, stamina: 0.7, distanceCm: 640, pull: "Left", coming: null, lean: 1, reeling: false, slack: 0, feel: "Fair" };
 const NOTHING = { species: null, name: null, lengthCm: 0, grams: 0, trophy: false, record: false, xp: 0, levelUp: null, rare: false, rod: null, baitLost: false, releaseXp: 0 };
 const CALM = { count: 0, last: "None", calmInMs: 0, spent: false };
 const waiting = (line = {}) => ({ ...LINE, stage: "Waiting", twitch: CALM, ...line });
@@ -25,36 +25,31 @@ const fighting = (fight, line = {}) => ({ ...LINE, stage: "Fight", bites: 1, fig
 const resting = (outcome, line = {}) => ({ ...LINE, stage: "Rest", bites: 1, outcome: { number: 1, ...NOTHING, ...outcome }, ...line });
 const lost = (kind, outcome = {}, line = {}) => resting({ kind, ...outcome }, line);
 
-// "": the line is in, the cast would land at the mark. #charging: Space held, the power swings. #waiting, #nibble,
-// #bite: the float in calm water, a fish testing the bait, the strike's window. #twitch: the bait twitched, which drew
-// the fish, the water troubled for a while. #troubled: the water still troubled, long enough to look at. #spooked: a
-// twitch that made the fish bolt, the float pulled all the way in. #run: a run to the left, not answered yet. #fight:
-// the same, the rod leant against it. #force: reeling into that run, the rod upright. #strain: leant with the run and
-// reeling into it, the line in the red. #wrongway: the rod leant the way the fish runs. #dive: a dive far out.
-// #forcedive: reeling into the dive, the line in the red. #rest: a tired fish
-// close in, reeled. #slack: the line gone slack on a resting fish. #monster: a monster on the master rod. #caught: a trophy pike,
-// which may be let go. #released: the pike let go. #rare: an Emperor's golden carp, a record and a level reached, which
-// may be let go. #found: a pearl. #lostearly, #lostnibble, #lostlate,
-// #snapped, #slipped, #runaway: each way a fish gets away, #snapped and #runaway costing the rod and the lure.
-// #nobait: waiting with no bait on a damaged rod.
+// Anchors put the float under the middle of the picture, as the game's camera has it. #coming: a run coming, hands
+// free. #comingheld, #comingdive: a run and a dive coming while Space reels. #comingturn: a run answered, the other one
+// coming.
+const twitched = (last, spent = false) => [waiting(), waiting({ twitch: { count: 1, last, calmInMs: 3500, spent } })];
 const SCENARIOS = {
-  "": { views: [LINE], anchor: [0.52, 0.47] },
-  charging: { views: [LINE], anchor: [0.52, 0.47], charge: true },
-  waiting: { views: [waiting()], anchor: [0.5, 0.45] },
-  nibble: { views: [waiting(), waiting({ nibbles: 1 })], anchor: [0.5, 0.45] },
-  twitch: { views: [waiting(), waiting({ twitch: { count: 1, last: "Drew", calmInMs: 3500, spent: false } })], anchor: [0.5, 0.46] },
-  spooked: { views: [waiting(), waiting({ twitch: { count: 1, last: "Spooked", calmInMs: 3500, spent: true } })], anchor: [0.5, 0.52] },
-  troubled: { views: [waiting({ twitch: { count: 1, last: "Drew", calmInMs: 60000, spent: false } })], anchor: [0.5, 0.46] },
-  bite: { views: [{ ...LINE, stage: "Bite", nibbles: 2, bites: 1 }], anchor: [0.5, 0.45] },
-  run: { views: [fighting({ lean: 0 })], anchor: [0.47, 0.46] },
-  fight: { views: [fighting({})], anchor: [0.47, 0.46] },
-  force: { views: [fighting({ lean: 0, reeling: true, tension: 0.71, distanceCm: 590 })], anchor: [0.47, 0.46] },
-  strain: { views: [fighting({ pull: "Right", lean: 1, reeling: true, tension: 0.88, stamina: 0.62, feel: "Heavy", distanceCm: 910 })], anchor: [0.56, 0.45] },
-  wrongway: { views: [fighting({ pull: "Left", lean: -1, tension: 0.66, stamina: 0.81, distanceCm: 720 })], anchor: [0.45, 0.46] },
-  dive: { views: [fighting({ pull: "Away", lean: 0, tension: 0.55, stamina: 0.5, distanceCm: 1240 })], anchor: [0.5, 0.41] },
-  forcedive: { views: [fighting({ pull: "Away", lean: 0, reeling: true, tension: 0.86, stamina: 0.5, distanceCm: 1180 })], anchor: [0.5, 0.41] },
-  rest: { views: [fighting({ pull: "Rest", lean: 0, reeling: true, tension: 0.3, stamina: 0.22, distanceCm: 210, feel: "Small" })], anchor: [0.49, 0.55] },
-  slack: { views: [fighting({ pull: "Rest", lean: 0, tension: 0.03, slack: 0.6, stamina: 0.8 })], anchor: [0.44, 0.47] },
+  "": { views: [LINE], anchor: [0.52, 0.58] },
+  charging: { views: [LINE], anchor: [0.52, 0.58], charge: true },
+  waiting: { views: [waiting()], anchor: [0.5, 0.6] },
+  nibble: { views: [waiting(), waiting({ nibbles: 1 })], anchor: [0.5, 0.6] },
+  troubled: { views: [waiting({ twitch: { count: 1, last: "Drew", calmInMs: 60000, spent: false } })], anchor: [0.5, 0.61] },
+  twitch: { views: twitched("Drew"), anchor: [0.5, 0.61] },
+  provoked: { views: twitched("Provoked"), anchor: [0.5, 0.61] },
+  toosoon: { views: twitched("Troubled"), anchor: [0.5, 0.61] },
+  spooked: { views: twitched("Spooked", true), anchor: [0.5, 0.66] },
+  bite: { views: [{ ...LINE, stage: "Bite", nibbles: 2, bites: 1 }], anchor: [0.5, 0.6] },
+  run: { views: [fighting({ lean: 0 })], anchor: [0.47, 0.6] },
+  fight: { views: [fighting({})], anchor: [0.47, 0.6] },
+  wrongway: { views: [fighting({ pull: "Left", lean: -1, tension: 0.66, stamina: 0.81, distanceCm: 720 })], anchor: [0.45, 0.62] },
+  force: { views: [fighting({ lean: 0, reeling: true, tension: 0.71, distanceCm: 590 })], anchor: [0.47, 0.68] },
+  strain: { views: [fighting({ pull: "Right", lean: 1, reeling: true, tension: 0.88, stamina: 0.62, feel: "Heavy", distanceCm: 910 })], anchor: [0.56, 0.6] },
+  dive: { views: [fighting({ pull: "Away", lean: 0, tension: 0.55, stamina: 0.5, distanceCm: 1240 })], anchor: [0.5, 0.56] },
+  forcedive: { views: [fighting({ pull: "Away", lean: 0, reeling: true, tension: 0.86, stamina: 0.5, distanceCm: 1180 })], anchor: [0.5, 0.7] },
+  reel: { views: [fighting({ pull: "Rest", lean: 0, tension: 0.2, stamina: 0.45, distanceCm: 480 })], anchor: [0.52, 0.64] },
+  rest: { views: [fighting({ pull: "Rest", lean: 0, reeling: true, tension: 0.3, stamina: 0.22, distanceCm: 210, feel: "Small" })], anchor: [0.49, 0.7] },
+  slack: { views: [fighting({ pull: "Rest", lean: 0, tension: 0.03, slack: 0.6, stamina: 0.8 })], anchor: [0.44, 0.66] },
   monster: {
     views: [
       fighting(
@@ -62,8 +57,12 @@ const SCENARIOS = {
         { rod: { name: "Master Fishing Rod", tier: "Master", condition: "Good", reachCm: 1300 }, bait: { kind: "Lure", name: "Spoon Lure", count: 1 }, skill: { level: 52, xp: 118, xpNext: 332 } },
       ),
     ],
-    anchor: [0.58, 0.43],
+    anchor: [0.58, 0.58],
   },
+  coming: { views: [fighting({ pull: "Rest", coming: "Right", lean: 0, tension: 0.2, stamina: 0.45, distanceCm: 480 })], anchor: [0.52, 0.64] },
+  comingheld: { views: [fighting({ pull: "Rest", coming: "Left", lean: 0, reeling: true, tension: 0.34, stamina: 0.45, distanceCm: 430 })], anchor: [0.5, 0.66] },
+  comingdive: { views: [fighting({ pull: "Rest", coming: "Away", lean: 0, reeling: true, tension: 0.34, stamina: 0.6, distanceCm: 430 })], anchor: [0.5, 0.62] },
+  comingturn: { views: [fighting({ coming: "Right", tension: 0.5 })], anchor: [0.5, 0.6] },
   caught: { views: [resting({ kind: "Caught", species: "Pike", name: "Pike", lengthCm: 84, grams: 4446, trophy: true, xp: 31, releaseXp: 10 })], anchor: null },
   released: { views: [resting({ kind: "Released", species: "Pike", name: "Pike", lengthCm: 84, grams: 4446, trophy: true, xp: 41 })], anchor: null },
   rare: {
@@ -85,7 +84,7 @@ const SCENARIOS = {
   },
   slipped: { views: [lost("LostSlack", { species: "Trout", name: "Colovian Trout" })], anchor: null },
   runaway: { views: [lost("LostRunaway", { species: "Longfin", name: "Abecean Longfin", rod: "Broken", baitLost: true })], anchor: null },
-  nobait: { views: [waiting({ bait: null, rod: DAMAGED_ROD })], anchor: [0.5, 0.45] },
+  nobait: { views: [waiting({ bait: null, rod: DAMAGED_ROD })], anchor: [0.5, 0.6] },
 };
 
 export function pretendGame(readym) {

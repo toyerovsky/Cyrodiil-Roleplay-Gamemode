@@ -33,6 +33,9 @@ internal enum LineChange
     // The fight went on: the tension, the fish's stamina or its distance changed.
     Fought,
 
+    // The fish is about to turn to a run.
+    Stirred,
+
     // The fish turned to another pull.
     Turned,
 

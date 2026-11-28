@@ -321,7 +321,7 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     public event Action<int, Vector3>? AnglerCasted;
 
-    public event Action<int, int, bool>? AnglerRodBent;
+    public event Action<int, int, bool, int, bool>? AnglerRodBent;
 
     public event Action<int, string, Vector3, float, int>? FishingFishMoved;
 
@@ -337,7 +337,7 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     public event Action<int>? FishingFloatGone;
 
-    public event Action<string, Vector3>? FishingSplashed;
+    public event Action<int, string, Vector3>? FishingSplashed;
 
     partial void OnFishingLook(float reach) => FishingLookAsked?.Invoke(reach);
 
@@ -351,7 +351,8 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     partial void OnAnglerShown(int angler, bool fishing, string rod) => AnglerShown?.Invoke(angler, fishing, rod);
 
-    partial void OnAnglerRod(int angler, int bend, bool reeling) => AnglerRodBent?.Invoke(angler, bend, reeling);
+    partial void OnAnglerRod(int angler, int bend, bool reeling, int lean, bool woundUp) =>
+        AnglerRodBent?.Invoke(angler, bend, reeling, lean, woundUp);
 
     partial void OnAnglerCast(int angler, float x, float y, float z) => AnglerCasted?.Invoke(angler, new Vector3(x, y, z));
 
@@ -370,7 +371,8 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     partial void OnFishingFloatGone(int angler) => FishingFloatGone?.Invoke(angler);
 
-    partial void OnFishingSplash(string kind, float x, float y, float z) => FishingSplashed?.Invoke(kind, new Vector3(x, y, z));
+    partial void OnFishingSplash(int angler, string kind, float x, float y, float z) =>
+        FishingSplashed?.Invoke(angler, kind, new Vector3(x, y, z));
 
     public event Action<string, long[], float[]>? PlotsArrived;
 

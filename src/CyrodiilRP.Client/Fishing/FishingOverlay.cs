@@ -263,10 +263,11 @@ internal sealed partial class FishingOverlay(
         if (_fishing is not { } fishing)
             return;
 
-        // Without a character nothing is read, and the key taken from the game goes back to it.
+        // Without a character nothing is read, the key taken from the game goes back to it and the line falls quiet.
         if (players.LocalMainCharacter is not { } me)
         {
             KeepReleaseKey(wanted: false);
+            cues.Keep(null, Vector3.Zero, Time.Elapsed);
             return;
         }
 
@@ -363,6 +364,7 @@ internal sealed partial class FishingOverlay(
             if (!keysFree)
             {
                 TellCharge(charging: false);
+                rpc.SendFishingWindUp(false);
                 return fishing with { ChargeFrom = null };
             }
 
@@ -373,6 +375,7 @@ internal sealed partial class FishingOverlay(
             return fishing;
 
         TellCharge(charging: true);
+        rpc.SendFishingWindUp(true);
         return fishing with { ChargeFrom = now };
     }
 
@@ -380,12 +383,12 @@ internal sealed partial class FishingOverlay(
     {
         TellCharge(charging: false);
         var thrown = fishing with { ChargeFrom = null };
-        if (fishing.AimYaw is not { } yaw)
-            return thrown;
-
         var distance = CastFlight.Distance(FishingCharge.PowerAt(Math.Max(0f, heldSeconds)), fishing.Reach);
-        if ((FindLanding(fishing.Stand, yaw, distance, fishing.Reach, fishing.WaterZ) ?? fishing.AimAt) is not { } landing)
+        if (fishing.AimYaw is not { } yaw || (FindLanding(fishing.Stand, yaw, distance, fishing.Reach, fishing.WaterZ) ?? fishing.AimAt) is not { } landing)
+        {
+            rpc.SendFishingWindUp(false);
             return thrown;
+        }
 
         rpc.SendFishingCast(landing.X, landing.Y, landing.Z, FindNearestWater(fishing, yaw, landing));
         return thrown with { Aiming = false, SpaceSent = false };

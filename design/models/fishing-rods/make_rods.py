@@ -421,14 +421,16 @@ def centrepin(prefix, at, radius, width, wood_material, rim_material, line_mater
                        center=(0, at.y, at.z)))
     parts.append(ring(f"{prefix}_rimb", (x0 - half - flange * 0.5, at.y, at.z), radius, 0.0017, rim_material, axis="X"))
     parts.append(ring(f"{prefix}_rimf", (x0 + half + flange * 0.5, at.y, at.z), radius, 0.0017, rim_material, axis="X"))
-    parts.append(lathe(f"{prefix}_axle", [(x0 - half - flange - 0.004, 0.0), (x0 - half - flange - 0.004, 0.007), (x0 + half + flange + 0.005, 0.007),
-                                         (x0 + half + flange + 0.006, 0.0)], rim_material, segments=16, axis="X", center=(0, at.y, at.z)))
+    # The handle's face is the -X one, the angler's left with the reel under the rod: the left hand turns it.
+    face = x0 - half - flange
+    parts.append(lathe(f"{prefix}_axle", [(face - 0.006, 0.0), (face - 0.005, 0.007), (x0 + half + flange + 0.004, 0.007),
+                                         (x0 + half + flange + 0.004, 0.0)], rim_material, segments=16, axis="X", center=(0, at.y, at.z)))
     for index in range(spokes):
         a = 2 * math.pi * index / spokes
-        mid = Vector((x0 + half + flange + 0.0006, at.y + math.cos(a) * radius * 0.5, at.z + math.sin(a) * radius * 0.5))
+        mid = Vector((face - 0.0006, at.y + math.cos(a) * radius * 0.5, at.z + math.sin(a) * radius * 0.5))
         parts.append(box(f"{prefix}_spoke{index}", mid, (0.0012, radius * 0.75, 0.004), rim_material, rotation=(a, 0, 0)))
-    knob_at = Vector((x0 + half + flange, at.y + radius * 0.62, at.z))
-    parts.append(lathe(f"{prefix}_knob", [(0.0, 0.0028), (0.006, 0.0028), (0.007, 0.0045), (0.022, 0.005), (0.024, 0.0042), (0.025, 0.0)],
+    knob_at = Vector((face, at.y + radius * 0.62, at.z))
+    parts.append(lathe(f"{prefix}_knob", [(-0.025, 0.0), (-0.024, 0.0042), (-0.022, 0.005), (-0.007, 0.0045), (-0.006, 0.0028), (0.0, 0.0028)],
                        handle_material, segments=14, axis="X", center=knob_at))
     return parts
 

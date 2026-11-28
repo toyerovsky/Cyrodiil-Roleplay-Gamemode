@@ -23,7 +23,6 @@
   "fishing.bait.chosen": "You will fish with {bait}.",
   "fishing.bait.bare": "You will fish with a bare hook.",
   "fishing.bait.none_carried": "You carry no bait.",
-  "fishing.bait.out": "You have no {bait} left, so you cast with a bare hook.",
   "fishing.landed": "* {name} lands {fish}, {length} cm.",
   "fishing.landed_trophy": "* {name} lands {fish}, a trophy of {length} cm!",
   "fishing.released": "* {name} lets {fish} go, back into the water.",

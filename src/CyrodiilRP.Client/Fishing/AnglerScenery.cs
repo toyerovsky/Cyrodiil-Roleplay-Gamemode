@@ -8,8 +8,8 @@ using ReadyM.SDK.Attributes;
 
 namespace CyrodiilRP.Client.Fishing;
 
-// Every angler this player sees, themselves included: the rod of its grade in the hand, bent under the line, and the
-// staff's poses, the cast's swing and the float's flight, the float bobbing on the water and the line to it, the fish
+// Every angler this player sees, themselves included: the rod of its grade in the hand, bent under the line, the
+// angler's poses, the cast's swing and the float's flight, the float bobbing on the water and the line to it, the fish
 // under it and the small fish round it, the catch held up, and the splashes seen and heard here. The game has no fishing
 // rod: its staves stand for one.
 [Service]
@@ -29,8 +29,8 @@ internal sealed partial class AnglerScenery(
     private readonly Dictionary<int, AnglerScene> _anglers = [];
     private readonly Dictionary<RodLook, HeldRod> _heldRods = [];
     private bool _castSplashTold;
-    // Set once this game played the fight's own pose where it could not play the mode's reeling one.
-    private bool _reelingMissing;
+    // The game's set from the first time this game played the game's animation where it could not play the mode's.
+    private AnglerAnimationSet _set = AnglerAnimationSet.Mode;
 
     private void Start()
     {
@@ -81,7 +81,7 @@ internal sealed partial class AnglerScenery(
 
         if (!_anglers.TryGetValue(angler, out var scene))
         {
-            _anglers[angler] = new AnglerScene(tier, Bend: 0, Reeling: false, Rod: null, Held: null, RodRetryAt: 0f, AnglerPose.Holding, PoseSince: Time.Elapsed,
+            _anglers[angler] = new AnglerScene(tier, Bend: 0, Reeling: false, AnglerPoses.LeanNone, Rod: null, Held: null, RodRetryAt: 0f, AnglerPose.Holding, PoseSince: Time.Elapsed,
                 PosePlayed: false, PoseNextAt: 0f, Cast: null, Float: null, Line: null, Fish: null, Shoal: null, Show: null);
             return;
         }
@@ -90,21 +90,22 @@ internal sealed partial class AnglerScenery(
             _anglers[angler] = scene with { Tier = tier };
     }
 
-    // A fighting angler who takes up or lets go of the reel changes pose at once.
-    private void OnRodBent(int angler, int bend, bool reeling)
+    // An angler whose animation changes with the reel, the lean or the wind-up plays the new one at once.
+    private void OnRodBent(int angler, int bend, bool reeling, int lean, bool woundUp)
     {
-        if (bend is < 0 or > FishingGear.MostBend)
+        if (bend is < 0 or > FishingGear.MostBend || lean is < AnglerPoses.LeanLeft or > AnglerPoses.LeanRight)
         {
-            logger.LogWarning("The server bent a rod {Bend}, which is no way this game bends one.", bend);
+            logger.LogWarning("The server bent a rod {Bend} and leant it {Lean}, which is no way this game holds one.", bend, lean);
             return;
         }
 
         if (!_anglers.TryGetValue(angler, out var scene))
             return;
 
-        var next = scene with { Bend = bend, Reeling = reeling };
-        var changesPose = reeling != scene.Reeling && scene.Pose == AnglerPose.Fighting && !_reelingMissing;
-        _anglers[angler] = changesPose ? next with { PoseNextAt = 0f } : next;
+        var now = Time.Elapsed;
+        var pose = AnglerPoses.WindUp(scene.Pose, woundUp);
+        var next = (pose == scene.Pose ? scene : Pose(scene, pose, now)) with { Bend = bend, Reeling = reeling, Lean = lean };
+        _anglers[angler] = ClipOf(next) == ClipOf(scene) ? next : next with { PoseNextAt = 0f };
     }
 
     private void OnCast(int angler, Vector3 at)
@@ -117,9 +118,10 @@ internal sealed partial class AnglerScenery(
             ? character.Position + FishingShot.Forward(character.Rotation) * AnglerLooks.ReleaseAhead + new Vector3(0f, 0f, AnglerLooks.ReleaseUp)
             : at;
         var distance = Vector2.Distance(new Vector2(from.X, from.Y), new Vector2(at.X, at.Y));
-        var flies = now + AnglerLooks.ReleaseSeconds;
+        var swing = AnglerPoses.CastFrom(scene.Pose, now - scene.PoseSince);
+        var flies = now + AnglerPoses.ReleaseSecondsOf(_set, swing);
         var cast = new CastScene(from, at, CastFlight.Rise(distance), flies, flies + CastFlight.Seconds(distance), Flying: false);
-        _anglers[angler] = Pose(Scatter(RemoveFish(RemoveFloat(scene)), now) with { Cast = cast }, AnglerPose.Casting, now);
+        _anglers[angler] = Pose(Scatter(RemoveFish(RemoveFloat(scene)), now) with { Cast = cast }, swing, now);
     }
 
     // While the float flies the server's word on it waits for the landing. A float seen first here, on coming near the
@@ -174,7 +176,7 @@ internal sealed partial class AnglerScenery(
         };
     }
 
-    private void OnSplashed(string kind, Vector3 at)
+    private void OnSplashed(int angler, string kind, Vector3 at)
     {
         if (!Enum.TryParse<FishingSplashKind>(kind, out var splash) || !Enum.IsDefined(splash))
         {
@@ -182,17 +184,21 @@ internal sealed partial class AnglerScenery(
             return;
         }
 
+        if (splash == FishingSplashKind.Twitch && _anglers.TryGetValue(angler, out var scene)
+            && AnglerPoses.Twitch(_set, scene.Pose) == AnglerPose.Twitching)
+            _anglers[angler] = Pose(scene, AnglerPose.Twitching, Time.Elapsed);
+
         var look = splash switch
         {
             FishingSplashKind.Cast => null,
-            FishingSplashKind.Nibble => new SplashLook(AnglerLooks.Plop, AnglerLooks.NibbleScale, AnglerLooks.SplashSound, Ripples: true),
-            FishingSplashKind.Twitch => new SplashLook(AnglerLooks.Plop, AnglerLooks.TwitchScale, AnglerLooks.SplashSound, Ripples: true),
-            FishingSplashKind.Bite => new SplashLook(AnglerLooks.Impact, AnglerLooks.BiteScale, AnglerLooks.SplashSound, Ripples: true),
-            FishingSplashKind.Thrash => new SplashLook(AnglerLooks.SplashMedium, AnglerLooks.ThrashScale, AnglerLooks.ThrashSound, Ripples: false),
-            FishingSplashKind.Jump => new SplashLook(AnglerLooks.SplashLarge, AnglerLooks.JumpScale, AnglerLooks.SplashSound, Ripples: false),
-            FishingSplashKind.Catch => new SplashLook(AnglerLooks.SplashHuge, AnglerLooks.CatchScale, AnglerLooks.SplashSound, Ripples: true),
-            FishingSplashKind.Snap => new SplashLook(AnglerLooks.SplashSmall, AnglerLooks.SnapScale, AnglerLooks.SplashSound, Ripples: false),
-            FishingSplashKind.Release => new SplashLook(AnglerLooks.SplashSmall, AnglerLooks.ReleaseScale, AnglerLooks.SplashSound, Ripples: true),
+            FishingSplashKind.Nibble => new SplashLook(AnglerLooks.Plop, AnglerLooks.NibbleScale, FishingSounds.Nibble, FishingSounds.SplashVolume, Ripples: true),
+            FishingSplashKind.Twitch => new SplashLook(AnglerLooks.Plop, AnglerLooks.TwitchScale, FishingSounds.FloatPlop, FishingSounds.TwitchVolume, Ripples: true),
+            FishingSplashKind.Bite => new SplashLook(AnglerLooks.Impact, AnglerLooks.BiteScale, FishingSounds.Bite, FishingSounds.SplashVolume, Ripples: true),
+            FishingSplashKind.Thrash => new SplashLook(AnglerLooks.SplashMedium, AnglerLooks.ThrashScale, FishingSounds.Thrash, FishingSounds.SplashVolume, Ripples: false),
+            FishingSplashKind.Jump => new SplashLook(AnglerLooks.SplashLarge, AnglerLooks.JumpScale, FishingSounds.Thrash, FishingSounds.SplashVolume, Ripples: false),
+            FishingSplashKind.Catch => new SplashLook(AnglerLooks.SplashHuge, AnglerLooks.CatchScale, FishingSounds.Landing, FishingSounds.SplashVolume, Ripples: true),
+            FishingSplashKind.Snap => new SplashLook(AnglerLooks.SplashSmall, AnglerLooks.SnapScale, FishingSounds.LineSnap, FishingSounds.SplashVolume, Ripples: false),
+            FishingSplashKind.Release => new SplashLook(AnglerLooks.SplashSmall, AnglerLooks.ReleaseScale, FishingSounds.Bite, FishingSounds.SplashVolume, Ripples: true),
         };
         if (look is null)
         {
@@ -205,7 +211,7 @@ internal sealed partial class AnglerScenery(
         effects.Play(look.System, at, Vector3.Zero, look.Scale, AnglerLooks.SplashSeconds);
         if (look.Ripples)
             effects.Play(AnglerLooks.Ripples, at, Vector3.Zero, AnglerLooks.RipplesScale, AnglerLooks.RipplesSeconds);
-        sounds.PlayAt(look.Sound, at);
+        sounds.PlayFile(look.Sound, FishingSounds.At(at, look.Volume));
     }
 
     private void Update()
@@ -350,32 +356,46 @@ internal sealed partial class AnglerScenery(
         if (character is not { } holder || now < scene.PoseNextAt)
             return scene;
 
-        if (IsOnce(scene.Pose) && (scene.PosePlayed || now - scene.PoseSince > AnglerLooks.StalePoseSeconds))
-            scene = scene with { Pose = After(scene.Pose), PoseSince = now, PosePlayed = false };
+        if (AnglerPoses.IsOnce(_set, scene.Pose) && (scene.PosePlayed || now - scene.PoseSince > AnglerPoses.StalePoseSeconds))
+            scene = scene with { Pose = AnglerPoses.After(scene.Pose), PoseSince = now, PosePlayed = false };
 
-        var reeling = scene is { Pose: AnglerPose.Fighting, Reeling: true } && !_reelingMissing;
-        var rate = RateOf(scene.Pose);
-        var isLocal = IsLocal(holder);
-        if (reeling)
+        var clip = ClipOf(scene);
+        var set = _set;
+        var played = Play(holder, set, clip);
+        if (played <= 0f && set == AnglerAnimationSet.Mode)
         {
-            var reeled = isLocal ? animations.Play(AnglerLooks.Reeling, null, rate) : animations.PlayOn(holder, AnglerLooks.Reeling, rate);
-            if (reeled > 0f)
-                return scene with { PosePlayed = true, PoseNextAt = now + Math.Max(reeled - AnglerLooks.ReelOverlap, AnglerLooks.PoseShortest) };
+            set = AnglerAnimationSet.Game;
+            played = Play(holder, set, clip);
+            if (played > 0f && IsLocal(holder))
+                LeaveModeSet(clip);
         }
 
-        var animation = AnimationOf(scene.Pose);
-        var played = isLocal ? animations.Play(animation, null, rate) : animations.PlayOn(holder, animation, rate);
-        if (played <= 0f && isLocal)
-            missing.Report(animation, "animation");
-        if (reeling && played > 0f)
-        {
-            _reelingMissing = true;
-            logger.LogInformation("This game has no {Animation}, the mode's reeling: an angler who reels keeps the fight's pose.", AnglerLooks.Reeling);
-        }
-
-        var wait = played > 0f ? LastsFor(scene.Pose, played) : WaitAfterFailing(scene.Pose);
+        var wait = played > 0f ? AnglerPoses.ReplaysAfter(set, clip, played) : AnglerPoses.WaitAfterFailing(scene.Pose);
         return scene with { PosePlayed = true, PoseNextAt = now + wait };
     }
+
+    // The mode's poses turn the rod in the fist, so a game whose own character cannot play one of them plays the game's
+    // set for every pose from then on. Another player's character that cannot is given the game's pose that once.
+    private void LeaveModeSet(AnglerClip clip)
+    {
+        _set = AnglerAnimationSet.Game;
+        logger.LogInformation("This game has no {Animation} of the mode's: anglers play the game's staff animations.",
+            AnglerPoses.PathOf(AnglerAnimationSet.Mode, clip));
+    }
+
+    private float Play(MainCharacter holder, AnglerAnimationSet set, AnglerClip clip)
+    {
+        var animation = AnglerPoses.PathOf(set, clip);
+        var rate = AnglerPoses.RateOf(set, clip);
+        var isLocal = IsLocal(holder);
+        var played = isLocal ? animations.Play(animation, null, rate) : animations.PlayOn(holder, animation, rate);
+        if (played <= 0f && isLocal && set == AnglerAnimationSet.Game)
+            missing.Report(animation, "animation");
+
+        return played;
+    }
+
+    private static AnglerClip ClipOf(AnglerScene scene) => AnglerPoses.ClipOf(scene.Pose, scene.Lean, scene.Reeling);
 
     private AnglerScene Fly(AnglerScene scene, float now)
     {
@@ -396,7 +416,7 @@ internal sealed partial class AnglerScenery(
         }
 
         effects.Play(AnglerLooks.Impact, cast.To, Vector3.Zero, AnglerLooks.LandingScale, AnglerLooks.SplashSeconds);
-        sounds.PlayAt(AnglerLooks.SplashSound, cast.To);
+        sounds.PlayFile(FishingSounds.FloatPlop, FishingSounds.At(cast.To, FishingSounds.SplashVolume));
         effects.Stop(bobber.Ripples);
         var ripples = effects.Play(AnglerLooks.Ripples, cast.To, Vector3.Zero, AnglerLooks.RipplesScale, AnglerLooks.RipplesSeconds);
         var landed = bobber with
@@ -504,18 +524,9 @@ internal sealed partial class AnglerScenery(
         return scene with { Shoal = null };
     }
 
-    // The catch goes back to where it came from and the rod comes back to the hand.
-    private AnglerScene EndShow(AnglerScene scene, float now)
-    {
-        if (scene.Show is not { } show || now < show.EndsAt)
-            return scene;
+    private AnglerScene EndShow(AnglerScene scene, float now) => scene.Show is { } show && now >= show.EndsAt ? Unshow(scene, now) : scene;
 
-        if (show.Fish is { } held)
-            props.Remove(held);
-        return scene with { Show = null };
-    }
-
-    // The server took the catch out of the hand before the show's time was up.
+    // The catch leaves the hand, when the show's time is up or the server took it sooner, and the rod is held out again.
     private AnglerScene Unshow(AnglerScene scene, float now)
     {
         if (scene.Show is not { } show)
@@ -577,7 +588,7 @@ internal sealed partial class AnglerScenery(
                 missing.Report(AnglerLooks.FishMesh, "catch on " + AnglerLooks.HandSocket);
         }
 
-        var shown = RemoveRod(scene) with { Show = new CatchShow(held, now + AnglerLooks.ShowSeconds) };
+        var shown = RemoveRod(scene) with { Show = new CatchShow(held, now + AnglerPoses.ShowSeconds) };
         return Pose(shown, AnglerPose.Showing, now);
     }
 
@@ -585,7 +596,8 @@ internal sealed partial class AnglerScenery(
     private static AnglerScene Unbrace(AnglerScene scene, float now) => scene.Pose switch
     {
         AnglerPose.Striking or AnglerPose.Fighting => Pose(scene, AnglerPose.Holding, now),
-        AnglerPose.Holding or AnglerPose.Casting or AnglerPose.Showing => scene,
+        AnglerPose.Holding or AnglerPose.WindingUp or AnglerPose.Casting or AnglerPose.CastingWound or AnglerPose.Twitching
+            or AnglerPose.Showing => scene,
     };
 
     private AnglerScene Pass(AnglerScene scene, FishScene fish, float now) => fish.Swim switch
@@ -706,52 +718,7 @@ internal sealed partial class AnglerScenery(
         FishSwim.Following or FishSwim.Jumping => AnglerLooks.DraggedDepth,
     };
 
-    private static bool IsOnce(AnglerPose pose) => pose switch
-    {
-        AnglerPose.Casting or AnglerPose.Striking or AnglerPose.Showing => true,
-        AnglerPose.Holding or AnglerPose.Fighting => false,
-    };
-
-    private static AnglerPose After(AnglerPose pose) => pose switch
-    {
-        AnglerPose.Casting or AnglerPose.Showing or AnglerPose.Holding => AnglerPose.Holding,
-        AnglerPose.Striking or AnglerPose.Fighting => AnglerPose.Fighting,
-    };
-
-    private static string AnimationOf(AnglerPose pose) => pose switch
-    {
-        AnglerPose.Holding => AnglerLooks.Holding,
-        AnglerPose.Casting => AnglerLooks.Casting,
-        AnglerPose.Striking => AnglerLooks.Striking,
-        AnglerPose.Fighting => AnglerLooks.Fighting,
-        AnglerPose.Showing => AnglerLooks.Showing,
-    };
-
-    private static float RateOf(AnglerPose pose) => pose switch
-    {
-        AnglerPose.Showing => AnglerLooks.ShowRate,
-        AnglerPose.Holding or AnglerPose.Casting or AnglerPose.Striking or AnglerPose.Fighting => 1f,
-    };
-
-    // The next pose takes over before this one's animation ends, and the catch is held up no longer than the show.
-    private static float LastsFor(AnglerPose pose, float played)
-    {
-        var lasts = Math.Max(played - AnglerLooks.PoseOverlap, AnglerLooks.PoseShortest);
-        return pose switch
-        {
-            AnglerPose.Showing => Math.Min(lasts, AnglerLooks.ShowSeconds),
-            AnglerPose.Holding or AnglerPose.Casting or AnglerPose.Striking or AnglerPose.Fighting => lasts,
-        };
-    }
-
-    private static float WaitAfterFailing(AnglerPose pose) => pose switch
-    {
-        AnglerPose.Holding or AnglerPose.Fighting => AnglerLooks.PoseRetrySeconds,
-        AnglerPose.Casting or AnglerPose.Striking => 0f,
-        AnglerPose.Showing => AnglerLooks.ShowSeconds,
-    };
-
-    private sealed record SplashLook(string System, float Scale, string Sound, bool Ripples);
+    private sealed record SplashLook(string System, float Scale, string Sound, float Volume, bool Ripples);
 
     private readonly record struct RodLook(RodTier Tier, int Bend);
 }

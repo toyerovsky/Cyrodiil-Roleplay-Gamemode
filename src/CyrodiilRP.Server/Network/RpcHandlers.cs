@@ -273,6 +273,8 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
 
     public event Action<PlayerId, int>? FishingLeaned;
 
+    public event Action<PlayerId, bool>? FishingWoundUp;
+
     public event Action<PlayerId, string, int>? FisherBought;
 
     public event Action<PlayerId, string, int>? FisherSold;
@@ -309,6 +311,8 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
     partial void OnFishingTwitch(RpcContext context) => callbacks.Raise("rpc.fishing_twitch", FishingTwitched, context.Sender);
 
     partial void OnFishingLean(RpcContext context, int lean) => callbacks.Raise("rpc.fishing_lean", FishingLeaned, context.Sender, lean);
+
+    partial void OnFishingWindUp(RpcContext context, bool up) => callbacks.Raise("rpc.fishing_wind_up", FishingWoundUp, context.Sender, up);
 
     partial void OnFisherBuy(RpcContext context, string ware, int count) => callbacks.Raise("rpc.fisher_buy", FisherBought, context.Sender, ware, count);
 

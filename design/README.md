@@ -49,7 +49,8 @@ skill ("Checking a container without the game") has passed for every asset in it
 player who joins.
 
 A rod lies along +Y in Blender, the hand at the origin, the tip where a staff's head is, so it hangs on the hand as the
-game's staves do. Its bent meshes, `SM_FishingRod_<Grade>_Bend1` to `_Bend5` (`BENDS` in `export_rods.py`:
+game's staves do. The reel is under it, its handle on the -X face: the angler's left, where the left hand turns it
+(`A_Fishing_Reel`). Its bent meshes, `SM_FishingRod_<Grade>_Bend1` to `_Bend5` (`BENDS` in `export_rods.py`:
 10, 22, 36, 52 and 70 degrees at the tip), are the baked rod with its blank turned into an arc of the same length toward the
 guides from the top of the grip on, so they keep its UVs, textures and material instance, and the grip, the butt and
 the reel stay where the hand holds them. `rods.json` in the export lists every mesh with its box and the centre of its
@@ -66,46 +67,85 @@ grade's staff when not.
 
 ## Animations
 
-The mode's own animations. **Not yet loaded in the game:** the first one, the angler's reeling, passes every check
-that can be run without the game and nothing more. Its container stays out of `mod/paks` until it has been tried by
-hand in the game's `Content\Paks\~mods`.
+The mode's own animations. **The route is proven in the game** (seen 2026-11-28): the first one, the angler's reeling
+on the game's staff pose, cooked as below and put by hand into the game's `Content\Paks\~mods`, loads without a crash
+and plays in the `UpperBody` slot, the left hand turning the reel on the rod. **The set made for fishing that this
+folder builds now has not been in the game yet:** it passes the offline check and was judged on its preview sheets,
+nothing more. A new container goes into `~mods` by hand first and into `mod/paks` only after that.
 
-`models/fishing-anim/make_reel.py` makes `/Game/CyrodiilRP/Fishing/A_Fishing_Reel` in Blender 4.2 from code: the game's
-`A_Humanoid_Staff_Block_Idle` (the pose the client holds through a fight, 91 keys over 3 s) with the left arm taken
-off the rod's butt and put on the reel's handle, where the hand goes round the axle six times, the arm following by
-two-bone IK. It reads the game's skeleton and the base's keys as the research repo's `UeExport` wrote them, and writes
-every key of every track as JSON, with the game's skeleton as FBX for the stand-in skeleton. `unreal/build_pak.ps1`
-makes an Unreal Engine 5.3.2 project named as the game, imports the stand-in at the game skeleton's path
-(`import_skeleton.py`), writes the keys into a new sequence through the animation data controller (`import_reel.py`)
-and cooks it into `CyrodiilRPAnim_P.pak`, `.utoc` and `.ucas`, a container of its own beside the rods' (one project can
-cook both once the animation has been seen in the game). `check_reel.py` holds the cooked sequence to the game's base
-sequence and to the keys written, `preview_reel.py` draws it on the game's figure with a rod in its hand:
+`models/fishing-anim/make_fishing.py` makes the set from code in Blender 4.2, under `/Game/CyrodiilRP/Fishing`:
+
+| Sequence | Length | | Starts on, ends on | What the client hangs on it |
+|---|---|---|---|---|
+| `A_Fishing_Hold` | 4 s | loop | itself | waiting for the bite |
+| `A_Fishing_Fight` | 2 s | loop | itself | the fish is on |
+| `A_Fishing_Reel` | 3 s | loop | the fight's first key in all but the left arm | the handle turns 6 times, once every 0.5 s |
+| `A_Fishing_Fight_Left`, `A_Fishing_Fight_Right` | 2 s | loop | itself | the rod leant to that side |
+| `A_Fishing_Cast` | 1.4 s | one-shot | Hold, Hold | the rod is back at 0.45 s, its tip is fastest at 0.65 s |
+| `A_Fishing_Windup` | 2 s | loop | itself | held while the cast is charged |
+| `A_Fishing_Windup_Cast` | 0.9 s | one-shot | Windup, Hold | the cast from the wind-up: the tip is fastest at 0.18 s |
+| `A_Fishing_Strike` | 0.5 s | one-shot | Hold, Fight | the hook is set |
+| `A_Fishing_Twitch` | 0.5 s | one-shot | Hold, Hold | a flick of the tip |
+| `A_Fishing_Show` | 6 s | loop | itself | the catch on the open right palm |
+
+A pose is given as where the right fist is and where the rod points (the client hangs the rod on the right hand's
+`Weapon_Socket`, so the right hand's pose is the rod's), the trunk's lean, turn and tilt, where the head looks and what
+the left hand holds. From that the spine shares the turn out, both arms are solved by two-bone IK, the fists keep the
+game's staff grip, and the arms' helper bones are keyed as the game's rig keys them: `fit_rig.py` learns that from the
+game's own sequences (`rigmath.py` is what the two share). An animation is a few such poses with times and smooth
+curves through them. The legs and the pelvis are the game's standing idle, held still. `make_fishing.py --sweep` and
+`--comfort` list how far the wrists bend for other choices of a pose's numbers.
+
+`unreal/build_pak.ps1` makes an Unreal Engine 5.3.2 project named as the game, imports the stand-in skeleton at the
+game skeleton's path (`import_skeleton.py`), writes the keys into new sequences through the animation data controller
+(`import_fishing.py`) and cooks them into `CyrodiilRPFishing_P.pak`, `.utoc` and `.ucas`, a container of its own beside
+the rods'. It takes the place of the first container, `CyrodiilRPAnim_P`, which holds an `A_Fishing_Reel` too: the two
+must not both be mounted. `check_fishing.py` holds each cooked sequence to a game sequence, to the keys written and to
+the poses it must join, `preview_fishing.py` draws them on the game's figure with a rod (or the catch) in its hand
+(`--views reel_front,reel_left --from 0 --to 0.5` for one turn of the handle, close on the reel):
 
 ```powershell
-# In the research repo: the game's skeleton and the base's keys. base.txt holds the base's object path,
-# /Game/Art/Animation/Humanoid/ThirdPerson/Staff/Combat/Block/A_Humanoid_Staff_Block_Idle.A_Humanoid_Staff_Block_Idle
+# In the research repo: the game's skeleton, the three sequences make_fishing.py names in SOURCES (sources.txt holds
+# their object paths) and the game's fish. Its animation catalogue (out/catalog/animations/ue) holds every humanoid
+# sequence decoded, which fit_rig.py learns from.
 dotnet run -c Release --project tools/ue/UeExport -- json GAME_DIR <game json> --usmap tools/bin/usmap/Mappings.usmap OblivionRemastered/Content/Art/Character/Humanoid/SKEL_HumanoidSkeleton
-dotnet run -c Release --project tools/ue/UeExport -- anims GAME_DIR <game keys> --usmap tools/bin/usmap/Mappings.usmap base.txt
+dotnet run -c Release --project tools/ue/UeExport -- anims GAME_DIR <game keys> --usmap tools/bin/usmap/Mappings.usmap sources.txt
 
+$skeleton = "<game json>/OblivionRemastered/Content/Art/Character/Humanoid/SKEL_HumanoidSkeleton.json"
 $blender = "C:\Program Files\Blender Foundation\Blender 4.2\blender.exe"
-& $blender -b --factory-startup -P design/models/fishing-anim/make_reel.py -- <game json>/OblivionRemastered/Content/Art/Character/Humanoid/SKEL_HumanoidSkeleton.json <game keys> <dir>
+python -I design/models/fishing-anim/fit_rig.py $skeleton <research repo>/out/catalog/animations/ue <dir>/rig.npz
+& $blender -b --factory-startup -P design/models/fishing-anim/make_fishing.py -- $skeleton <game keys> <dir>/rig.npz <dir>
 design/models/fishing-anim/unreal/build_pak.ps1 -Source <dir> -Work <unreal dir> -Out <pak dir> -Engine "C:\Program Files\Epic Games\UE_5.3"
 
 # The offline check: <folder>/OblivionRemastered/Content/Paks holds hard links to the game's containers and the three
-# files of <pak dir>. both.txt holds the mode's sequence (/Game/CyrodiilRP/Fishing/A_Fishing_Reel.A_Fishing_Reel) and the base.
+# files of <pak dir>. all.txt holds the object path of every sequence of the set and of the body's source sequence.
 dotnet run -c Release --project tools/ue/UeExport -- json <folder> <json> --usmap tools/bin/usmap/Mappings.usmap OblivionRemastered/Content/CyrodiilRP/ Engine/Content/Animation/ OblivionRemastered/Content/Art/Character/Humanoid/SKEL_HumanoidSkeleton OblivionRemastered/Content/Art/Animation/Humanoid/ThirdPerson/Staff/Combat/Block/A_Humanoid_Staff_Block_Idle
-dotnet run -c Release --project tools/ue/UeExport -- anims <folder> <decoded> --usmap tools/bin/usmap/Mappings.usmap both.txt
-python -I design/models/fishing-anim/check_reel.py <dir> <json> <decoded>
-& $blender -b --factory-startup -P design/models/fishing-anim/preview_reel.py -- <research repo>/tools/catalog <decoded> /Game/CyrodiilRP/Fishing/A_Fishing_Reel.A_Fishing_Reel <rods export dir>/SM_FishingRod_Master.fbx <preview dir>
+dotnet run -c Release --project tools/ue/UeExport -- anims <folder> <decoded> --usmap tools/bin/usmap/Mappings.usmap all.txt
+python -I design/models/fishing-anim/check_fishing.py <dir> <json> <decoded>
+& $blender -b --factory-startup -P design/models/fishing-anim/preview_fishing.py -- <research repo>/tools/catalog <decoded> <rods export dir>/SM_FishingRod_Sturdy.fbx <SM_Fish.glb> <preview dir>
 ```
 
 A cooked sequence is tied to its skeleton three ways, and the stand-in shares all three with the game's: the bones'
 order (a track names its bone by index: the five FBX files give Unreal the game's order, and the import refuses any
 other), the guid (written into the stand-in's file between the two runs of the editor) and the virtual bones (the
-cook bakes a track for each). The sequence names the engine's own compression settings assets, as the game's
+cook bakes a track for each). The sequences name the engine's own compression settings assets, as the game's
 sequences do, not the ACL plugin's, which a new sequence of a stock project takes. The game-assets skill has the
 rules and what taught them.
 
-The client plays a pose again 0.2 s before it ends (`AnglerLooks.PoseOverlap`), and the handle turns every 0.5 s: played
-so, the hand jumps 0.4 of a turn at each replay. An overlap of a whole turn (0.5 s) for this pose keeps the hand on
-its circle.
+What the client must know of the set:
+
+- A loop is made to be played again before it ends: its slow motion is at rest for the last 0.3 s and more (the reel's
+  for 0.6 s), and the fight's shiver repeats every 0.2 s, so the 0.2 s the client cuts off (0.5 s for the reel, a whole
+  turn of the handle) leaves no jump.
+- A one-shot's last key is the first key of the pose that follows it, and its first key the first key of the pose it
+  is played from, to a hundredth of a centimetre once cooked.
+- The reel is turned on its left face, where the rods have the handle (`centrepin` in `make_rods.py`). The handle is
+  part of the rod's mesh and stays still: the hand goes round the axle on the circle the knob lies on (`AXLE_Y`,
+  `AXLE_Z`, `CRANK_RADIUS` and `KNUCKLE_X` in `make_fishing.py`, the mean of the three rods' reels, within a
+  centimetre of each) and passes over the knob once a turn.
+- The rod is turned 30 degrees about its length in the right fist from where the game's staff sits (`GRIP_ROLL`):
+  `Weapon_Anchor` is keyed so in every sequence, and the reel hangs under the rod with the wrist straight. A pose of
+  the game's own (the staff's idle) between two of these would turn the rod by that much.
+- `A_Fishing_Show` keys `Weapon_Anchor` over the open palm, so the catch the client hangs on `Weapon_Socket` by its
+  middle lies across the palm, back up, for a catch of about 45 cm (a shorter one floats a centimetre or two over the
+  palm, a longer one sinks into it).

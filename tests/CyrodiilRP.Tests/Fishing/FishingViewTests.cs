@@ -11,7 +11,7 @@ public sealed class FishingViewTests
     public void The_view_names_every_field_and_value_as_the_page_reads_them()
     {
         var view = new FishingView(FishingStage.Fight, Nibbles: 2, Bites: 1, StrikeWindowMs: 1100,
-            new FishingFightView(0.42, FishFightRules.TensionWarn, 0.7, 640, FishPull.Away, -1, true, 0.25, FightFeel.Heavy),
+            new FishingFightView(0.42, FishFightRules.TensionWarn, 0.7, 640, FishPull.Away, FishPull.Left, -1, true, 0.25, FightFeel.Heavy),
             new FishingTwitchView(2, TwitchResult.Drew, 1500, Spent: false),
             new FishingRodView("Fishing Rod (Worn)", RodTier.Basic, RodCondition.Worn, 700),
             new FishingBaitView(BaitKind.CrabMeat, "Crab Meat", 12),
@@ -28,8 +28,9 @@ public sealed class FishingViewTests
         Assert.Equal("Drew", twitch.GetProperty("last").GetString());
         Assert.Equal("Fight", root.GetProperty("stage").GetString());
         var fight = root.GetProperty("fight");
-        Assert.Equal(["tension", "tensionWarn", "stamina", "distanceCm", "pull", "lean", "reeling", "slack", "feel"], Names(fight));
+        Assert.Equal(["tension", "tensionWarn", "stamina", "distanceCm", "pull", "coming", "lean", "reeling", "slack", "feel"], Names(fight));
         Assert.Equal("Away", fight.GetProperty("pull").GetString());
+        Assert.Equal("Left", fight.GetProperty("coming").GetString());
         Assert.Equal("Heavy", fight.GetProperty("feel").GetString());
         Assert.Equal(-1, fight.GetProperty("lean").GetInt32());
         Assert.Equal(["name", "tier", "condition", "reachCm"], Names(root.GetProperty("rod")));

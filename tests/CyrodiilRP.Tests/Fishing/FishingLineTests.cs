@@ -206,6 +206,172 @@ public sealed class FishingLineTests
     }
 
     [Fact]
+    public void The_rod_is_drawn_back_only_while_the_cast_is_aimed_and_the_cast_ends_it()
+    {
+        var line = new FishingLine(Rolls(0.0, 0.0));
+
+        line.WindUp(CastAt, up: true);
+        Assert.True(line.IsWoundUp);
+        Assert.Equal(new RodShown(Bend: 0, Reels: false, Lean: 0, WoundUp: true), RodShown.Of(line, bendBefore: 0));
+
+        line.Cast(CastAt + TickMs, CastOf(Steady, waitFactor: 1));
+        Assert.False(line.IsWoundUp);
+
+        line.WindUp(CastAt + 2 * TickMs, up: true);
+        Assert.False(line.IsWoundUp);
+        Assert.Equal(RodShown.AtRest, RodShown.Of(line, bendBefore: 0));
+    }
+
+    [Fact]
+    public void A_charge_let_go_sooner_than_an_input_may_change_is_taken_at_its_turn()
+    {
+        var soonest = (long)FishingRules.InputSoonest.TotalMilliseconds;
+        var line = new FishingLine(Rolls());
+
+        line.WindUp(CastAt, up: true);
+        line.WindUp(CastAt + soonest - 1, up: false);
+        Assert.True(line.IsWoundUp);
+
+        line.Tick(CastAt + soonest);
+        Assert.False(line.IsWoundUp);
+    }
+
+    [Fact]
+    public void A_refused_cast_brings_the_rod_down_at_once()
+    {
+        var line = new FishingLine(Rolls());
+        line.WindUp(CastAt, up: true);
+        Assert.True(line.IsWoundUp);
+
+        line.Unwind();
+
+        Assert.False(line.IsWoundUp);
+        Assert.False(RodShown.Of(line, bendBefore: 0).WoundUp);
+    }
+
+    [Fact]
+    public void The_games_near_are_told_the_lean_and_the_reel_in_a_fight_only()
+    {
+        var line = Hooked(out var hookedAt, Steady, RestRoll, LongestTurn);
+        line.LeanTo(hookedAt, -1);
+        line.Press(hookedAt, reactionMs: 0);
+        line.Tick(hookedAt + TickMs);
+
+        var fighting = RodShown.Of(line, bendBefore: 0);
+        Assert.Equal(-1, fighting.Lean);
+        Assert.True(fighting.Reels);
+        Assert.False(fighting.WoundUp);
+
+        var waiting = new FishingLine(Rolls(0.0, 0.0));
+        waiting.Cast(CastAt, CastOf(Steady, waitFactor: 1));
+        waiting.LeanTo(CastAt, -1);
+        Assert.Equal(RodShown.AtRest, RodShown.Of(waiting, bendBefore: 0));
+    }
+
+    [Fact]
+    public void A_lean_held_at_the_bite_or_after_the_fight_is_not_told()
+    {
+        var bitten = new FishingLine(Rolls(0.0, 0.0));
+        bitten.Cast(CastAt, CastOf(Steady, waitFactor: 1));
+        var biteAt = TickUntil(bitten, LineChange.Bite, CastAt, CastAt + Soonest);
+        bitten.LeanTo(biteAt, -1);
+        bitten.Tick(biteAt + TickMs);
+        Assert.Equal(new RodShown(FishFightRules.BiteBend, Reels: false, Lean: 0, WoundUp: false), RodShown.Of(bitten, bendBefore: 0));
+
+        var lost = Hooked(out var hookedAt, Steady, RestRoll, LongestTurn);
+        lost.LeanTo(hookedAt, -1);
+        TickUntil(lost, LineChange.LostSlack, hookedAt, hookedAt + 10_000);
+        Assert.Equal(RodShown.AtRest, RodShown.Of(lost, bendBefore: 0));
+    }
+
+    [Fact]
+    public void A_tick_on_the_edge_of_the_tell_tells_and_a_tick_that_missed_it_still_turns()
+    {
+        var turning = Steady with { ChangeSoonestSeconds = 2, ChangeLatestSeconds = 2 };
+        var tell = (long)FishFightRules.TurnTell.TotalMilliseconds;
+        var onTheEdge = Hooked(out var hookedAt, turning, RestRoll, 0.5, LeftRoll, NoJump, 0.5);
+        var late = Hooked(out _, turning, RestRoll, 0.5, LeftRoll, NoJump, 0.5);
+        var restsAt = hookedAt + TickMs;
+        var runsAt = restsAt + 2_000;
+        onTheEdge.Tick(restsAt);
+        late.Tick(restsAt);
+
+        Assert.Equal(LineChange.Stirred, onTheEdge.Tick(runsAt - tell));
+        Assert.Equal(FishPull.Left, onTheEdge.Coming);
+
+        late.Tick(runsAt - tell - 1);
+        Assert.Null(late.Coming);
+        Assert.Equal(LineChange.Turned, late.Tick(runsAt + TickMs));
+        Assert.Equal(FishPull.Left, late.Pull);
+    }
+
+    [Fact]
+    public void A_run_told_as_the_fish_got_away_is_not_the_next_fishs_first_turn()
+    {
+        var probe = Hooked(out var probeHookedAt, Steady, RestRoll, LongestTurn);
+        var lostAfter = TickUntil(probe, LineChange.LostSlack, probeHookedAt, probeHookedAt + 10_000) - probeHookedAt;
+        // The turn would come 200 ms after the hook is thrown, so its tell comes just before.
+        var turnSeconds = (lostAfter - TickMs + 200) / 1000.0;
+        var turning = Steady with { ChangeSoonestSeconds = turnSeconds, ChangeLatestSeconds = turnSeconds };
+        var line = Hooked(out var hookedAt, turning, RestRoll, 0.5, LeftRoll, 0.0, 0.0, RestRoll, 0.5);
+
+        var told = false;
+        var now = hookedAt;
+        while (line.Stage == FishingStage.Fight)
+        {
+            line.Tick(now += TickMs);
+            told |= line.Coming == FishPull.Left;
+        }
+
+        Assert.True(told, "The fish got away before its run was told.");
+        while (line.Stage != FishingStage.Aim)
+            line.Tick(now += TickMs);
+
+        line.Cast(now, CastOf(turning, waitFactor: 1));
+        var biteAt = TickUntil(line, LineChange.Bite, now, now + Soonest);
+        Assert.Equal(LineChange.Hooked, line.Press(biteAt, reactionMs: 0));
+        line.Tick(biteAt + TickMs);
+
+        Assert.Equal(FishPull.Rest, line.Pull);
+    }
+
+    [Fact]
+    public void A_fish_that_bolts_drops_the_run_it_was_about_to_make()
+    {
+        var probe = NearAndReeled(Steady, out var probeHookedAt, RestRoll, LongestTurn, NoJump, LongestTurn);
+        var boltsAfter = probeHookedAt;
+        while (probe.Pull != FishPull.Away)
+            probe.Tick(boltsAfter += TickMs);
+        // The turn would come 250 ms after the bolt, so its tell comes just before.
+        var turnSeconds = (boltsAfter - probeHookedAt - TickMs + 250) / 1000.0;
+        var turning = Steady with { ChangeSoonestSeconds = turnSeconds, ChangeLatestSeconds = turnSeconds };
+        var line = NearAndReeled(turning, out var hookedAt, RestRoll, 0.5, LeftRoll, NoJump, 0.5, 0.5, 0.5);
+
+        var told = false;
+        var now = hookedAt;
+        while (line.Pull != FishPull.Away)
+        {
+            line.Tick(now += TickMs);
+            told |= line.Coming == FishPull.Left;
+        }
+
+        Assert.True(told, "The fish bolted before its run was told.");
+        Assert.Null(line.Coming);
+        line.Tick(now + TickMs);
+        Assert.Null(line.Coming);
+    }
+
+    [Fact]
+    public void At_the_bite_the_rod_bends_a_little()
+    {
+        var line = new FishingLine(Rolls(0.0, 0.0));
+        line.Cast(CastAt, CastOf(Steady, waitFactor: 1));
+        TickUntil(line, LineChange.Bite, CastAt, CastAt + Soonest);
+
+        Assert.Equal(FishFightRules.BiteBend, RodShown.Of(line, bendBefore: 0).Bend);
+    }
+
+    [Fact]
     public void A_find_comes_up_as_dead_weight_whatever_the_rolls_ask_for()
     {
         var line = Hooked(out var hookedAt, FishingRules.FindFight, LeftRoll, NoJump, LongestTurn);
@@ -452,6 +618,119 @@ public sealed class FishingLineTests
         Assert.Equal(atOnce.DistanceCm, inTime.DistanceCm, 6);
         Assert.True(late.Tension > atOnce.Tension + 0.05, $"At once {atOnce.Tension}, late {late.Tension}.");
         Assert.True(late.DistanceCm > atOnce.DistanceCm);
+    }
+
+    [Fact]
+    public void A_run_is_told_a_moment_ahead_and_comes_when_it_was_due()
+    {
+        var turning = Steady with { ChangeSoonestSeconds = 2, ChangeLatestSeconds = 2 };
+        var line = Hooked(out var hookedAt, turning, RestRoll, 0.5, LeftRoll, NoJump, 0.5, RestRoll, 0.5);
+        var restsAt = hookedAt + TickMs;
+        var runsAt = restsAt + 2_000;
+        var tell = (long)FishFightRules.TurnTell.TotalMilliseconds;
+        line.Tick(restsAt);
+
+        var changes = new List<LineChange>();
+        for (var now = restsAt + TickMs; now < runsAt; now += TickMs)
+        {
+            changes.Add(line.Tick(now));
+            Assert.Equal(FishPull.Rest, line.Pull);
+            Assert.Equal(now >= runsAt - tell ? FishPull.Left : null, line.Coming);
+        }
+
+        Assert.Single(changes, LineChange.Stirred);
+        Assert.Equal(LineChange.Turned, line.Tick(runsAt));
+        Assert.Equal(FishPull.Left, line.Pull);
+        Assert.Null(line.Coming);
+    }
+
+    [Fact]
+    public void A_fish_about_to_rest_stirs_nothing()
+    {
+        var turning = Steady with { ChangeSoonestSeconds = 2, ChangeLatestSeconds = 2 };
+        var line = Hooked(out var hookedAt, turning, LeftRoll, NoJump, 0.5, RestRoll, 0.5, RestRoll, 0.5);
+        var runsAt = hookedAt + TickMs;
+        line.Tick(runsAt);
+
+        for (var now = runsAt + TickMs; now < runsAt + 2_000; now += TickMs)
+        {
+            Assert.NotEqual(LineChange.Stirred, line.Tick(now));
+            Assert.Null(line.Coming);
+        }
+    }
+
+    [Fact]
+    public void A_fish_about_to_run_on_the_way_it_runs_stirs_nothing()
+    {
+        var turning = Steady with { ChangeSoonestSeconds = 2, ChangeLatestSeconds = 2 };
+        var line = Hooked(out var hookedAt, turning, LeftRoll, NoJump, 0.5, LeftRoll, NoJump, 0.5);
+        var runsAt = hookedAt + TickMs;
+        line.Tick(runsAt);
+
+        for (var now = runsAt + TickMs; now < runsAt + 2_000; now += TickMs)
+        {
+            Assert.NotEqual(LineChange.Stirred, line.Tick(now));
+            Assert.Null(line.Coming);
+        }
+
+        Assert.Equal(FishPull.Left, line.Pull);
+    }
+
+    [Fact]
+    public void A_fish_spent_before_the_run_it_was_about_to_make_rests()
+    {
+        var told = 0;
+        for (var staminaSeconds = 2.0; staminaSeconds <= 5.0; staminaSeconds += 0.1)
+        {
+            var tiring = Steady with { StaminaSeconds = staminaSeconds, ChangeSoonestSeconds = 2, ChangeLatestSeconds = 2 };
+            var line = Hooked(out var hookedAt, tiring, LeftRoll, NoJump, 0.5, LongestTurn, LongestTurn, LongestTurn, LongestTurn);
+            var runsAt = hookedAt + TickMs;
+            var turnsAt = runsAt + 2_000;
+            line.Tick(runsAt);
+            line.LeanTo(runsAt, 1);
+
+            var wasTold = false;
+            for (var now = runsAt + TickMs; now < turnsAt && line.Stage == FishingStage.Fight; now += TickMs)
+            {
+                line.Tick(now);
+                wasTold |= line.Coming == FishPull.Right;
+                if (line.Stamina <= 0)
+                    Assert.Null(line.Coming);
+            }
+
+            if (line.Stage != FishingStage.Fight || !wasTold || line.Stamina > 0)
+                continue;
+
+            told++;
+            line.Tick(turnsAt);
+            Assert.Equal(FishPull.Rest, line.Pull);
+        }
+
+        Assert.True(told > 0, "No fish of the sweep was spent between the tell and the turn.");
+    }
+
+    [Fact]
+    public void A_run_far_out_drags_the_float_aside_by_a_share_of_the_distance_in_its_time()
+    {
+        const float far = 2000f;
+        var line = new FishingLine(Rolls(0.0, 0.0, LeftRoll, NoJump, LongestTurn));
+        line.Cast(CastAt, CastOf(Steady, waitFactor: 1) with { DistanceCm = far });
+        var hookedAt = TickUntil(line, LineChange.Bite, CastAt, CastAt + Soonest);
+        Assert.Equal(LineChange.Hooked, line.Press(hookedAt, reactionMs: 0));
+        var runsAt = hookedAt + TickMs;
+        line.Tick(runsAt);
+        line.LeanTo(runsAt, 1);
+        var most = FishFightRules.DriftShare * far;
+        var halfWay = runsAt + (long)(FishFightRules.DriftSeconds * 500);
+        var there = runsAt + (long)(FishFightRules.DriftSeconds * 1000);
+
+        for (var now = runsAt + TickMs; now <= halfWay; now += TickMs)
+            line.Tick(now);
+        Assert.InRange(line.DriftCm, -most * 0.65, -most * 0.35);
+
+        for (var now = halfWay + TickMs; now <= there; now += TickMs)
+            line.Tick(now);
+        Assert.Equal(-most, line.DriftCm, 1.0);
     }
 
     [Fact]
@@ -873,15 +1152,15 @@ public sealed class FishingLineTests
 
     [Theory]
     [InlineData(0.0, 0, 0)]
-    [InlineData(0.2, 0, 1)]
-    [InlineData(0.35, 1, 2)]
-    [InlineData(0.5, 2, 3)]
-    [InlineData(0.7, 3, 4)]
+    [InlineData(0.1, 0, 1)]
+    [InlineData(0.25, 1, 2)]
+    [InlineData(0.45, 2, 3)]
+    [InlineData(0.65, 3, 4)]
     [InlineData(0.9, 4, 5)]
     [InlineData(0.79, 5, 5)]
     [InlineData(0.75, 5, 4)]
-    [InlineData(0.16, 0, 0)]
-    [InlineData(0.13, 1, 1)]
+    [InlineData(0.06, 0, 0)]
+    [InlineData(0.03, 1, 1)]
     public void A_rod_bends_further_as_the_line_strains_and_holds_a_bend_just_past_its_edge(double tension, int before, int expected)
     {
         Assert.Equal(expected, FishFightRules.BendOf(tension, before));
@@ -942,6 +1221,17 @@ public sealed class FishingLineTests
     }
 
     // Hooked at the bite; the rolls after are the fight's.
+    // A fresh fish hooked close enough to be reeled within landing, where it bolts.
+    private static FishingLine NearAndReeled(FishFight fight, out long hookedAt, params double[] fightRolls)
+    {
+        var line = new FishingLine(Rolls([0.0, 0.0, .. fightRolls]));
+        line.Cast(CastAt, CastOf(fight, waitFactor: 1) with { DistanceCm = (float)FishFightRules.LandWithin + 300 });
+        hookedAt = TickUntil(line, LineChange.Bite, CastAt, CastAt + Soonest);
+        Assert.Equal(LineChange.Hooked, line.Press(hookedAt, reactionMs: 0));
+        line.Press(hookedAt, reactionMs: 0);
+        return line;
+    }
+
     private static FishingLine Hooked(out long hookedAt, FishFight fight, params double[] fightRolls)
     {
         var line = new FishingLine(Rolls([0.0, 0.0, .. fightRolls]));

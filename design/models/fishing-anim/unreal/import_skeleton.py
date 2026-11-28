@@ -1,13 +1,8 @@
-# Runs inside Unreal Editor 5.3 (the PythonScript commandlet), first of two: makes the stand-in for the game's
-# humanoid skeleton at the game's path, so the mode's animation can name it. The stand-in is cooked only into chunk 0,
-# which is never shipped: in the game the reference finds the game's own skeleton.
+# Runs in Unreal Editor 5.3 (PythonScript commandlet), before import_fishing.py: makes the stand-in for the game's
+# humanoid skeleton at the game's path. It cooks into chunk 0 only, which is never shipped.
 # usage: UnrealEditor-Cmd.exe OblivionRemastered.uproject -run=pythonscript -script="import_skeleton.py SOURCE_DIR"
-#
-# A cooked animation names its bones by their place in the skeleton, so the stand-in must have the game's bones in the
-# game's order. make_reel.py wrote the skeleton as meshes that each hold a longer run of it: the first import makes the
-# skeleton, each later one adds its new bones at the end, as the game's skeleton grew. import_reel.py holds the result
-# to the game's list before it makes anything. The stand-in also gets the game's virtual bones and sockets, which
-# both shape what the cook writes into a sequence.
+# A cooked track names its bone by index, so the stand-in needs the game's bone order: the first mesh makes the
+# skeleton and each later one adds its new bones at the end. It also gets the game's virtual bones and sockets.
 import json
 import os
 import sys
@@ -15,7 +10,7 @@ import sys
 import unreal
 
 SOURCE = os.path.abspath(sys.argv[1])
-with open(os.path.join(SOURCE, "A_Fishing_Reel.json")) as made:
+with open(os.path.join(SOURCE, "fishing.json")) as made:
     SKELETON = json.load(made)["skeleton"]
 FOLDER, NAME = SKELETON["path"].rsplit("/", 1)
 
@@ -33,7 +28,7 @@ def options(skeleton):
     ui.create_physics_asset = False
     ui.mesh_type_to_import = unreal.FBXImportType.FBXIT_SKELETAL_MESH
     ui.skeleton = skeleton
-    # The FBX is in centimetres already (make_reel.py sets Blender's unit to it).
+    # make_fishing.py's FBX is in centimetres.
     ui.skeletal_mesh_import_data.convert_scene_unit = False
     ui.skeletal_mesh_import_data.import_mesh_lo_ds = False
     return ui
@@ -67,10 +62,8 @@ made = skeleton.get_path_name().split(".")[0]
 if not assets.rename_asset(made, f"{FOLDER}/{NAME}"):
     raise RuntimeError(f"Could not rename {made} to {FOLDER}/{NAME}")
 
-# The game's virtual bones, in the game's order: the cook bakes a track for each into a sequence, as the game's own
-# sequences have them. Unreal's Python adds one only through a sequence of the skeleton, and names it after the two
-# bones it joins. They are added here and not beside the animation, because a change to the skeleton gives it a new
-# guid, and import_reel.py needs the guid it writes to stay.
+# The game's virtual bones: the cook bakes a track for each. Python adds one only through a sequence of the skeleton.
+# Added here because a change to the skeleton gives it a new guid, and import_fishing.py's must stay.
 factory = unreal.AnimSequenceFactory()
 factory.set_editor_property("target_skeleton", skeleton)
 scratch = tools.create_asset("A_VirtualBones", FOLDER, unreal.AnimSequence, factory)
@@ -79,11 +72,8 @@ for source, target, name in SKELETON["virtual"]:
     if str(added) != name:
         raise RuntimeError(f"The virtual bone from {source} to {target} is named {added}, the game's is {name}")
 
-# The game's sockets, by name and bone: the codecs that remove keys hold a bone with a socket to a tighter error. The
-# reel's codec (the per-track one without key removal) does not look at them, so today they change nothing in the
-# cooked sequence: they are here so that the stand-in is the game's skeleton in everything a cook can read. Python holds
-# a socket's two names read-only, the console's `set` on the one object does not. Where a socket sits on its bone is
-# left out.
+# The game's sockets, by name and bone: codecs that remove keys hold a bone with a socket to a tighter error.
+# Python holds a socket's names read-only, the console's `set` on the one object does not.
 for number, (socket_name, bone_name) in enumerate(SKELETON["sockets"]):
     socket = unreal.new_object(unreal.SkeletalMeshSocket, outer=mesh, name=f"CyrodiilRPStandIn_{number}")
     unreal.SystemLibrary.execute_console_command(None, f"set CyrodiilRPStandIn_{number} SocketName {socket_name}")

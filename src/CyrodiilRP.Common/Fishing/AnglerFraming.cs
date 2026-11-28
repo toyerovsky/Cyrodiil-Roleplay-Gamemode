@@ -7,8 +7,8 @@ public static class AnglerFraming
 {
     // At the bite the camera comes this far toward the float, and this much lower, no nearer the water than the last:
     // a step, not a share of the way, so a long cast still keeps the angler and the rod in the shot.
-    public const float BiteForward = 80f;
-    public const float BiteLower = 60f;
+    public const float BiteForward = 30f;
+    public const float BiteLower = 20f;
     public const float BiteAboveWater = 60f;
 
     // In the fight it looks from the shoulder at a point between the angler's chest and the float, near the float.
@@ -37,7 +37,7 @@ public static class AnglerFraming
 
     // The camera looks no steeper down than this, and this share of the way's length over what it frames: a float near
     // the bank does not turn it onto the angler's feet, and the float sits under the middle with room for the rod's tip.
-    public const float SteepestDegrees = 35f;
+    public const float SteepestDegrees = 15f;
     public const float LookOver = 0.1f;
     private const float DegreesToRadians = MathF.PI / 180f;
 

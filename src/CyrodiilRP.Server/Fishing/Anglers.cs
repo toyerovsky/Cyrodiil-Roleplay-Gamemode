@@ -73,6 +73,7 @@ internal sealed partial class Anglers(
         rpc.FishingCastMade += OnCast;
         rpc.FishingSpacePressed += OnSpace;
         rpc.FishingLeaned += OnLean;
+        rpc.FishingWoundUp += OnWoundUp;
         rpc.FishingStopAsked += OnStopAsked;
         rpc.FishingReleaseAsked += OnReleaseAsked;
         rpc.FishingTwitched += OnTwitched;
@@ -178,7 +179,7 @@ internal sealed partial class Anglers(
         main.Rotation = yaw;
         var angler = new Angler(player, area, stand, yaw, waterZ, new FishingLine(_random.NextDouble), rod, BaitKind.None, CountBait(player),
             Quarry: null, Float: null, FloatShown: null, FishShown: false, DipEndsAtMs: 0, NextThrashAtMs: 0, Nibbles: 0, Bites: 0, Outcome: null,
-            Held: null, Twitches: 0, TwitchResult.None, Bend: 0, Reels: false, Seers: new HashSet<PlayerId>());
+            Held: null, Twitches: 0, TwitchResult.None, RodShown.AtRest, Seers: new HashSet<PlayerId>());
         rpc.SendFishingAim(player.Id, yaw, waterZ, rod.Rod.ReachCm);
         angler = SeeAround(angler);
         _anglers.Set(angler);
@@ -206,6 +207,8 @@ internal sealed partial class Anglers(
             logger.LogWarning("{Player} cast to {Point}, {Reach} cm away, out of the rod's reach or off the water at {WaterZ}.",
                 player.Ref, point, reach, angler.WaterZ);
             rpc.SendFishingAim(player.Id, angler.Yaw, angler.WaterZ, rod.Rod.ReachCm);
+            angler.Line.Unwind();
+            _anglers.Set(ShowRod(angler));
             return;
         }
 
@@ -238,7 +241,8 @@ internal sealed partial class Anglers(
         SendPage(angler);
     }
 
-    // The bait chosen, one piece of it taken unless it stays on the line, or a bare hook when the pack has none left.
+    // The bait chosen, one piece of it taken unless it stays on the line, or a bare hook when the pack has none left,
+    // which the page's gear corner says.
     private BaitKind PutOnBait(OnlinePlayer player, BaitKind chosen)
     {
         if (chosen == BaitKind.None)
@@ -250,11 +254,7 @@ internal sealed partial class Anglers(
             BaitUse.PerCast => stock.TryTake(player, item, 1),
             BaitUse.LostWithLine => stock.Count(player, item) > 0,
         };
-        if (taken)
-            return chosen;
-
-        chat.Notify(player, FishingText.BaitOut(bait.Name));
-        return BaitKind.None;
+        return taken ? chosen : BaitKind.None;
     }
 
     private int CountBait(OnlinePlayer player)
@@ -288,6 +288,15 @@ internal sealed partial class Anglers(
 
         var now = clock.MonotonicMs;
         Apply(angler, angler.Line.LeanTo(now, lean), now);
+    }
+
+    private void OnWoundUp(PlayerId sender, bool up)
+    {
+        if (!online.TryGet(sender, out var player) || !_anglers.TryGet(player, out var angler))
+            return;
+
+        var now = clock.MonotonicMs;
+        Apply(angler, angler.Line.WindUp(now, up), now);
     }
 
     private void OnStopAsked(PlayerId sender)
@@ -414,7 +423,7 @@ internal sealed partial class Anglers(
             LineChange.Spooked => Twitched(angler, TwitchResult.Spooked),
             LineChange.Bite => Bitten(angler),
             LineChange.Hooked => ShowFish(angler, FishMove.Hooked) with { NextThrashAtMs = now },
-            LineChange.Turned => angler with { NextThrashAtMs = now },
+            LineChange.Turned or LineChange.Stirred => angler with { NextThrashAtMs = now },
             LineChange.Jumped => Jumped(angler, now),
             LineChange.Caught => Land(angler),
             LineChange.LostEarly => Lose(angler, FishingOutcome.LostEarly),
@@ -430,7 +439,7 @@ internal sealed partial class Anglers(
 
         next = Thrash(next, now);
         next = ShowFloat(next, now);
-        next = ShowBend(next);
+        next = ShowRod(next);
         _anglers.Set(next);
         if (change != LineChange.None)
             SendPage(next);
@@ -493,11 +502,10 @@ internal sealed partial class Anglers(
         return angler with { NextThrashAtMs = now + (long)FishingRules.ThrashSoonest.TotalMilliseconds };
     }
 
-    // The water splashes at the float while the fish runs, every so often.
     private Angler Thrash(Angler angler, long now)
     {
-        if (angler.Line.Stage != FishingStage.Fight || angler.Line.Pull == FishPull.Rest || now < angler.NextThrashAtMs
-            || FindFloat(angler, now) is not { } under)
+        if (angler.Line.Stage != FishingStage.Fight || !FishingRules.Thrashes(angler.Line.Pull, angler.Line.Coming)
+            || now < angler.NextThrashAtMs || FindFloat(angler, now) is not { } under)
             return angler;
 
         Splash(angler, FishingSplashKind.Thrash, under with { Z = angler.WaterZ });
@@ -670,25 +678,21 @@ internal sealed partial class Anglers(
         return angler with { FloatShown = at };
     }
 
-    // The games near are told how far the rod bends and whether the reel turns when either changes: the bend by the
-    // line's tension in a fight, a little at the bite, straight otherwise.
-    private Angler ShowBend(Angler angler)
+    // The games near are told of the rod when anything of it changes.
+    private Angler ShowRod(Angler angler)
     {
-        var bend = angler.Line.Stage switch
-        {
-            FishingStage.Fight => FishFightRules.BendOf(angler.Line.Tension, angler.Bend),
-            FishingStage.Bite => 1,
-            FishingStage.Aim or FishingStage.Waiting or FishingStage.Rest => 0,
-        };
-        var reels = angler.Line.Stage == FishingStage.Fight && angler.Line.Reeling;
-        if (bend == angler.Bend && reels == angler.Reels)
+        var rod = RodShown.Of(angler.Line, angler.RodShown.Bend);
+        if (rod == angler.RodShown)
             return angler;
 
         foreach (var seer in angler.Seers)
-            rpc.SendAnglerRod(seer, angler.Player.Id.RawValue, bend, reels);
+            SendRod(seer, angler.Player.Id.RawValue, rod);
 
-        return angler with { Bend = bend, Reels = reels };
+        return angler with { RodShown = rod };
     }
+
+    private void SendRod(PlayerId seer, int angler, RodShown rod) =>
+        rpc.SendAnglerRod(seer, angler, rod.Bend, rod.Reels, rod.Lean, rod.WoundUp);
 
     // Riding on the water, dipped by a nibble, pulled under by the bite, and dragged about under the water by the fish:
     // out or in along the line and aside with its runs.
@@ -723,7 +727,7 @@ internal sealed partial class Anglers(
     {
         var name = kind.ToString();
         foreach (var seer in angler.Seers)
-            rpc.SendFishingSplash(seer, name, at.X, at.Y, at.Z);
+            rpc.SendFishingSplash(seer, angler.Player.Id.RawValue, name, at.X, at.Y, at.Z);
     }
 
     // Who is near now: a newcomer is told of the rod, the float and a fish by it, one who went away that they are gone.
@@ -735,8 +739,8 @@ internal sealed partial class Anglers(
         foreach (var seer in near.Except(angler.Seers))
         {
             rpc.SendAnglerShown(seer, id, true, angler.Rod.Rod.Tier.ToString());
-            if (angler.Bend > 0 || angler.Reels)
-                rpc.SendAnglerRod(seer, id, angler.Bend, angler.Reels);
+            if (angler.RodShown != RodShown.AtRest)
+                SendRod(seer, id, angler.RodShown);
             if (angler.FloatShown is { } shown)
                 rpc.SendFishingFloat(seer, id, shown.X, shown.Y, shown.Z);
             if (fish is { } move && angler.Quarry is FishQuarry quarry && angler.Float is { } at)
@@ -807,7 +811,7 @@ internal sealed partial class Anglers(
         var progress = skills.Find(angler.Player) ?? throw new InvalidOperationException($"{angler.Player.Ref} fishes before their fishing is read.");
         var fight = line.Stage == FishingStage.Fight
             ? new FishingFightView(Math.Round(line.Tension, Decimals), FishFightRules.TensionWarn, Math.Round(line.Stamina, Decimals),
-                (int)Math.Round(line.DistanceCm), line.Pull, line.Lean, line.Reeling, Math.Round(line.SlackShare, Decimals), line.Feel)
+                (int)Math.Round(line.DistanceCm), line.Pull, line.Coming, line.Lean, line.Reeling, Math.Round(line.SlackShare, Decimals), line.Feel)
             : null;
         var twitch = line.Stage == FishingStage.Waiting
             ? new FishingTwitchView(angler.Twitches, angler.Twitch, (int)line.CalmIn(clock.MonotonicMs).TotalMilliseconds, line.IsPulledIn)

@@ -74,4 +74,16 @@ public sealed class FishingRulesTests
         Assert.Equal(FishingRules.ThrashSoonest, FishingRules.ThrashWait(0));
         Assert.Equal(FishingRules.ThrashLatest, FishingRules.ThrashWait(1));
     }
+
+    [Fact]
+    public void The_water_splashes_for_a_run_to_a_side_and_for_any_run_about_to_come()
+    {
+        Assert.True(FishingRules.Thrashes(FishPull.Left, coming: null));
+        Assert.True(FishingRules.Thrashes(FishPull.Right, coming: null));
+        Assert.False(FishingRules.Thrashes(FishPull.Away, coming: null));
+        Assert.False(FishingRules.Thrashes(FishPull.Rest, coming: null));
+        Assert.True(FishingRules.Thrashes(FishPull.Rest, FishPull.Away));
+        Assert.True(FishingRules.Thrashes(FishPull.Rest, FishPull.Left));
+        Assert.True(FishingRules.Thrashes(FishPull.Away, FishPull.Right));
+    }
 }

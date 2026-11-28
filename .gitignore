@@ -27,3 +27,6 @@ coverage/
 
 # The server package is a download, not source.
 oblivion-server-*/
+
+# Tools of one machine (Gemini's reviews of recordings, the sounds made with ElevenLabs): not the repo's.
+tools/local/

@@ -2,22 +2,25 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { fill, usePageTexts } from "../shared/locale.js";
 import CatchCard from "./CatchCard.vue";
-import { findPower, NEAREST_CAST_CM } from "./charge.js";
-import FightGauges from "./FightGauges.vue";
+import { findCastCm, findPower, NEAREST_CAST_CM } from "./charge.js";
+import { findCue, findTwitchTone } from "./cues.js";
+import FightRing from "./FightRing.vue";
+import FishWake from "./FishWake.vue";
 import GearCorner from "./GearCorner.vue";
-import { findCue, findOrder } from "./orders.js";
-import { isCatch, isHeld, OUTCOME_TEXTS } from "./outcomes.js";
-import PullArrow from "./PullArrow.vue";
-import TensionRing from "./TensionRing.vue";
+import LeanArrow from "./LeanArrow.vue";
+import { CARD_SHOWN_MS, NIBBLE_SHOWN_MS, TWITCH_SHOWN_MS } from "./moments.js";
+import { isHeld } from "./outcomes.js";
 
 // Shown over the game, never taking the input: the server keeps every time and the game reads the keys.
 const props = defineProps({ bridge: { type: Object, required: true } });
 
-const NIBBLE_SHOWN_MS = 800;
-const TWITCH_SHOWN_MS = 1500;
-const CARD_SHOWN_MS = 6000;
 const PERCENT = 100;
-const MARKED = new Set(["Aim", "Waiting", "Bite", "Fight"]);
+const CM_IN_METRE = 100;
+// Half metres: the cast's distance swings too fast to read finer.
+const REACH_STEP_CM = 50;
+// Where the float's marks stand while the float is out of the picture.
+const UNSEEN_FLOAT = Object.freeze({ x: 0.5, y: 0.6 });
+const FLOATING = new Set(["Waiting", "Bite", "Fight"]);
 
 const { locale, t } = usePageTexts(props.bridge, "fishing");
 const view = ref(null);
@@ -33,45 +36,16 @@ const timers = {};
 let frame = 0;
 let chargedFrom = 0;
 let chargeUpMs = 0;
+let cardOutstayed = false;
 
 const stage = computed(() => view.value?.stage ?? null);
 const fight = computed(() => (stage.value === "Fight" ? view.value.fight : null));
 const outcome = computed(() => (stage.value === "Rest" ? view.value.outcome : null));
-const lost = computed(() => !!outcome.value && !isCatch(outcome.value.kind));
 
-const title = computed(() => {
-  switch (stage.value) {
-    case "Aim":
-      return t.value.aim;
-    case "Waiting":
-      if (nibbling.value) return t.value.nibble;
-      return twitched.value ? t.value[`twitch.${twitched.value}`] : t.value.waiting;
-    case "Bite":
-      return t.value.bite;
-    case "Fight":
-      return t.value[`pull.${fight.value.pull}`];
-    case "Rest":
-      return outcome.value ? t.value[OUTCOME_TEXTS[outcome.value.kind]] : "";
-    default:
-      return "";
-  }
-});
+const cue = computed(() => fight.value && findCue(fight.value));
 
-// The one thing to do about the fish now, with the key it is done with, on the plate.
-const order = computed(() => {
-  if (!fight.value) return null;
-
-  const { state, key, letGo, text } = findOrder(fight.value);
-  return { state, letGo, cap: t.value[`key_${key}`], text: t.value[text] };
-});
-
-// The same at the float: the key to hold beside it, and the sign to let Space go.
-const cue = computed(() => {
-  if (!fight.value) return null;
-
-  const { hold, letGo, free } = findCue(fight.value);
-  return { hold: hold && { ...hold, cap: t.value[`key_${hold.key}`] }, letGo, free };
-});
+// Slack is reeled in only while the fish rests, so only then does the page warn of it.
+const slack = computed(() => (fight.value && fight.value.pull === "Rest" && fight.value.slack > 0 ? fight.value.slack : 0));
 
 // Whether a twitch may be made now, while one is on offer: the ring over the float says it.
 const water = computed(() => {
@@ -79,24 +53,28 @@ const water = computed(() => {
   return calm.value ? "calm" : "troubled";
 });
 
-const hint = computed(() => {
-  if (stage.value === "Aim") return t.value.aim_hint;
-  return stage.value === "Waiting" ? t.value.waiting_hint : "";
+// Said over the float for a moment: a nibble, or what a twitch came to.
+const said = computed(() => {
+  if (stage.value !== "Waiting") return null;
+  if (nibbling.value) return { id: "nibble", tone: "plain", text: t.value.nibble };
+  if (!twitched.value) return null;
+
+  return { id: twitched.value, tone: findTwitchTone(twitched.value), text: t.value[`twitch.${twitched.value}`] };
 });
 
-const keys = computed(() => {
+const legend = computed(() => {
+  const space = (id) => ({ id, cap: t.value.key_space, label: t.value[`keys.${id}`] });
+  const sides = (id) => ({ id, cap: t.value.key_sides, label: t.value[`keys.${id}`] });
   const stop = { id: "stop", cap: t.value.key_stop, label: t.value["keys.stop"] };
   switch (stage.value) {
     case "Aim":
-      return [{ id: "cast", cap: t.value.key_space, label: t.value["keys.cast"], on: charging.value, wanted: !charging.value }, stop];
+      return [space("cast"), stop];
     case "Waiting":
-      return view.value.twitch && !view.value.twitch.spent
-        ? [{ id: "twitch", cap: t.value.key_twitch, label: t.value["keys.twitch"], wanted: calm.value }, stop]
-        : [stop];
+      return view.value.twitch && !view.value.twitch.spent ? [sides("twitch"), stop] : [stop];
     case "Bite":
-      return [{ id: "strike", cap: t.value.key_space, label: t.value["keys.strike"], wanted: true }, stop];
+      return [space("strike")];
     case "Fight":
-      return [...listFightKeys(fight.value), stop];
+      return [space("reel"), sides("lean"), stop];
     case "Rest":
       return [...listCatchKeys(outcome.value), stop];
     default:
@@ -115,46 +93,27 @@ function listCatchKeys(ended) {
   return [next, { id: "release", cap: t.value.key_release, label: fill(t.value["keys.release"], { xp }) }];
 }
 
-function listFightKeys(line) {
-  return [
-    {
-      id: "reel",
-      cap: t.value.key_space,
-      label: t.value["keys.reel"],
-      on: line.reeling,
-      wanted: !line.reeling && line.pull === "Rest",
-      strain: line.reeling && line.pull !== "Rest",
-    },
-    {
-      id: "left",
-      cap: t.value.key_a,
-      label: t.value["keys.lean_left"],
-      on: line.lean === -1,
-      wanted: line.pull === "Right" && line.lean !== -1,
-      strain: line.lean === -1 && line.pull === "Left",
-    },
-    {
-      id: "right",
-      cap: t.value.key_d,
-      label: t.value["keys.lean_right"],
-      on: line.lean === 1,
-      wanted: line.pull === "Left" && line.lean !== 1,
-      strain: line.lean === 1 && line.pull === "Right",
-    },
-  ];
-}
-
-const marked = computed(() => !!anchor.value && MARKED.has(stage.value));
-const markStyle = computed(() => ({ left: percent(anchor.value.x), top: percent(anchor.value.y) }));
-const nearest = computed(() => fill(t.value.metres, { metres: formatMetres(NEAREST_CAST_CM) }));
-const farthest = computed(() => fill(t.value.metres, { metres: formatMetres(view.value.rod.reachCm) }));
+// The aim's mark is only where the cast would land. The float's marks are needed wherever the float is.
+const place = computed(() => {
+  if (stage.value === "Aim") return anchor.value;
+  return FLOATING.has(stage.value) ? (anchor.value ?? UNSEEN_FLOAT) : null;
+});
+const markStyle = computed(() => ({ "--x": percent(place.value.x), "--y": percent(place.value.y) }));
+const nearest = computed(() => formatMetres(NEAREST_CAST_CM));
+const farthest = computed(() => formatMetres(view.value.rod.reachCm));
+const reach = computed(() => {
+  const cm = Math.round(findCastCm(power.value, view.value.rod.reachCm) / REACH_STEP_CM) * REACH_STEP_CM;
+  return formatMetres(cm, 1);
+});
+const distance = computed(() => formatMetres(fight.value.distanceCm, 1));
 
 function percent(share) {
   return `${Math.round(share * PERCENT * 10) / 10}%`;
 }
 
-function formatMetres(cm) {
-  return (cm / PERCENT).toLocaleString(locale.value, { maximumFractionDigits: 1 });
+function formatMetres(cm, leastDigits = 0) {
+  const metres = (cm / CM_IN_METRE).toLocaleString(locale.value, { minimumFractionDigits: leastDigits, maximumFractionDigits: 1 });
+  return fill(t.value.metres, { metres });
 }
 
 function later(name, ms, run) {
@@ -178,6 +137,10 @@ function onCharge(held, upMs) {
   frame = requestAnimationFrame(swing);
 }
 
+function isHoldingCatch() {
+  return view.value?.stage === "Rest" && !!view.value.outcome && isHeld(view.value.outcome.kind);
+}
+
 function onState(json) {
   const next = JSON.parse(json);
   const before = view.value;
@@ -188,7 +151,7 @@ function onState(json) {
     later("nibble", NIBBLE_SHOWN_MS, () => (nibbling.value = false));
   }
 
-  // The server says with every view how long until the water is calm: the key lights up then.
+  // The server says with every view how long until the water is calm: the ring turns gold then.
   const twitch = next.stage === "Waiting" ? next.twitch : null;
   clearTimeout(timers.calm);
   calm.value = !!twitch && twitch.calmInMs <= 0;
@@ -204,11 +167,16 @@ function onState(json) {
   const ended = next.outcome;
   if (ended && (ended.number !== before?.outcome?.number || ended.kind !== before?.outcome?.kind)) {
     card.value = ended;
-    later("card", CARD_SHOWN_MS, () => (card.value = null));
+    cardOutstayed = false;
+    later("card", CARD_SHOWN_MS, () => {
+      cardOutstayed = true;
+      if (!isHoldingCatch()) card.value = null;
+    });
   }
 
-  // The card is about the last cast: it leaves when the next one lands.
-  if (next.stage === "Waiting" && before && before.stage !== "Waiting") {
+  // The card leaves when the next cast lands, or once its time is up and the catch is held up no more.
+  const landed = next.stage === "Waiting" && before && before.stage !== "Waiting";
+  if (landed || (cardOutstayed && !isHoldingCatch())) {
     clearTimeout(timers.card);
     card.value = null;
   }
@@ -224,6 +192,7 @@ function onEnded() {
   view.value = null;
   anchor.value = null;
   card.value = null;
+  cardOutstayed = false;
   nibbling.value = false;
   twitched.value = null;
   calm.value = false;
@@ -247,63 +216,8 @@ onUnmounted(() => {
 
 <template>
   <div v-if="view" class="fishing" :lang="locale" :data-stage="stage">
-    <div
-      v-if="marked"
-      class="fishing__mark"
-      :class="[
-        `fishing__mark--${stage.toLowerCase()}`,
-        { 'fishing__mark--charging': charging && stage === 'Aim', [`fishing__mark--${water}`]: !!water },
-      ]"
-      :style="markStyle"
-      aria-hidden="true"
-    >
-      <TensionRing v-if="fight" :tension="fight.tension" :warn="fight.tensionWarn" />
-      <span v-else-if="stage === 'Bite'" :key="view.bites" class="fishing__ring" :style="{ animationDuration: `${view.strikeWindowMs}ms` }"></span>
-      <span v-else class="fishing__ring"></span>
-      <span v-if="stage === 'Waiting' && view.nibbles > 0" :key="view.nibbles" class="fishing__ripple"></span>
-      <PullArrow v-if="fight && fight.pull !== 'Rest'" class="fishing__run" :class="`fishing__run--${fight.pull.toLowerCase()}`" :pull="fight.pull" />
-      <template v-if="cue">
-        <span v-if="cue.hold" class="fishing__spot" :class="`fishing__spot--${cue.hold.side}`">
-          <kbd class="fishing__cue" :class="`fishing__cue--${cue.hold.state}`" data-cue="hold" :data-side="cue.hold.side">{{ cue.hold.cap }}</kbd>
-        </span>
-        <span v-if="cue.letGo" class="fishing__spot fishing__spot--under">
-          <span class="fishing__let-go" data-cue="let-go">
-            <kbd class="fishing__crossed">{{ t.key_space }}</kbd>
-            <span>{{ t.let_go }}</span>
-          </span>
-        </span>
-        <span v-else-if="cue.free" class="fishing__spot fishing__spot--under">
-          <span class="fishing__free" data-cue="free">{{ t["order.Away"] }}</span>
-        </span>
-      </template>
-    </div>
-
-    <Transition name="fishing-card">
-      <CatchCard v-if="card" :key="card.number" :card="card" :t="t" :locale="locale" />
-    </Transition>
-
-    <GearCorner :view="view" :t="t" :locale="locale" />
-
-    <section class="fishing__plate rp-plate" :class="{ 'fishing__plate--lost': lost, 'fishing__plate--fight': !!fight }" :aria-label="t.title">
-      <p class="fishing__title" role="status">
-        <PullArrow v-if="fight" class="fishing__pull" :pull="fight.pull" />
-        <span>{{ title }}</span>
-      </p>
-      <p
-        v-if="order"
-        class="fishing__order"
-        :class="[`fishing__order--${order.state}`, { 'fishing__order--let-go': order.letGo }]"
-        :data-order="order.state"
-        role="status"
-      >
-        <span class="fishing__order-key">
-          <kbd :class="{ fishing__crossed: order.letGo }">{{ order.cap }}</kbd>
-        </span>
-        <span class="fishing__order-text">{{ order.text }}</span>
-      </p>
-      <p v-else-if="hint" class="fishing__hint">{{ hint }}</p>
-
-      <div v-if="stage === 'Aim'" class="fishing__power">
+    <div v-if="stage === 'Aim'" class="fishing__cast">
+      <div class="fishing__power">
         <span class="fishing__power-end">{{ nearest }}</span>
         <div
           class="fishing__power-track"
@@ -321,21 +235,94 @@ onUnmounted(() => {
         </div>
         <span class="fishing__power-end">{{ farthest }}</span>
       </div>
+      <p class="fishing__hint">{{ t.aim_hint }}</p>
+    </div>
 
-      <FightGauges v-if="fight" :fight="fight" :t="t" :locale="locale" />
+    <ul class="fishing__legend" :aria-label="t.title">
+      <li v-for="key in legend" :key="key.id" class="fishing__legend-key" :data-key="key.id">
+        <kbd>{{ key.cap }}</kbd>
+        <span>{{ key.label }}</span>
+      </li>
+    </ul>
 
-      <ul class="fishing__keys">
-        <li
-          v-for="key in keys"
-          :key="key.id"
-          class="fishing__key"
-          :class="{ 'fishing__key--on': key.on, 'fishing__key--wanted': key.wanted, 'fishing__key--strain': key.strain }"
-          :data-key="key.id"
-        >
-          <kbd>{{ key.cap }}</kbd>
-          <span>{{ key.label }}</span>
-        </li>
-      </ul>
-    </section>
+    <GearCorner :view="view" :t="t" :locale="locale" />
+
+    <Transition name="fishing-card">
+      <CatchCard v-if="card" :key="card.number" :card="card" :t="t" :locale="locale" />
+    </Transition>
+
+    <div
+      v-if="place"
+      class="fishing__mark"
+      :class="[
+        `fishing__mark--${stage.toLowerCase()}`,
+        { 'fishing__mark--charging': charging && stage === 'Aim', [`fishing__mark--${water}`]: !!water },
+      ]"
+      :style="markStyle"
+    >
+      <FightRing v-if="fight" :tension="fight.tension" :warn="fight.tensionWarn" :stamina="fight.stamina" :t="t" />
+      <span
+        v-else-if="stage === 'Bite'"
+        :key="view.bites"
+        class="fishing__ring"
+        :style="{ animationDuration: `${view.strikeWindowMs}ms` }"
+        aria-hidden="true"
+      ></span>
+      <span v-else class="fishing__ring" aria-hidden="true"></span>
+      <span v-if="stage === 'Waiting' && view.nibbles > 0" :key="view.nibbles" class="fishing__ripple" aria-hidden="true"></span>
+
+      <span v-if="stage === 'Aim' && charging" class="fishing__spot fishing__spot--right">
+        <span class="fishing__reach" data-reach>{{ reach }}</span>
+      </span>
+
+      <span v-if="stage === 'Waiting'" class="fishing__spot fishing__spot--over">
+        <Transition name="fishing-say" mode="out-in">
+          <span v-if="said" :key="said.id" class="fishing__say" :class="`fishing__say--${said.tone}`" role="status" :data-say="said.id">
+            {{ said.text }}
+          </span>
+        </Transition>
+      </span>
+
+      <span v-if="stage === 'Bite'" class="fishing__spot fishing__spot--under">
+        <span class="fishing__hold fishing__hold--do" data-cue="strike"><kbd>{{ t.key_space }}</kbd></span>
+      </span>
+
+      <template v-if="cue">
+        <FishWake v-if="cue.wake" :side="cue.wake" />
+        <FishWake v-if="cue.ahead" class="fishing-wake--coming" :side="cue.ahead.wake" />
+        <span v-for="lean in [cue.lean, cue.ahead?.lean].filter(Boolean)" :key="lean.side" class="fishing__spot" :class="`fishing__spot--${lean.side}`">
+          <span class="fishing__hold" :class="`fishing__hold--${lean.state}`" data-cue="lean" :data-state="lean.state" :data-side="lean.side">
+            <kbd>{{ t[`key_${lean.key}`] }}</kbd>
+            <LeanArrow :way="lean.side" />
+          </span>
+        </span>
+        <span class="fishing__spot fishing__spot--under">
+          <span v-if="slack" class="fishing__caption fishing__caption--slack" role="alert" data-caption="slack">
+            <span>{{ t.slack }}</span>
+            <span class="fishing__slack" aria-hidden="true"><span :style="{ width: percent(slack) }"></span></span>
+          </span>
+          <span v-else class="fishing__caption" data-caption="fish">
+            <span class="fishing__feel" :class="`fishing__feel--${fight.feel.toLowerCase()}`">{{ t[`feel.${fight.feel}`] }}</span>
+            <span aria-hidden="true">·</span>
+            <span>{{ distance }}</span>
+          </span>
+          <span class="fishing__slot">
+            <span v-if="cue.reel" class="fishing__hold" :class="`fishing__hold--${cue.reel}`" data-cue="reel">
+              <kbd>{{ t.key_space }}</kbd>
+            </span>
+            <span
+              v-else-if="cue.letGo || cue.ahead?.letGo"
+              class="fishing__let-go"
+              :class="{ 'fishing__let-go--early': !cue.letGo }"
+              :data-cue="cue.letGo ? 'let-go' : 'let-go-early'"
+            >
+              <kbd class="fishing__crossed">{{ t.key_space }}</kbd>
+              <span>{{ t.let_go }}</span>
+            </span>
+            <span v-else-if="cue.wake === 'away'" class="fishing__free" data-cue="free">{{ t.let_run }}</span>
+          </span>
+        </span>
+      </template>
+    </div>
   </div>
 </template>

@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { findPower, NEAREST_CAST_CM } from "../fishing/charge.js";
+import { findCastCm, findPower, NEAREST_CAST_CM } from "../fishing/charge.js";
 import { BAIT_PICTURES, findSpeciesPicture, listPictures, ROD_PICTURES } from "../shared/fishing/pictures.js";
 
 const SRC = fileURLToPath(new URL("../../src/", import.meta.url));
@@ -40,5 +40,18 @@ describe("the cast's power", () => {
     expect(findPower(upMs * 1.5, upMs)).toBeCloseTo(0.5);
     expect(findPower(upMs * 2, upMs)).toBeCloseTo(0);
     expect(findPower(upMs * 2.25, upMs)).toBeCloseTo(0.25);
+  });
+
+  it("throws as far as the server's cast: from its nearest cast to the rod's reach, no power counted past full", () => {
+    const nearest = readFloat("CyrodiilRP.Common/Fishing/FishingReach.cs", "Nearest");
+    const reach = nearest * 4;
+
+    expect(read("CyrodiilRP.Common/Fishing/CastFlight.cs")).toContain("FishingReach.Nearest + Math.Clamp(power, 0f, 1f) * (farthest - FishingReach.Nearest)");
+    expect(findCastCm(0, reach)).toBe(nearest);
+    expect(findCastCm(0.5, reach)).toBe((nearest + reach) / 2);
+    expect(findCastCm(1, reach)).toBe(reach);
+    expect(findCastCm(3, reach)).toBe(reach);
+    expect(findCastCm(-1, reach)).toBe(nearest);
+    expect(findCastCm(1, nearest / 2)).toBe(nearest);
   });
 });

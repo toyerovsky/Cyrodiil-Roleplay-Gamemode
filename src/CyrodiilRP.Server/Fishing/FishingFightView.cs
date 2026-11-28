@@ -9,6 +9,7 @@ internal sealed record FishingFightView(
     double Stamina,
     int DistanceCm,
     FishPull Pull,
+    FishPull? Coming,
     int Lean,
     bool Reeling,
     double Slack,

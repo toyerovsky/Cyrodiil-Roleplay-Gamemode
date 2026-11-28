@@ -4,7 +4,8 @@ using CyrodiilRP.Server.Fishing;
 namespace CyrodiilRP.Tests.Fishing;
 
 // Players played by bots against every species with every grade of rod, at the species' lowest level and a cast two
-// thirds of the rod's reach out: the numbers of FishFightRules are tuned so these hold.
+// thirds of the rod's reach out: the numbers of FishFightRules are tuned so these hold. A bot answers a turn once it
+// has come and never reads the tell before it, as a player who misses the cue.
 public sealed class FishingFightTests
 {
     private const int Fights = 40;

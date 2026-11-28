@@ -1,283 +1,95 @@
-/* The game shows through: only the plates, the card and the marks over the float draw, and no click is taken. Text sits on
-   the HUD's dark plate or the game's paper, so a sunlit lake and a night sky both read. */
+/* Text sits on a dark ground or the game's paper, so a sunlit lake and a night sky both read. */
 .fishing {
   --fishing-good: #a9db92;
   --fishing-warn: #f4bb62;
   --fishing-danger: var(--night-refusal);
   --fishing-water: #8cc6de;
-  /* Drawn straight on the water: brighter than the plate's gold, and always inside a dark edge. */
+  /* Drawn straight on the water: brighter than the gear's gold, and always inside a dark edge. */
   --fishing-mark: #fff6e0;
   --fishing-mark-gold: #ffcf6b;
   --fishing-mark-red: #ff6a4d;
   --fishing-mark-edge: rgba(0, 0, 0, 0.72);
+  /* How high the game's own compass and bars reach in the middle of the bottom. */
+  --fishing-floor: 72px;
 
   position: relative;
   height: 100%;
 }
 
-/* Low, just over the game's bars, and right of the middle: the camera stands over the angler's right shoulder, so the
-   angler and the rod fill the left of the screen. It never reaches the gear plate in the lower right corner. */
-.fishing {
-  --fishing-plate-width: 560px;
-  --fishing-gear-width: 300px;
-  --fishing-edge: 28px;
-  --fishing-gap: 24px;
-}
-
-.fishing__plate {
+.fishing__legend {
   position: absolute;
-  left: min(calc(50% + 96px),
-    calc(100% - var(--fishing-edge) - var(--fishing-gear-width) - var(--fishing-gap) - var(--fishing-plate-width) / 2));
-  bottom: 72px;
-  width: min(var(--fishing-plate-width), calc(100% - 48px));
-  padding: 12px 22px 10px;
-  text-align: center;
-  transform: translateX(-50%);
-  filter: drop-shadow(0 14px 24px var(--shadow-deep));
-}
-
-.fishing__title {
+  left: 50%;
+  bottom: var(--fishing-floor);
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
   margin: 0;
-  font-family: var(--font-title);
-  font-weight: 600;
-  font-size: 24px;
-  line-height: 1.2;
-  letter-spacing: 0.04em;
-  color: var(--gold-light);
-  overflow-wrap: anywhere;
-}
-
-.fishing__plate--lost .fishing__title {
-  color: var(--fishing-danger);
-}
-
-.fishing__pull {
-  flex: none;
-  width: 30px;
-  height: 30px;
-  color: var(--gold-bright);
-}
-
-.fishing__hint {
-  margin: 4px 0 0;
-  font-size: 16px;
-  color: var(--night-text);
-}
-
-/* What to do about the fish now: gold while it is still to be done, green while it is being done, red while the
-   player does what loses it. The key ends and the words begin at the same place whatever they are, so neither jumps
-   when the fish turns. */
-.fishing__order {
-  display: grid;
-  grid-template-columns: calc(50% - 64px) minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  margin: 6px 0 0;
-  font-weight: 700;
-  font-size: 19px;
-  line-height: 1.25;
-  text-align: left;
+  padding: 3px 16px;
+  border-radius: var(--radius-pill);
+  background: var(--night);
+  font-size: 15px;
+  line-height: 1.5;
   white-space: nowrap;
-  color: var(--gold-light);
+  list-style: none;
+  color: var(--night-muted);
+  transform: translateX(-50%);
 }
 
-.fishing__order-key {
+.fishing__legend-key {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  gap: 7px;
 }
 
-.fishing__order kbd,
-.fishing__cue,
-.fishing__let-go kbd {
-  flex: none;
-  min-width: 34px;
-  padding: 2px 10px;
-  border: 2px solid var(--gold-bright);
+.fishing__legend-key + .fishing__legend-key {
+  margin-left: 12px;
+}
+
+.fishing__legend-key + .fishing__legend-key::before {
+  content: "·";
+  margin-right: 4px;
+}
+
+.fishing__legend kbd {
+  min-width: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--night-line);
   border-radius: var(--radius-small);
-  background: var(--gold-dark);
   font-weight: 700;
-  font-size: 18px;
+  font-size: 14px;
+  line-height: 1.4;
   font-family: var(--font-body);
   text-align: center;
-  color: #fff6e0;
-}
-
-.fishing__order--do kbd {
-  animation: fishing-wanted 500ms ease-in-out infinite alternate;
-}
-
-.fishing__order--done {
-  color: var(--fishing-good);
-}
-
-.fishing__order--done kbd,
-.fishing__cue--done {
-  border-color: var(--fishing-good);
-  background: #2c5230;
-}
-
-.fishing__order--wrong {
-  color: var(--fishing-danger);
-}
-
-.fishing__order--wrong kbd,
-.fishing__cue--wrong,
-.fishing__let-go kbd {
-  border-color: var(--fishing-danger);
-  background: #8f1d14;
-}
-
-.fishing__order--wrong kbd,
-.fishing__cue--wrong,
-.fishing__let-go {
-  animation: fishing-beat 260ms ease-in-out infinite alternate;
-}
-
-/* A key to let go: struck out from corner to corner, so it never reads as a key to press. The stroke is as thick as
-   the key's letters, so the key's name still reads under it at every size. */
-.fishing__crossed {
-  position: relative;
-}
-
-.fishing__crossed::after {
-  --slash: #fff0ec;
-  --slash-edge: var(--fishing-mark-edge);
-
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border-radius: inherit;
-  background: linear-gradient(
-    to top right,
-    transparent calc(50% - 0.1em),
-    var(--slash-edge) 0 calc(50% - 0.055em),
-    var(--slash) 0 calc(50% + 0.055em),
-    var(--slash-edge) 0 calc(50% + 0.1em),
-    transparent 0
-  );
-}
-
-.fishing__order--let-go kbd,
-.fishing__let-go kbd {
-  color: #f0b4a8;
-}
-
-/* Space kept let go through a dive: struck out still, but nothing is wrong. */
-.fishing__order--done.fishing__order--let-go kbd {
-  border-color: var(--night-line);
-  background: rgba(255, 255, 255, 0.06);
   color: var(--night-muted);
 }
 
-.fishing__order--done.fishing__order--let-go .fishing__crossed::after {
-  --slash: var(--night-muted);
-  --slash-edge: transparent;
-}
-
-/* At the float, where the eyes are: a place a side of the ring and one under it, each of no size, whatever stands in
-   it centred on it. */
-.fishing__spot {
+.fishing__cast {
   position: absolute;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.fishing__spot--under {
-  left: 0;
-  top: 56px;
-  width: 0;
-  align-items: flex-start;
-}
-
-.fishing__spot--left {
-  right: 56px;
-  top: 0;
-  height: 0;
-  justify-content: flex-end;
-}
-
-.fishing__spot--right {
-  left: 56px;
-  top: 0;
-  height: 0;
-  justify-content: flex-start;
-}
-
-/* The key to hold: gold and beating until it is held, green and still while it is, red while the other one is. */
-.fishing__cue {
-  min-width: 46px;
-  padding: 4px 13px;
-  border-color: var(--fishing-mark-gold);
-  font-size: 24px;
-  line-height: 1.3;
-  white-space: nowrap;
-  box-shadow: 0 0 0 2px var(--fishing-mark-edge), 0 0 14px var(--shadow-deep);
-}
-
-.fishing__cue--do {
-  animation: fishing-cue 420ms ease-in-out infinite alternate;
-}
-
-/* Space held into a run or a dive: the key struck out and the word, red and beating. */
-.fishing__let-go,
-.fishing__free {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 5px 12px 5px 6px;
-  border: 2px solid var(--fishing-danger);
+  left: 50%;
+  bottom: calc(var(--fishing-floor) + 38px);
+  width: min(500px, calc(100% - 48px));
+  padding: 8px 18px 5px;
   border-radius: var(--radius);
-  background: rgba(20, 4, 2, 0.9);
-  font-weight: 700;
-  font-size: 19px;
-  line-height: 1.2;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: #ffd0c6;
-  box-shadow: 0 0 14px var(--shadow-deep);
+  background: var(--night);
+  text-align: center;
+  transform: translateX(-50%);
 }
 
-.fishing__let-go kbd {
-  padding: 3px 12px;
-  font-size: 21px;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-/* A dive with nothing held: all it asks, said calmly. */
-.fishing__free {
-  padding: 3px 12px;
-  border: 1px solid var(--fishing-good);
-  background: rgba(8, 20, 8, 0.82);
-  font-size: 16px;
-  color: var(--fishing-good);
-}
-
-/* The cast's power, from the nearest cast to the rod's reach. */
 .fishing__power {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  margin: 8px 0 0;
 }
 
 .fishing__power-end {
   font-size: 15px;
   white-space: nowrap;
-  color: var(--night-muted);
+  font-variant-numeric: tabular-nums;
+  color: var(--night-text);
 }
 
 .fishing__power-track {
   position: relative;
-  height: 20px;
+  height: 16px;
   border: 1px solid var(--night-line);
   border-radius: var(--radius-pill);
   background: rgba(255, 255, 255, 0.06);
@@ -298,227 +110,25 @@
 
 .fishing__power-tick {
   position: absolute;
-  top: 4px;
-  bottom: 4px;
+  top: 3px;
+  bottom: 3px;
   width: 1px;
   background: var(--night-line);
 }
 
-/* The fight: two gauges, then what the fish feels like and how far out it is. */
-.fishing-fight {
-  display: grid;
-  gap: 6px;
-  margin: 8px 0 0;
-}
-
-.fishing-fight__gauge {
-  display: grid;
-  grid-template-columns: 110px minmax(0, 1fr) 52px;
-  align-items: center;
-  gap: 10px;
-}
-
-.fishing-fight__label {
-  font-size: 15px;
-  text-align: left;
-  color: var(--night-muted);
-}
-
-.fishing-fight__value {
-  font-weight: 700;
-  font-size: 15px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  color: var(--night-text);
-}
-
-.fishing-fight__track {
-  position: relative;
-  height: 14px;
-  border: 1px solid var(--night-line);
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.06);
-  overflow: hidden;
-}
-
-/* Where the line is close to snapping. */
-.fishing-fight__danger {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  background: repeating-linear-gradient(-45deg, rgba(255, 110, 90, 0.5) 0 5px, rgba(255, 110, 90, 0.2) 5px 10px);
-}
-
-.fishing-fight__fill {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  background: linear-gradient(90deg, var(--gold-dark), var(--gold-bright));
-  transition: width var(--duration-hover) linear;
-}
-
-.fishing-fight__needle {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  margin-left: -2px;
-  background: #fff4dc;
-  box-shadow: 0 0 6px var(--glow);
-  transition: left var(--duration-hover) linear;
-}
-
-.fishing-fight__gauge--red .fishing-fight__fill {
-  background: linear-gradient(90deg, #a8321f, #ff7a5c);
-}
-
-.fishing-fight__gauge--red :is(.fishing-fight__label, .fishing-fight__value) {
-  font-weight: 700;
-  color: var(--fishing-danger);
-}
-
-.fishing-fight__gauge--stamina .fishing-fight__fill {
-  background: linear-gradient(90deg, #3f6f88, var(--fishing-water));
-}
-
-.fishing-fight__facts {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 2px;
-  font-size: 16px;
-  color: var(--night-text);
-}
-
-.fishing-fight__feel {
-  padding: 1px 10px;
-  border: 1px solid var(--night-line);
-  border-radius: var(--radius-pill);
-  color: var(--night-text);
-}
-
-.fishing-fight__feel--small {
-  color: var(--night-muted);
-}
-
-.fishing-fight__feel--heavy {
-  border-color: var(--fishing-warn);
-  color: var(--fishing-warn);
-}
-
-.fishing-fight__feel--monster {
-  border-color: var(--fishing-danger);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--fishing-danger);
-}
-
-.fishing-fight__distance {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.fishing-fight__slack {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px 12px;
-  margin: 2px 0 0;
-  font-weight: 700;
-  font-size: 16px;
-  color: var(--fishing-warn);
-}
-
-.fishing-fight__slack-track {
-  width: 120px;
-  height: 8px;
-  border: 1px solid var(--fishing-warn);
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-}
-
-.fishing-fight__slack-track span {
-  display: block;
-  height: 100%;
-  background: var(--fishing-warn);
-}
-
-/* The keys of the stage, the one wanted now marked, a pressed one lit, one that strains the line red. */
-.fishing__keys {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 18px;
-  margin: 8px 0 0;
-  padding: 6px 0 0;
-  border-top: 1px solid var(--night-line);
-  list-style: none;
-}
-
-.fishing__key {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
+.fishing__hint {
+  margin: 3px 0 0;
   font-size: 15px;
   color: var(--night-muted);
 }
 
-.fishing__key kbd {
-  min-width: 30px;
-  padding: 2px 9px;
-  border: 1px solid var(--night-line);
-  border-radius: var(--radius-small);
-  background: rgba(255, 255, 255, 0.06);
-  font-weight: 700;
-  font-size: 15px;
-  font-family: var(--font-body);
-  text-align: center;
-  color: var(--night-text);
-}
-
-.fishing__key--on kbd {
-  border-color: var(--gold-bright);
-  background: var(--gold-dark);
-  color: #fff6e0;
-}
-
-.fishing__key--on {
-  color: var(--night-text);
-}
-
-.fishing__key--wanted kbd {
-  border-color: var(--gold-bright);
-  box-shadow: 0 0 0 2px rgba(201, 162, 89, 0.35), 0 0 10px var(--glow);
-  animation: fishing-wanted 900ms ease-in-out infinite alternate;
-}
-
-.fishing__key--wanted {
-  color: var(--gold-light);
-}
-
-.fishing__key--strain kbd {
-  border-color: var(--fishing-danger);
-  background: rgba(143, 29, 20, 0.7);
-  color: #fff6e0;
-}
-
-.fishing__key--strain {
-  color: var(--fishing-danger);
-}
-
-/* The gear and the skill, in the lower right corner. */
 .fishing-gear {
   position: absolute;
-  right: var(--fishing-edge);
+  right: 28px;
   bottom: 120px;
   display: grid;
   gap: 8px;
-  width: var(--fishing-gear-width);
+  width: 300px;
   padding: 12px 16px 10px;
   filter: drop-shadow(0 10px 18px var(--shadow-deep));
 }
@@ -637,11 +247,36 @@
   color: var(--night-muted);
 }
 
-/* Over the float, or where the cast would land. */
+/* The game says where (--x, --y). --off-* keep what hangs on the mark at each stage on the screen, off the legend. */
 .fishing__mark {
+  --off-side: 190px;
+  --off-top: 120px;
+  --off-bottom: 250px;
+
   position: absolute;
+  left: clamp(var(--off-side), var(--x), calc(100% - var(--off-side)));
+  top: clamp(var(--off-top), var(--y), calc(100% - var(--off-bottom)));
   width: 0;
   height: 0;
+}
+
+/* The cast lands where it lands: only the ring itself is kept on the screen. */
+.fishing__mark--aim {
+  --off-side: 34px;
+  --off-top: 34px;
+  --off-bottom: 34px;
+}
+
+.fishing__mark--waiting {
+  --off-side: 170px;
+  --off-top: 90px;
+  --off-bottom: 140px;
+}
+
+.fishing__mark--bite {
+  --off-side: 60px;
+  --off-top: 52px;
+  --off-bottom: 216px;
 }
 
 .fishing__ring {
@@ -655,7 +290,6 @@
   box-shadow: 0 0 0 1.5px var(--fishing-mark-edge), inset 0 0 0 1.5px var(--fishing-mark-edge), 0 0 10px var(--shadow-deep);
 }
 
-/* Where the cast would land: a pale ring and its centre inside dark edges, plain on sunlit water and at night. */
 .fishing__mark--aim .fishing__ring {
   left: -26px;
   top: -26px;
@@ -678,7 +312,6 @@
   box-shadow: 0 0 0 2px var(--fishing-mark-edge);
 }
 
-/* While Space is held the game moves the mark to where the power would land the float. */
 .fishing__mark--charging .fishing__ring {
   border-color: var(--fishing-mark-gold);
   box-shadow: 0 0 0 2px var(--fishing-mark-edge), inset 0 0 0 2px var(--fishing-mark-edge), 0 0 16px var(--glow);
@@ -698,13 +331,11 @@
   border-color: rgba(244, 236, 220, 0.85);
 }
 
-/* The water still troubled by the last twitch: the ring broken and grey until the next may be made. */
 .fishing__mark--troubled .fishing__ring {
   border-style: dashed;
   border-color: #d2ccc0;
 }
 
-/* Calm water: a twitch may be made. */
 .fishing__mark--calm .fishing__ring {
   left: -23px;
   top: -23px;
@@ -716,7 +347,7 @@
   animation: fishing-calm 1100ms ease-in-out infinite alternate;
 }
 
-/* A nibble: a ripple spreads from the float. */
+/* A nibble. */
 .fishing__ripple {
   position: absolute;
   left: -20px;
@@ -728,94 +359,440 @@
   animation: fishing-ripple 800ms ease-out forwards;
 }
 
-/* The strike's window running out. */
 .fishing__mark--bite .fishing__ring {
-  border-color: var(--gold-bright);
+  border-color: var(--fishing-mark-gold);
   animation-name: fishing-window;
   animation-timing-function: linear;
   animation-fill-mode: forwards;
 }
 
-/* The fight: the line's tension round the float. */
-.fishing-tension {
+.fishing-gauge {
   position: absolute;
-  left: -46px;
-  top: -46px;
-  width: 92px;
-  height: 92px;
+  left: -54px;
+  top: -54px;
+  width: 108px;
+  height: 108px;
   fill: none;
   filter: drop-shadow(0 0 5px var(--shadow-deep));
 }
 
-.fishing-tension__edge {
+.fishing-gauge__edge {
   stroke: var(--fishing-mark-edge);
-  stroke-width: 15.5;
 }
 
-.fishing-tension__track {
+.fishing-gauge__edge--tension {
+  stroke-width: 14;
+}
+
+.fishing-gauge__edge--strength {
+  stroke-width: 9;
+}
+
+.fishing-gauge__track {
   stroke: #3a3128;
-  stroke-width: 11;
+  stroke-width: 10;
 }
 
-.fishing-tension__danger {
+.fishing-gauge__danger {
   stroke: #8a2a1c;
-  stroke-width: 11;
+  stroke-width: 10;
 }
 
-.fishing-tension__fill {
+.fishing-gauge__tension {
   stroke: var(--fishing-mark-gold);
-  stroke-width: 11;
+  stroke-width: 10;
   transition: stroke-dasharray var(--duration-hover) linear;
 }
 
-.fishing-tension__tick-edge {
+.fishing-gauge__track--strength {
+  stroke: #24323b;
+  stroke-width: 5;
+}
+
+.fishing-gauge__strength {
+  stroke: var(--fishing-water);
+  stroke-width: 5;
+  transition: stroke-dasharray var(--duration-hover) linear;
+}
+
+.fishing-gauge__tick-edge {
   stroke: var(--fishing-mark-edge);
   stroke-width: 6;
 }
 
-.fishing-tension__tick {
+.fishing-gauge__tick {
   stroke: var(--fishing-mark);
   stroke-width: 3;
 }
 
-.fishing-tension--red {
+.fishing-gauge--red {
   animation: fishing-beat 260ms ease-in-out infinite alternate;
 }
 
-.fishing-tension--red .fishing-tension__fill {
+.fishing-gauge--red .fishing-gauge__tension {
   stroke: var(--fishing-mark-red);
 }
 
-/* The run, beside the float on the side it goes. */
-.fishing__run {
+.fishing-wake {
   position: absolute;
-  width: 48px;
-  height: 48px;
+  left: -84px;
+  top: -84px;
+  width: 168px;
+  height: 168px;
+  fill: none;
+  stroke-linecap: round;
+}
+
+.fishing-wake__edge {
+  stroke: var(--fishing-mark-edge);
+  stroke-width: 6;
+}
+
+.fishing-wake__ripple {
+  stroke: #d9f1ff;
+  stroke-width: 3;
+}
+
+/* The tell before the fish turns: broken and fading in and out until the run begins. */
+.fishing-wake--coming {
+  stroke-dasharray: 0.1 7;
+  animation: fishing-coming 220ms ease-in-out infinite alternate;
+}
+
+/* Places round the ring, each of no size, so whatever stands in one is centred on it. */
+.fishing__spot {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fishing__spot--left {
+  right: 86px;
+  top: 0;
+  height: 0;
+  justify-content: flex-end;
+}
+
+.fishing__spot--right {
+  left: 86px;
+  top: 0;
+  height: 0;
+  justify-content: flex-start;
+}
+
+.fishing__spot--under {
+  left: 0;
+  top: 50px;
+  width: 0;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
+.fishing__spot--over {
+  left: 0;
+  bottom: 46px;
+  width: 0;
+  align-items: flex-end;
+}
+
+.fishing__mark--aim .fishing__spot--right {
+  left: 40px;
+}
+
+.fishing__mark--bite .fishing__spot--under {
+  top: 58px;
+}
+
+/* Gold and beating until the key is held, green and still while it is, red and marked while the other one is. */
+.fishing__hold {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
   color: var(--fishing-mark-gold);
+}
+
+.fishing__hold[data-side="left"] {
+  flex-direction: row-reverse;
+}
+
+.fishing__hold kbd {
+  flex: none;
+  position: relative;
+  min-width: 46px;
+  padding: 4px 13px;
+  border: 2px solid var(--fishing-mark-gold);
+  border-radius: var(--radius-small);
+  background: var(--gold-dark);
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.3;
+  font-family: var(--font-body);
+  text-align: center;
+  white-space: nowrap;
+  color: var(--fishing-mark);
+  box-shadow: 0 0 0 2px var(--fishing-mark-edge), 0 0 14px var(--shadow-deep);
+}
+
+.fishing-lean {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 3px #000) drop-shadow(0 0 7px var(--shadow-deep));
 }
 
-.fishing__run--left {
-  left: -102px;
-  top: -24px;
+.fishing__hold--do {
+  animation: fishing-cue 420ms ease-in-out infinite alternate;
 }
 
-.fishing__run--right {
-  left: 54px;
-  top: -24px;
+.fishing__hold--done {
+  color: var(--fishing-good);
 }
 
-.fishing__run--away {
-  left: -24px;
-  top: -102px;
+.fishing__hold--done kbd {
+  border-color: var(--fishing-good);
+  background: #2c5230;
 }
 
-.pull-arrow {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.fishing__hold--wrong {
+  color: var(--fishing-mark-red);
+}
+
+.fishing__hold--wrong kbd {
+  border-color: var(--fishing-danger);
+  background: #8f1d14;
+}
+
+/* The wrong lean's own mark, on the key's outer corner: the colour alone does not say it where nothing beats. */
+.fishing__hold--wrong kbd::after {
+  content: "!";
+  position: absolute;
+  top: -13px;
+  right: -13px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--fishing-mark-red);
+  font-size: 18px;
+  line-height: 24px;
+  color: #2b0d06;
+  box-shadow: 0 0 0 2px var(--fishing-mark-edge);
+}
+
+.fishing__hold--wrong[data-side="left"] kbd::after {
+  right: auto;
+  left: -13px;
+}
+
+.fishing__hold--wrong,
+.fishing__let-go {
+  animation: fishing-beat 260ms ease-in-out infinite alternate;
+}
+
+.fishing__hold--coming {
+  color: var(--fishing-mark);
+  animation: fishing-breath 220ms ease-in-out infinite alternate;
+}
+
+.fishing__hold--coming kbd {
+  border-style: dashed;
+  border-color: var(--fishing-mark);
+  background: rgba(0, 0, 0, 0.78);
+}
+
+.fishing__hold--coming .fishing-lean {
+  stroke-dasharray: 0.1 4.8;
+}
+
+/* Under the caption, which never moves: the key, the sign to let go or the word for a dive. */
+.fishing__slot {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: 0;
+  margin-top: 8px;
+}
+
+.fishing__let-go,
+.fishing__free {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 12px 5px 6px;
+  border: 2px solid var(--fishing-danger);
+  border-radius: var(--radius);
+  background: rgba(20, 4, 2, 0.9);
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #ffd0c6;
+  box-shadow: 0 0 14px var(--shadow-deep);
+}
+
+.fishing__let-go kbd {
+  flex: none;
+  padding: 3px 12px;
+  border: 2px solid var(--fishing-danger);
+  border-radius: var(--radius-small);
+  background: #8f1d14;
+  font-weight: 700;
+  font-size: 21px;
+  line-height: 1.2;
+  font-family: var(--font-body);
+  letter-spacing: 0;
+  text-transform: none;
+  color: #f0b4a8;
+}
+
+/* A run or a dive is coming while Space reels: amber and still, as nothing is lost yet. */
+.fishing__let-go--early {
+  border-color: var(--fishing-warn);
+  background: rgba(24, 14, 2, 0.9);
+  color: var(--fishing-warn);
+  animation: none;
+}
+
+.fishing__let-go--early kbd {
+  border-color: var(--fishing-warn);
+  background: #6a4712;
+  color: #f6dcae;
+}
+
+/* Struck out so it never reads as a key to press, the stroke in em so the key's name reads under it at every size. */
+.fishing__crossed {
+  position: relative;
+}
+
+.fishing__crossed::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 0.1em),
+    var(--fishing-mark-edge) 0 calc(50% - 0.055em),
+    #fff0ec 0 calc(50% + 0.055em),
+    var(--fishing-mark-edge) 0 calc(50% + 0.1em),
+    transparent 0
+  );
+}
+
+/* A dive with nothing held: all it asks, said calmly. */
+.fishing__free {
+  padding: 3px 12px;
+  border: 1px solid var(--fishing-good);
+  background: rgba(8, 20, 8, 0.82);
+  font-size: 16px;
+  color: var(--fishing-good);
+}
+
+.fishing__caption {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--night);
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--night-text);
+}
+
+.fishing__feel--small {
+  color: var(--night-muted);
+}
+
+.fishing__feel--heavy {
+  color: var(--fishing-warn);
+}
+
+.fishing__feel--monster {
+  font-weight: 700;
+  color: var(--fishing-danger);
+}
+
+.fishing__caption--slack {
+  border-color: var(--fishing-danger);
+  font-weight: 700;
+  color: var(--fishing-danger);
+}
+
+.fishing__slack {
+  width: 56px;
+  height: 7px;
+  border: 1px solid var(--fishing-danger);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.fishing__slack span {
+  display: block;
+  height: 100%;
+  background: var(--fishing-danger);
+}
+
+/* What a nibble or a twitch came to, over the ring for a moment. */
+.fishing__say {
+  flex: none;
+  padding: 1px 14px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-pill);
+  background: var(--night);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--night-text);
+}
+
+.fishing__say--good {
+  color: var(--fishing-good);
+}
+
+.fishing__say--bad {
+  color: var(--fishing-danger);
+}
+
+.fishing-say-enter-active,
+.fishing-say-leave-active {
+  transition:
+    opacity var(--duration-hover),
+    transform var(--duration-hover);
+}
+
+.fishing-say-enter-from,
+.fishing-say-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+/* How far the cast would go, while Space is held. */
+.fishing__reach {
+  flex: none;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--night);
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.5;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--fishing-mark-gold);
 }
 
 /* What came of the bite, on the right, on the game's paper. */
@@ -1001,16 +978,6 @@
   }
 }
 
-@keyframes fishing-wanted {
-  from {
-    filter: brightness(1);
-  }
-
-  to {
-    filter: brightness(1.35);
-  }
-}
-
 @keyframes fishing-cue {
   from {
     filter: brightness(1);
@@ -1030,6 +997,26 @@
 
   to {
     transform: scale(1.12);
+  }
+}
+
+@keyframes fishing-coming {
+  from {
+    opacity: 0.5;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fishing-breath {
+  from {
+    filter: brightness(1);
+  }
+
+  to {
+    filter: brightness(1.35);
   }
 }
 

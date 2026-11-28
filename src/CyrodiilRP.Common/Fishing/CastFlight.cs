@@ -14,7 +14,7 @@ public static class CastFlight
 
     // How high the arc rises over the straight way, at the least and for each centimetre thrown.
     public const float RiseLeast = 80f;
-    public const float RisePerCm = 0.15f;
+    public const float RisePerCm = 0.08f;
 
     // From nothing to full power the throw goes from the nearest a cast lands to the rod's reach.
     public static float Distance(float power, float reach)

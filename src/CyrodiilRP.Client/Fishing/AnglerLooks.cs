@@ -83,24 +83,6 @@ internal static class AnglerLooks
     public const float RodScale = 1f;
     public const float RodRetrySeconds = 1f;
 
-    private const string Animations = "/Game/Art/Animation/Humanoid/ThirdPerson/";
-    public const string Holding = Animations + "Staff/Locomotion/Normal/A_Humanoid_Staff_Idle.A_Humanoid_Staff_Idle";
-    public const string Casting = Animations + "Staff/Combat/Attacks/A_Humanoid_Staff_Attack_Right.A_Humanoid_Staff_Attack_Right";
-    public const string Striking = Animations + "Staff/Combat/Block/A_Humanoid_Staff_Block_Hit.A_Humanoid_Staff_Block_Hit";
-    public const string Fighting = Animations + "Staff/Combat/Block/A_Humanoid_Staff_Block_Idle.A_Humanoid_Staff_Block_Idle";
-    public const string Showing = Animations + "IdleAnims/A_Humanoid_OneHand_LookAt_Weapon.A_Humanoid_OneHand_LookAt_Weapon";
-
-    // The mode's own, from a container of its own (design/models/fishing-anim): the fight's pose with the left hand
-    // turning the reel, twice a second. Played again a whole number of turns in, so the hand stays on its circle.
-    public const string Reeling = "/Game/CyrodiilRP/Fishing/A_Fishing_Reel.A_Fishing_Reel";
-    public const float ReelOverlap = 0.5f;
-
-    // A pose that loops is played again this long before it ends, or after the retry when it did not play.
-    public const float PoseOverlap = 0.2f;
-    public const float PoseRetrySeconds = 1f;
-    public const float PoseShortest = 0.1f;
-    // A swing or a jerk not played by then (the character not drawn here) is left out.
-    public const float StalePoseSeconds = 1f;
     public const float PoseBlendOutSeconds = 0.3f;
 
     public const string FloatMesh = "/Game/Art/Environment/clutter/SM_kelpgasbladder.SM_kelpgasbladder";
@@ -120,8 +102,7 @@ internal static class AnglerLooks
     // So floats side by side do not bob as one.
     public const float BobPhaseSeconds = 0.37f;
 
-    // The float leaves the rod this far into the swing, from above the hand: the character's position is its middle.
-    public const float ReleaseSeconds = 0.65f;
+    // The float leaves the rod from above the hand: the character's position is its middle.
     public const float ReleaseAhead = 60f;
     public const float ReleaseUp = 110f;
 
@@ -151,12 +132,6 @@ internal static class AnglerLooks
 
     public static readonly Vector3 ShowOffset = Vector3.Zero;
     public static readonly Vector3 ShowRotation = Vector3.Zero;
-    // The look at the hand plays at ShowRate, so that it runs the whole show: seen in the game, an angler with no
-    // animation playing stands with the arms spread. The server ends the show sooner, at the next cast or when the
-    // catch is let go.
-    public const float ShowLookSeconds = 3.2f;
-    public const float ShowRate = 0.5f;
-    public const float ShowSeconds = ShowLookSeconds / ShowRate - PoseOverlap;
 
     private const string Effects = "/Game/Art/FX/";
     public const string Impact = Effects + "Weapons/NS_Impact_Water_01.NS_Impact_Water_01";
@@ -188,6 +163,5 @@ internal static class AnglerLooks
 
     private const string Sounds = "/Game/WwiseAudio/";
     public const string SplashSound = Sounds + "Character/Foley/char_fol_water_splash.char_fol_water_splash";
-    public const string ThrashSound = Sounds + "Creature/Slaughterfish/cre_slaughterfish_swim.cre_slaughterfish_swim";
     public const string WhooshSound = Sounds + "Game_Object/Trap/obj_trp_bluntobject_swish.obj_trp_bluntobject_swish";
 }

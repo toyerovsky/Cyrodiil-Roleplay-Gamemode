@@ -133,6 +133,13 @@ internal static class FishingRules
 
     public static TimeSpan ThrashWait(double roll) => ThrashSoonest + (ThrashLatest - ThrashSoonest) * roll;
 
+    // The water splashes at the float while the fish runs to a side or is about to turn. A fish that dived is too deep.
+    public static bool Thrashes(FishPull pull, FishPull? coming) => coming is not null || pull switch
+    {
+        FishPull.Left or FishPull.Right => true,
+        FishPull.Away or FishPull.Rest => false,
+    };
+
     // A find for a roll under FindShare, spread over the finds by their shares; null for a fish.
     public static FindKind? FindOf(double roll) => CheckRoll(roll) < FindShare ? PickByShare(Finds, roll / FindShare, find => find.Share) : null;
 

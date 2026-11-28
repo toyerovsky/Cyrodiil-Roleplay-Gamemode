@@ -1,32 +1,28 @@
 using System.Numerics;
 using OblivionMP.SDK;
+using OblivionMP.SDK.Common.Sounds;
 using ReadyM.SDK.Attributes;
 
 namespace CyrodiilRP.Client.Fishing;
 
-// What the angler alone hears of the line, at the character: the hook going in, the reel's ratchet while the server has
-// it reeling a resting fish and its drag while a fish takes line, an alarm in their place while the line is forced or in
-// the red, each twitch of the bait by what it came to, and each catch or loss once. A rare catch also glows in the hand.
+// What the angler alone hears of the line: the strike, the reel's ratchet while the server has it reeling a resting fish
+// and its drag while a fish takes line, both higher the tighter the line, the fish diving, a rope creaking over them
+// while the line is forced or in the red, each twitch of the bait by what it came to, and each catch once. A rare catch
+// also glows in the hand.
 [Service]
 internal sealed partial class AnglerCues(ISounds sounds, IVisualEffects effects)
 {
     private const string Sounds = "/Game/WwiseAudio/";
-    // The game has no reel. The lockpick's slow tumblers click like one, softly: 14 to 21 clicks in 0.92 to 1.08 s.
-    private const string RatchetSound = Sounds + "Interface/MiniGames/Redesign/ui_lockpicking_tumbler_slow_very.ui_lockpicking_tumbler_slow_very";
-    private const float RatchetEverySeconds = 1.1f;
-    // Hot iron quenched: a hiss with no click in it, 20 dB over the ratchet for 0.65 s and as far down again by 2 s.
-    private const string DragSound = Sounds + "Character/Foley/char_fol_forge_quench.char_fol_forge_quench";
-    private const float DragEverySeconds = 2f;
-    // A trap's candle switch: a tink, then a squeak rising from 1.7 to 2.25 kHz that ends by 0.6 s, 25 dB over the ratchet.
-    private const string AlarmSound = Sounds + "Game_Object/Trap/obj_trp_switch_candle.obj_trp_switch_candle";
-    // Begun again as that squeak ends, so the alarm never reaches the pause and the falling squeak after it.
-    private const float AlarmEverySeconds = 0.6f;
+    // The reel's pitch at a slack line, and how much higher it is at the tension that snaps it.
+    private const float SlackPitch = 0.9f;
+    private const float TautPitchRise = 0.4f;
+    private const float PitchStep = 0.01f;
+    // A rope stretching, 2.4 to 2.85 s long: begun again just before it ends.
+    private const string AlarmSound = Sounds + "Game_Object/Trap/obj_trp_rope_stretch.obj_trp_rope_stretch";
+    private const float AlarmEverySeconds = 2.3f;
     // The speech wheel's rollover, a ting at 2.8 kHz gone in 0.1 s, and a book put down, a thud under 600 Hz as loud.
     private const string TwitchGoodSound = Sounds + "Interface/Global/ui_glb_speech_rollover.ui_glb_speech_rollover";
     private const string TwitchBadSound = Sounds + "Interface/Pickup/ui_itm_pickup_book_down.ui_itm_pickup_book_down";
-    // Lockpicks picked up: steel ringing at 7.7 kHz, loudest 0.2 s in and gone by 0.3 s.
-    private const string StrikeSound = Sounds + "Interface/Pickup/ui_itm_pickup_lockpick_up.ui_itm_pickup_lockpick_up";
-    private const string SnapSound = Sounds + "Game_Object/Trap/obj_trp_tripwire_snap.obj_trp_tripwire_snap";
     private const string CatchSound = Sounds + "Interface/Pickup/ui_itm_pickup_ingredient_up.ui_itm_pickup_ingredient_up";
     private const string RareSound = Sounds + "Interface/HUD/Redesign/ui_hud_area_new.ui_hud_area_new";
     private const string LevelSound = Sounds + "Interface/HUD/Redesign/ui_hud_skill_increase.ui_hud_skill_increase";
@@ -35,9 +31,10 @@ internal sealed partial class AnglerCues(ISounds sounds, IVisualEffects effects)
     private const float GlowSeconds = 3f;
     private const float FadeSeconds = 0.15f;
 
-    private SoundHandle? _reel;
+    private SoundFileHandle _reel = SoundFileHandle.None;
     private ReelNoise _reelNoise = ReelNoise.Silent;
-    private float _reelPlayedAt = float.NegativeInfinity;
+    private float _reelPitch = SlackPitch;
+    private LinePull? _pull;
     private SoundHandle? _alarm;
     private float _alarmPlayedAt = float.NegativeInfinity;
     // The last outcome heard, or null until the first view of this fishing says where the count stands.
@@ -69,7 +66,7 @@ internal sealed partial class AnglerCues(ISounds sounds, IVisualEffects effects)
         }
 
         if (hooked)
-            sounds.PlayAt(StrikeSound, at);
+            sounds.PlayFile(FishingSounds.Strike, new SoundSettings { Volume = FishingSounds.CueVolume });
 
         if (view.Outcome is not { } outcome)
             return;
@@ -108,13 +105,13 @@ internal sealed partial class AnglerCues(ISounds sounds, IVisualEffects effects)
         _twitches = count;
     }
 
-    // The alarm takes the reel's place, so its clicks and its hiss never cover it.
     public void Keep(AnglerView? view, Vector3 at, float now)
     {
         var fight = view is { Stage: LineStage.Fight, Fight: { } held } ? held : null;
         var strained = fight is { TensionWarn: > 0f } line && (IsForced(line) || line.Tension >= line.TensionWarn);
         Alarm(strained, at, now);
-        Reel(strained ? ReelNoise.Silent : NoiseOf(fight), at, now);
+        Reel(NoiseOf(fight), PitchOf(fight));
+        Dive(fight?.Pull);
     }
 
     // Reeling into a run, heard from its first moment, which the server still lets pass.
@@ -126,15 +123,16 @@ internal sealed partial class AnglerCues(ISounds sounds, IVisualEffects effects)
 
     public void End()
     {
-        Reel(ReelNoise.Silent, Vector3.Zero, float.NegativeInfinity);
+        Reel(ReelNoise.Silent, SlackPitch);
         Alarm(sounding: false, Vector3.Zero, float.NegativeInfinity);
+        _pull = null;
         _heard = null;
         _heardLevel = null;
         _fighting = false;
         _twitches = null;
     }
 
-    // Begun again on its beat, the squeak before it cut, and faded out once the line is neither forced nor in the red.
+    // Begun again on its beat, and faded out once the line is neither forced nor in the red.
     private void Alarm(bool sounding, Vector3 at, float now)
     {
         if (!sounding)
@@ -157,18 +155,36 @@ internal sealed partial class AnglerCues(ISounds sounds, IVisualEffects effects)
         _alarmPlayedAt = now;
     }
 
-    // A noise begins again on its beat, and another at once: either way what played before it fades out.
-    private void Reel(ReelNoise noise, Vector3 at, float now)
+    // A loop for each noise: another one fades the last out, the same one only follows the tension.
+    private void Reel(ReelNoise noise, float pitch)
     {
-        if (noise == _reelNoise && (noise == ReelNoise.Silent || now - _reelPlayedAt < EveryOf(noise)))
+        if (noise != _reelNoise)
+        {
+            sounds.Stop(_reel, FadeSeconds);
+            _reelNoise = noise;
+            _reelPitch = pitch;
+            _reel = ReelSoundOf(noise) is { } sound
+                ? sounds.PlayFile(sound, new SoundSettings { Volume = FishingSounds.ReelVolume, Pitch = pitch, Loops = true, FadeInSeconds = FadeSeconds })
+                : SoundFileHandle.None;
+            return;
+        }
+
+        if (Math.Abs(pitch - _reelPitch) < PitchStep)
             return;
 
-        if (_reel is { } playing)
-            sounds.Stop(playing, FadeSeconds);
+        _reelPitch = pitch;
+        sounds.SetPitch(_reel, pitch);
+    }
 
-        _reelNoise = noise;
-        _reel = ReelSoundOf(noise) is { } sound ? sounds.PlayAt(sound, at) : null;
-        _reelPlayedAt = now;
+    private static float PitchOf(AnglerFight? fight) =>
+        SlackPitch + TautPitchRise * Math.Clamp(fight?.Tension ?? 0f, 0f, 1f);
+
+    // The fish turning down heard once as it turns.
+    private void Dive(LinePull? pull)
+    {
+        if (pull == LinePull.Away && _pull is not null and not LinePull.Away)
+            sounds.PlayFile(FishingSounds.Dive, new SoundSettings { Volume = FishingSounds.CueVolume });
+        _pull = pull;
     }
 
     // A run the rod leans against takes no line.
@@ -184,21 +200,15 @@ internal sealed partial class AnglerCues(ISounds sounds, IVisualEffects effects)
     private static string? ReelSoundOf(ReelNoise noise) => noise switch
     {
         ReelNoise.Silent => null,
-        ReelNoise.Ratchet => RatchetSound,
-        ReelNoise.Drag => DragSound,
-    };
-
-    private static float EveryOf(ReelNoise noise) => noise switch
-    {
-        ReelNoise.Silent => float.PositiveInfinity,
-        ReelNoise.Ratchet => RatchetEverySeconds,
-        ReelNoise.Drag => DragEverySeconds,
+        ReelNoise.Ratchet => FishingSounds.ReelRatchet,
+        ReelNoise.Drag => FishingSounds.ReelDrag,
     };
 
     private static string? SoundOf(LineOutcome kind) => kind switch
     {
         LineOutcome.Caught or LineOutcome.Found => CatchSound,
-        LineOutcome.LostSnapped => SnapSound,
+        // The snap is heard with its splash, by everyone near.
+        LineOutcome.LostSnapped => null,
         LineOutcome.Released or LineOutcome.LostEarly or LineOutcome.LostNibble or LineOutcome.LostLate or LineOutcome.LostSlack
             or LineOutcome.LostRunaway => null,
     };

@@ -23,7 +23,6 @@
   "fishing.bait.chosen": "Będziesz łowić na: {bait}.",
   "fishing.bait.bare": "Będziesz łowić na goły haczyk.",
   "fishing.bait.none_carried": "Nie masz żadnej przynęty.",
-  "fishing.bait.out": "Skończyła ci się przynęta ({bait}), więc zarzucasz goły haczyk.",
   "fishing.landed": "* {name} wyciąga {fish}, {length} cm.",
   "fishing.landed_trophy": "* {name} wyciąga {fish}, okaz na {length} cm!",
   "fishing.released": "* {name} wypuszcza {fish} z powrotem do wody.",

@@ -533,6 +533,10 @@ public static partial class RpContracts
     [ClientToServer]
     public static partial void FishingLean(int lean);
 
+    // Space went down to charge the cast, so the rod is drawn back, or the charge was let go without a cast.
+    [ClientToServer]
+    public static partial void FishingWindUp(bool up);
+
     [ClientToServer]
     public static partial void FishingStop();
 
@@ -550,9 +554,10 @@ public static partial class RpContracts
     public static partial void AnglerShown(int angler, bool fishing, string rod);
 
     // To everyone near an angler, the angler included: how far their rod bends under the line now, 0 straight to
-    // FishingGear.MostBend, and whether they turn the reel.
+    // FishingGear.MostBend, whether they turn the reel, the way the rod leans (-1 left, 0, 1 right) and whether it is
+    // drawn back for a cast.
     [ServerToClient]
-    public static partial void AnglerRod(int angler, int bend, bool reeling);
+    public static partial void AnglerRod(int angler, int bend, bool reeling, int lean, bool woundUp);
 
     // To everyone near: the angler casts, and the float flies to this point on the water and lands there.
     [ServerToClient]
@@ -565,9 +570,10 @@ public static partial class RpContracts
     [ServerToClient]
     public static partial void FishingFloatGone(int angler);
 
-    // To everyone near: the water splashes here (a FishingSplashKind's name), seen and heard in the world.
+    // To everyone near: the water splashes here at an angler's line (a FishingSplashKind's name), seen and heard in
+    // the world.
     [ServerToClient]
-    public static partial void FishingSplash(string kind, float x, float y, float z);
+    public static partial void FishingSplash(int angler, string kind, float x, float y, float z);
 
     // To everyone near: an angler's fish does a FishMove (by name) at this point, heading the yaw in degrees, so long in
     // centimetres.
