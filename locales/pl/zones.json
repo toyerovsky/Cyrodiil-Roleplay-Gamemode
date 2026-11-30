@@ -3,9 +3,10 @@
   "zones.cmd.staff": "/azone - sprawdź komórkę, strefę poziomów i przesunięcia spawnerów",
   "zones.range": "{name}, poziomy {min}-{max}",
   "zones.above": "{name}, poziomy {min}+",
+  "zones.safe": "{name}, bezpieczna droga: bez potworów, strzeżona przez Legion",
   "zones.party": "{name}, najniższy poziom w drużynie",
   "zones.none": "Ta komórka nie ma strefy poziomów.",
   "zones.not_in_world": "Musisz być w świecie gry, aby sprawdzić strefę poziomów.",
   "zones.no_spawners": "brak",
-  "zones.diagnostics": "Obszar: {area}. Komórka: {kind} {x},{y}. Strefa: {zone}. Poziom komórki: {level}. Poziom sesji: {session}. Spawnery (ref: przesunięcie): {offsets}."
+  "zones.diagnostics": "Obszar: {area}. Komórka: {kind} {x},{y}. Strefa: {zone}. Poziom komórki: {level}. Poziom sesji: {session}. Spawnery (ref: przesunięcie lista stan): {offsets}."
 }

@@ -1,3 +1,4 @@
+using CyrodiilRP.Server.Admin;
 using CyrodiilRP.Server.Party;
 using CyrodiilRP.Server.Players;
 using OblivionMP.SDK.Common.Archetypes;
@@ -24,9 +25,9 @@ internal sealed partial class ZoneResolver(RpConfig config, OnlinePlayers online
 
         var lowest = zone.Mode switch
         {
-            ZoneMode.Fixed => ZoneLevels.Minimum,
+            ZoneMode.Fixed or ZoneMode.Gradient => ZoneLevels.Minimum,
             ZoneMode.ScalesAbove or ZoneMode.PartyLowest => ZoneLevels.Lowest(
-                online.All.Where(player => TryLocate(player.Id, out var at) && at == cell), parties.MembersOf, ReadLevel),
+                online.All.Where(player => player.IsPlaying && TryLocate(player.Id, out var at) && at == cell), parties.MembersOf, ReadLevel),
         };
         return new ZoneResolution(zone, ZoneLevels.ForCell(zone, cell, lowest));
     }
@@ -35,7 +36,11 @@ internal sealed partial class ZoneResolver(RpConfig config, OnlinePlayers online
     {
         if (entities.TryLookup(player, out MainCharacter main) && entities.TryGetScope(main, out Area area))
         {
-            cell = new ZoneCell(area.FullAreaId.Area, main.ParentCellKind, main.ParentCellX, main.ParentCellY);
+            // Outside, the cell comes from where the character stands: the parent cell is the one the client last
+            // reported, and stays behind when the server moves a character far (the spawn, a teleport).
+            cell = area.FullAreaId.Area == GameSpace.Outside
+                ? ZoneCell.AtOutside(main.Position)
+                : new ZoneCell(area.FullAreaId.Area, main.ParentCellKind, main.ParentCellX, main.ParentCellY);
             return true;
         }
         cell = default;
@@ -54,5 +59,6 @@ internal sealed partial class ZoneResolver(RpConfig config, OnlinePlayers online
         return false;
     }
 
+    // The character's own Oblivion level: zones never change how a character levels.
     private int? ReadLevel(OnlinePlayer player) => player.IsLive && entities.TryLookup(player.Id, out MainCharacter main) ? main.Level : null;
 }
