@@ -622,20 +622,23 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
 
     private const int UpAxis = 2;
 
-    private Vector3 RingPoint(Vector3[] axes, int index, int point)
-    {
-        var angle = point * 2f * MathF.PI / RingPoints;
-        var across = axes[(index + 1) % Axes.Length] * MathF.Cos(angle) + axes[(index + 2) % Axes.Length] * MathF.Sin(angle);
-        return _gizmoOrigin + across * (GizmoLength * RingShare);
-    }
-
-    // A ring on the screen, or empty when a point of it is behind the view.
+    // A ring on the screen, or empty when a point of it is behind the view. The game projects four points of its flat,
+    // one projection costing a call into the engine, and the rest of the ring follows from them.
     private Vector2[] ProjectRing(Vector3[] axes, int index)
     {
+        var radius = GizmoLength * RingShare;
+        var along = axes[(index + 1) % Axes.Length] * radius;
+        var across = axes[(index + 2) % Axes.Length] * radius;
+        if (!camera.TryProject(_gizmoOrigin + along, out var east) || !camera.TryProject(_gizmoOrigin - along, out var west)
+            || !camera.TryProject(_gizmoOrigin + across, out var north) || !camera.TryProject(_gizmoOrigin - across, out var south)
+            || !PlaneProjection.TryFit(east, west, north, south, out var plane))
+            return [];
+
         var points = new Vector2[RingPoints];
         for (var point = 0; point < RingPoints; point++)
         {
-            if (!camera.TryProject(RingPoint(axes, index, point), out points[point]))
+            var angle = point * 2f * MathF.PI / RingPoints;
+            if (!plane.TryMap(MathF.Cos(angle), MathF.Sin(angle), out points[point]))
                 return [];
         }
 
