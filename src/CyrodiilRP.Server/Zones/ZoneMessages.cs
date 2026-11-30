@@ -15,7 +15,7 @@ namespace CyrodiilRP.Server.Zones;
 [Service]
 internal sealed partial class ZoneMessages(
     OnlinePlayers online, ZoneResolver resolver, Localizer texts, RpcHandlers rpc,
-    Timers timers, CommandRegistry commands, IEntities entities, SessionScaling scaling)
+    Timers timers, CommandRegistry commands, IEntities entities, SessionScaling scaling, ZoneSpawns spawns)
 {
     private const string PlayerCommand = "zone";
     private const string WatchJob = "zones.enter";
@@ -46,9 +46,9 @@ internal sealed partial class ZoneMessages(
         }
     }
 
-    private static Phrase Describe(ZoneDefinition zone, string locale) => zone.Mode switch
+    private static Phrase Describe(ZoneDefinition zone, string locale) => !zone.Spawns ? ZonesText.Safe(zone.Named(locale)) : zone.Mode switch
     {
-        ZoneMode.Fixed => ZonesText.Range(zone.Named(locale), zone.MinLevel, zone.MaxLevel),
+        ZoneMode.Fixed or ZoneMode.Gradient => ZonesText.Range(zone.Named(locale), zone.MinLevel, zone.MaxLevel),
         ZoneMode.ScalesAbove => ZonesText.Above(zone.Named(locale), zone.MinLevel),
         ZoneMode.PartyLowest => ZonesText.Party(zone.Named(locale)),
     };
@@ -75,7 +75,7 @@ internal sealed partial class ZoneMessages(
         foreach (var spawner in entities.Query<Spawner>())
         {
             if (ZoneSpawns.CellOf(spawner) == cell)
-                offsets.Add(string.Create(CultureInfo.InvariantCulture, $"{spawner.RefId:X8}: {spawner.LevelOffset}"));
+                offsets.Add(string.Create(CultureInfo.InvariantCulture, $"{spawner.RefId:X8}: {spawner.LevelOffset} {spawner.BaseId.FormId.Value:X8} {(spawns.IsSpawned(spawner) ? "Spawned" : "Unspawned")}"));
         }
         call.Reply(ZonesText.Diagnostics(cell.Area.ToString(), cell.Kind.ToString(), cell.X, cell.Y,
             resolution is null ? texts.Get(call.Sender.Locale, ZonesText.None) : resolution.Zone.Named(call.Sender.Locale),
