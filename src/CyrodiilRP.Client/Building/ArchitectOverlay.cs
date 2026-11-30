@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
 using CyrodiilRP.Client.Chat;
@@ -34,6 +35,7 @@ internal sealed partial class ArchitectOverlay(
 {
     private const string PageName = "architect";
     private const char KeySeparator = ',';
+    private const char IdSeparator = ',';
 
     // The middle of the screen, where the game's crosshair is, in shares of it.
     private const float Crosshair = 0.5f;
@@ -52,6 +54,9 @@ internal sealed partial class ArchitectOverlay(
 
     private string? _pending;
 
+    // The plot's pieces as the page reads them, a JSON array of PlotPieceView.
+    private string _plotPieces = "[]";
+
     // The drawer's pieces as the server sent them, in parts, kept for a page that is not ready yet.
     private readonly List<string> _pieces = [];
 
@@ -69,6 +74,8 @@ internal sealed partial class ArchitectOverlay(
         rpc.ArchitectCatalogueArrived += world.SetCatalogue;
         rpc.ArchitectChanged += OnChanged;
         rpc.ArchitectPiecesArrived += OnPiecesArrived;
+        rpc.ArchitectFoundArrived += OnFound;
+        rpc.ArchitectPlotPiecesArrived += OnPlotPieces;
         rpc.ArchitectAnswered += OnAnswered;
         rpc.ArchitectClosed += Close;
         rpc.PlotsArrived += OnPlotsArrived;
@@ -76,6 +83,8 @@ internal sealed partial class ArchitectOverlay(
         world.Refused += OnRefused;
         world.BreakRefused += OnBreakRefused;
         world.SelectionChanged += OnSelectionChanged;
+        world.GroupChanged += OnGroupChanged;
+        world.BoxChanged += OnBoxChanged;
         world.MarkChanged += OnMarkChanged;
         pictures.Drawn += OnPictureDrawn;
         locale.Changed += Page.ApplyLocale;
@@ -92,6 +101,8 @@ internal sealed partial class ArchitectOverlay(
         rpc.ArchitectCatalogueArrived -= world.SetCatalogue;
         rpc.ArchitectChanged -= OnChanged;
         rpc.ArchitectPiecesArrived -= OnPiecesArrived;
+        rpc.ArchitectFoundArrived -= OnFound;
+        rpc.ArchitectPlotPiecesArrived -= OnPlotPieces;
         rpc.ArchitectAnswered -= OnAnswered;
         rpc.ArchitectClosed -= Close;
         rpc.PlotsArrived -= OnPlotsArrived;
@@ -99,6 +110,8 @@ internal sealed partial class ArchitectOverlay(
         world.Refused -= OnRefused;
         world.BreakRefused -= OnBreakRefused;
         world.SelectionChanged -= OnSelectionChanged;
+        world.GroupChanged -= OnGroupChanged;
+        world.BoxChanged -= OnBoxChanged;
         world.MarkChanged -= OnMarkChanged;
         pictures.Drawn -= OnPictureDrawn;
         locale.Changed -= Page.ApplyLocale;
@@ -144,6 +157,15 @@ internal sealed partial class ArchitectOverlay(
             SendPieces(opened.Browser, json, first);
     }
 
+    // The props a search found join the catalogue the game places from, and their page goes to the page that asked.
+    private void OnFound(string json, string[] keys, string[] assets, float[] scales)
+    {
+        world.SetCatalogue(keys, assets, scales);
+        pictures.Learn(keys, assets, scales);
+        if (_open && Page.IsReady && Page.Opened is { } opened)
+            SendFound(opened.Browser, json);
+    }
+
     // The pictures are drawn while the page is up to show them. The gizmo is drawn by the page, over everything, where
     // the view shows it this frame.
     private void Update()
@@ -158,7 +180,8 @@ internal sealed partial class ArchitectOverlay(
 
         _shownGizmo = gizmo;
         SendGizmo(opened.Browser, gizmo is { } shown
-            ? JsonSerializer.Serialize(new GizmoView(Numbers(shown.Origin), Numbers(shown.X), Numbers(shown.Y), Numbers(shown.Z)), GizmoJson.Default.GizmoView)
+            ? JsonSerializer.Serialize(new GizmoView(Numbers(shown.Origin), Numbers(shown.X), Numbers(shown.Y), Numbers(shown.Z),
+                [.. shown.Rings.Select(ring => ring.SelectMany(point => Numbers(point)).ToArray())]), GizmoJson.Default.GizmoView)
             : string.Empty);
     }
 
@@ -167,8 +190,12 @@ internal sealed partial class ArchitectOverlay(
         if (one is not { } a || other is not { } b)
             return one is null && other is null;
 
-        return IsNear(a.Origin, b.Origin) && IsNear(a.X, b.X) && IsNear(a.Y, b.Y) && IsNear(a.Z, b.Z);
+        return IsNear(a.Origin, b.Origin) && IsNear(a.X, b.X) && IsNear(a.Y, b.Y) && IsNear(a.Z, b.Z) && AreNear(a.Rings, b.Rings);
     }
+
+    private static bool AreNear(Vector2[][] one, Vector2[][] other) =>
+        one.Length == other.Length && one.Zip(other).All(pair => pair.First.Length == pair.Second.Length
+            && pair.First.Zip(pair.Second).All(points => IsNear(points.First, points.Second)));
 
     private static bool IsNear(Vector2? one, Vector2? other)
     {
@@ -205,6 +232,8 @@ internal sealed partial class ArchitectOverlay(
         _pending = null;
         _shownGizmo = null;
         _plot = 0;
+        _plotPieces = "[]";
+        world.SetPlotPieces([]);
         world.End();
         view.End();
         if (Page.Opened is not { } opened)
@@ -299,6 +328,38 @@ internal sealed partial class ArchitectOverlay(
             SendSelected(opened.Browser, piece);
     }
 
+    private void OnGroupChanged(IReadOnlyList<long> pieces)
+    {
+        if (_open && Page.Opened is { } opened)
+            SendPicked(opened.Browser, string.Join(IdSeparator, pieces));
+    }
+
+    // The box a drag over the plot draws: from x and y to x and y, in shares of the screen, joined by IdSeparator, or empty
+    // once let go.
+    private void OnBoxChanged(ScreenBox? box)
+    {
+        if (!_open || Page.Opened is not { } opened)
+            return;
+
+        var numbers = box is { } shown ? new[] { shown.From.X, shown.From.Y, shown.To.X, shown.To.Y } : [];
+        SendBox(opened.Browser, string.Join(IdSeparator, numbers.Select(number => number.ToString(CultureInfo.InvariantCulture))));
+    }
+
+    // The plot's pieces, kept for a page that is not ready yet, and for a box to pick from.
+    private void OnPlotPieces(long[] pieces, string[] keys, int[] collides)
+    {
+        if (keys.Length != pieces.Length || collides.Length != pieces.Length)
+        {
+            logger.LogError("[CyrodiilRP] The server sent {Pieces} pieces and {Keys} keys of the plot.", pieces.Length, keys.Length);
+            return;
+        }
+
+        world.SetPlotPieces(pieces);
+        _plotPieces = JsonSerializer.Serialize(pieces.Select((id, index) => new PlotPieceView(id, keys[index], collides[index] != 0)).ToList(), PlotPieceJson.Default.ListPlotPieceView);
+        if (Page.IsReady && Page.Opened is { } opened)
+            SendPlotPieces(opened.Browser, _plotPieces);
+    }
+
     private void OnMarkChanged(int width, int depth)
     {
         if (_open && Page.Opened is { } opened)
@@ -315,6 +376,7 @@ internal sealed partial class ArchitectOverlay(
             SendPieces(browser, _pieces[index], first: index == 0);
         foreach (var (piece, picture) in pictures.ListDrawn())
             SendPicture(browser, piece, picture);
+        SendPlotPieces(browser, _plotPieces);
         if (_pending is not { } json || Page.Opened is not { } opened)
             return;
 
@@ -326,7 +388,73 @@ internal sealed partial class ArchitectOverlay(
     }
 
     [ReceiveFromCef]
-    private void OnArchitectGrab(BrowserHandle browser, float x, float y, string piece) => world.Grab(x, y, piece);
+    private void OnArchitectGrab(BrowserHandle browser, float x, float y, string piece, bool control, bool shift) =>
+        world.Grab(x, y, piece, control, shift);
+
+    // V: the view turns in place where it stands, or round the point it looks at again. The page hears which it does.
+    [ReceiveFromCef]
+    private void OnArchitectLookAround(BrowserHandle browser, bool looking)
+    {
+        view.LookAround(looking);
+        SendLooksAround(browser, view.LooksAround);
+    }
+
+    // The panel's gizmo: along the world, along the picked piece's turn, or by the piece's own length.
+    [ReceiveFromCef]
+    private void OnArchitectSetGizmoSpace(BrowserHandle browser, string space)
+    {
+        if (!Enum.TryParse<GizmoSpace>(space, out var picked) || !Enum.IsDefined(picked))
+        {
+            logger.LogWarning("[CyrodiilRP] The architect page asked for the gizmo '{Space}', which is none.", space);
+            return;
+        }
+
+        world.Space = picked;
+    }
+
+    // The panel's gizmo: arrows that move the picked pieces, or rings that turn them.
+    [ReceiveFromCef]
+    private void OnArchitectSetGizmoTool(BrowserHandle browser, string tool)
+    {
+        if (!Enum.TryParse<GizmoTool>(tool, out var picked) || !Enum.IsDefined(picked))
+        {
+            logger.LogWarning("[CyrodiilRP] The architect page asked for the gizmo tool '{Tool}', which is none.", tool);
+            return;
+        }
+
+        world.Gizmo = picked;
+    }
+
+    // The page's list: these pieces picked, by their ids.
+    [ReceiveFromCef]
+    private void OnArchitectPickPieces(BrowserHandle browser, string pieces)
+    {
+        var ids = new List<long>();
+        foreach (var each in pieces.Split(IdSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!long.TryParse(each, out var id))
+            {
+                logger.LogWarning("[CyrodiilRP] The architect page picked '{Piece}', which is no piece's id.", each);
+                return;
+            }
+
+            ids.Add(id);
+        }
+
+        world.PickPieces(ids);
+    }
+
+    // The picked pieces block whoever walks into them, or not.
+    [ReceiveFromCef]
+    private void OnArchitectSetCollision(BrowserHandle browser, bool collides) => world.SetCollision(collides);
+
+    // The view looks at a piece of the list.
+    [ReceiveFromCef]
+    private void OnArchitectShowPiece(BrowserHandle browser, long piece)
+    {
+        if (world.TryFindMiddle(piece, out var middle))
+            view.LookAt(middle);
+    }
 
     [ReceiveFromCef]
     private void OnArchitectPoint(BrowserHandle browser, float x, float y) => world.Point(x, y);
@@ -396,6 +524,10 @@ internal sealed partial class ArchitectOverlay(
     [ReceiveFromCef]
     private void OnArchitectShowing(BrowserHandle browser, string keys) => pictures.Prefer(keys.Split(KeySeparator, StringSplitOptions.RemoveEmptyEntries));
 
+    // A search of the asset catalog's props, as JSON the server reads.
+    [ReceiveFromCef]
+    private void OnArchitectSearch(BrowserHandle browser, string json) => rpc.SendArchitectSearch(json);
+
     // R or the button: the plot's front, and its sign, to the next side.
     [ReceiveFromCef]
     private void OnArchitectTurnFront(BrowserHandle browser) => world.TurnFront();
@@ -446,6 +578,22 @@ internal sealed partial class ArchitectOverlay(
     // A part of the drawer's pieces, as the server sent it.
     [SendToCef]
     private partial void SendPieces(BrowserHandle browser, string json, bool first);
+
+    [SendToCef]
+    private partial void SendFound(BrowserHandle browser, string json);
+
+    [SendToCef]
+    private partial void SendPlotPieces(BrowserHandle browser, string json);
+
+    [SendToCef]
+    private partial void SendLooksAround(BrowserHandle browser, bool looking);
+
+    // The ids of every piece picked, the selected one first, joined by IdSeparator: empty for none.
+    [SendToCef]
+    private partial void SendPicked(BrowserHandle browser, string pieces);
+
+    [SendToCef]
+    private partial void SendBox(BrowserHandle browser, string box);
 
     [SendToCef]
     private partial void SendAnswer(BrowserHandle browser, string text, bool done);

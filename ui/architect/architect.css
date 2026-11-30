@@ -82,6 +82,31 @@
   stroke: var(--axis);
 }
 
+/* A ring of the turning gizmo, in its axis's colour, lit white where a press would grab it. */
+.architect__ring-edge {
+  fill: none;
+  stroke: rgb(0 0 0 / 60%);
+  stroke-width: 7px;
+  stroke-linejoin: round;
+}
+
+.architect__ring-line {
+  fill: none;
+  stroke: var(--axis);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.architect__ring.is-hot .architect__ring-edge {
+  stroke: var(--axis);
+  stroke-width: 10px;
+}
+
+.architect__ring.is-hot .architect__ring-line {
+  stroke: #fff;
+  stroke-width: 5px;
+}
+
 .architect__gizmo-middle {
   fill: #fff;
   stroke: rgb(0 0 0 / 70%);
@@ -363,6 +388,127 @@
   display: flex;
   justify-content: center;
   margin-bottom: 8px;
+}
+
+/* The box a drag over the plot draws: the pieces in it are picked. Clicks go through it to the world. */
+.architect__box {
+  position: absolute;
+  background: rgb(150 255 150 / 12%);
+  border: 1px solid rgb(150 255 150);
+  pointer-events: none;
+}
+
+/* The list of the plot's pieces at the right, under the bar (three lines of keys at most) and over the picked piece's
+   buttons. */
+.architect__list-panel {
+  position: absolute;
+  top: 240px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 320px;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 500px);
+  min-height: 200px;
+  padding: 14px 16px;
+  background: var(--night);
+  border: 1px solid var(--night-line);
+  border-radius: var(--radius);
+  pointer-events: auto;
+}
+
+.architect__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.architect__list-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 8px;
+  font-family: var(--font-body);
+  font-size: 16px;
+  text-align: left;
+  color: var(--night-text);
+  background: none;
+  border: 0;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.architect__list-row[aria-pressed="true"] {
+  color: var(--gold-light);
+  background: rgb(228 196 131 / 18%);
+}
+
+.architect__list-row:hover,
+.architect__list-row:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.architect__list-id {
+  color: var(--night-muted);
+  white-space: nowrap;
+}
+
+.architect__list-hint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--night-muted);
+}
+
+/* The catalog's search over its props: the words, then a row of chips for what a prop is and one for its size. */
+.architect__search {
+  display: grid;
+  grid-template-columns: minmax(260px, 420px) 1fr;
+  align-items: end;
+  gap: 8px 18px;
+}
+
+.architect__search .rp-field {
+  grid-row: span 2;
+  align-self: center;
+}
+
+.architect__search-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.architect__found {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+
+/* The catalog's editor id reads whole however long it is. */
+.architect__pieces[data-props] .architect__piece-use {
+  overflow-wrap: anywhere;
+}
+
+/* Where a tab's own pieces end and the catalog's props its preset found begin: a heading across the whole row. */
+.architect__shelf {
+  grid-column: 1 / -1;
+  padding-top: 6px;
+  font-family: var(--font-title);
+  font-size: 18px;
+  color: var(--ink-soft);
+  border-top: 1px solid var(--parchment-edge);
+}
+
+.architect__more {
+  display: grid;
+  place-items: center;
 }
 
 /* The kit chips over the Kits tab's pieces. */

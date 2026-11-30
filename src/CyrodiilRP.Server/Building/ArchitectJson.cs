@@ -6,4 +6,6 @@ namespace CyrodiilRP.Server.Building;
 [JsonSerializable(typeof(ArchitectView))]
 [JsonSerializable(typeof(ArchitectPieceView))]
 [JsonSerializable(typeof(PlotForm))]
+[JsonSerializable(typeof(ArchitectPropQuery))]
+[JsonSerializable(typeof(ArchitectFoundView))]
 internal sealed partial class ArchitectJson : JsonSerializerContext;

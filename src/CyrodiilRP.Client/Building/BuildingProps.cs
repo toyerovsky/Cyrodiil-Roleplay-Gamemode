@@ -11,17 +11,21 @@ namespace CyrodiilRP.Client.Building;
 // which, and only for the area the character is in. A mesh this game stands stays through a load, so after every new pawn
 // the server is asked again, and what it no longer lists comes down. A piece of furniture or a container is the game's own
 // object, which the game shows: it is only known here by its ref id. Architect mode hides a mesh while it is carried. A
-// piece of the game's light forms stands a point light where its flame is (GameLights).
+// piece of the game's lights shines and burns as its blueprint does: the SDK's prop stands its light and flame. A piece
+// that brings a light of its own (a fire of the remaster's) stands it too.
 [Service]
 internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, RpcHandlers rpc, ILogger logger)
 {
     // A plot's first tile x and y, width, depth, ground, height, and its sign's x, y, z and yaw.
     private const int NumbersPerPlot = 10;
 
-    // A piece's x, y, z, pitch, yaw, roll and scale.
-    private const int NumbersPerPiece = 7;
+    // A piece's x, y, z, pitch, yaw, roll, scale, 1 where it collides, and its light's red, green, blue and reach.
+    private const int NumbersPerPiece = 12;
 
-    // A piece's light casts shadows, so it stays inside the walls it stands in.
+    // A piece's own light stands this far over its origin, in centimetres, at the heart of a fire, as bright as an eighth of
+    // a candela a game unit of its reach, and casts shadows so it stays inside the walls round it.
+    private const float LightOverOrigin = 40f;
+    private const float CandelasPerCentimetre = 1f / 8f / BuildingGrid.CentimetresPerUnit;
     private const bool LightShadows = true;
 
     private readonly Dictionary<long, StandingPlot> _plots = [];
@@ -121,6 +125,9 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
         return false;
     }
 
+    // A piece of furniture, a container or a door: the game's own object, not a mesh of this game's.
+    public bool IsGameObject(long id) => _pieces.TryGetValue(id, out var piece) && piece.RefId != 0;
+
     public bool TryFindPiece(long id, out Prop piece)
     {
         piece = _pieces.TryGetValue(id, out var standing) ? standing.Prop : default;
@@ -145,31 +152,23 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
 
     private sealed record StandingPlot(PlotBox Box, Prop Sign, LocalPropHandle Handle);
 
-    // Handle: null while architect mode carries it, and for the game's own object (RefId). Light: the point light of a game
-    // light form, while it stands.
-    private sealed record StandingPiece(Prop Prop, LocalPropHandle? Handle, uint RefId, LocalPropHandle? Light);
+    // Handle: null while architect mode carries it, and for the game's own object (RefId). Collides: it blocks whoever walks
+    // into it. Light: the light it brings, null for none, and LightHandle that light while it stands.
+    private sealed record StandingPiece(Prop Prop, LocalPropHandle? Handle, uint RefId, bool Collides, PropLight? Light, LocalPropHandle? LightHandle);
 
-    private StandingPiece Stand(StandingPiece piece) =>
-        piece with { Handle = props.Place(piece.Prop, collides: true), Light = PlaceLight(piece.Prop) };
+    private StandingPiece Stand(StandingPiece piece) => piece with
+    {
+        Handle = props.Place(piece.Prop, collides: piece.Collides),
+        LightHandle = piece.Light is { } light ? props.PlaceLight(light) : null,
+    };
 
     private StandingPiece TakeDown(StandingPiece piece)
     {
         if (piece.Handle is { } handle)
             props.Remove(handle);
-        if (piece.Light is { } light)
+        if (piece.LightHandle is { } light)
             props.Remove(light);
-        return piece with { Handle = null, Light = null };
-    }
-
-    private LocalPropHandle? PlaceLight(Prop prop)
-    {
-        if (!GameLights.TryRead(prop.Asset, out var light))
-            return null;
-
-        var flame = props.TryMeasure(prop.Asset, prop.Scale, out var bounds)
-            ? GameLights.FlameOf(light, prop.Position, prop.Rotation.Y, bounds.Min, bounds.Max)
-            : prop.Position;
-        return props.PlaceLight(new PropLight(flame, light.Red, light.Green, light.Blue, light.Candelas, light.Radius, LightShadows));
+        return piece with { Handle = null, LightHandle = null };
     }
 
     private void Start()
@@ -251,12 +250,18 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
             var at = index * NumbersPerPiece;
             var prop = new Prop(assets[index], new Vector3(numbers[at], numbers[at + 1], numbers[at + 2]),
                 new Vector3(numbers[at + 3], numbers[at + 4], numbers[at + 5]), numbers[at + 6]);
-            wanted[ids[index]] = new StandingPiece(prop, null, (uint)references[index], null);
+            var reach = numbers[at + 11];
+            PropLight? light = reach > 0f
+                ? new PropLight(prop.Position + new Vector3(0f, 0f, LightOverOrigin), (byte)numbers[at + 8], (byte)numbers[at + 9], (byte)numbers[at + 10],
+                    reach * CandelasPerCentimetre, reach, LightShadows)
+                : null;
+            wanted[ids[index]] = new StandingPiece(prop, null, (uint)references[index], numbers[at + 7] > 0f, light, null);
         }
 
         foreach (var (id, piece) in _pieces.ToList())
         {
-            if (wanted.TryGetValue(id, out var still) && still.Prop == piece.Prop && still.RefId == piece.RefId)
+            if (wanted.TryGetValue(id, out var still) && still.Prop == piece.Prop && still.RefId == piece.RefId && still.Collides == piece.Collides
+                && still.Light == piece.Light)
                 continue;
 
             TakeDown(piece);

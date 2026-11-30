@@ -12,6 +12,7 @@ using ReadyM.Relay.Common.Oblivion;
 using ReadyM.Relay.Common.Oblivion.ECS.Values;
 using ReadyM.SDK.Archetypes.Core;
 using ReadyM.SDK.Attributes;
+using ReadyM.SDK.Entities;
 using ReadyM.SDK.Server.Entities;
 
 namespace CyrodiilRP.Server.Building;
@@ -93,7 +94,7 @@ internal sealed partial class BuildingReferences(IEntities entities, WorldRefs r
     // False when there is no such object any more.
     public bool Move(uint refId, Vector3 position, float yaw)
     {
-        if (!refs.TryFind(refId, out var entity) || !entity.TryAs<Transform>(out var transform))
+        if (!TryFindEntity(refId, out var entity) || !entity.TryAs<Transform>(out var transform))
             return false;
 
         transform.Position = position;
@@ -104,7 +105,7 @@ internal sealed partial class BuildingReferences(IEntities entities, WorldRefs r
     // False when there is no such object any more.
     public bool Delete(uint refId)
     {
-        if (!refs.TryFind(refId, out var entity))
+        if (!TryFindEntity(refId, out var entity))
             return false;
 
         if (entity.TryAs<Furniture>(out var furniture))
@@ -118,6 +119,16 @@ internal sealed partial class BuildingReferences(IEntities entities, WorldRefs r
 
         logger.LogError("[CyrodiilRP] Ref {RefId:X} of a piece is no furniture, container or door, and stays.", refId);
         return false;
+    }
+
+    private bool TryFindEntity(uint refId, out EntityHandle entity)
+    {
+        entity = default;
+        if (!refs.TryFind<RefIdMixin>(refId, out var found))
+            return false;
+
+        entity = EntityHandle.Of(found);
+        return true;
     }
 
     // The exterior cell the spot is in, or the one the architect stands in (an interior, or a cell not loaded).

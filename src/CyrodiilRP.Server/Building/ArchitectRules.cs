@@ -42,6 +42,55 @@ internal static class ArchitectRules
 
     public const int TiltedSpotLength = 6;
 
+    // A move: x, y, z, the yaw, the pitch and the roll, every one given, so a piece turned on any axis keeps its turn.
+    public static bool TryReadMove(float[] spot, out Vector3 position, out Vector3 rotation)
+    {
+        position = default;
+        rotation = default;
+        if (spot.Length != TiltedSpotLength)
+            return false;
+
+        return TryReadPlacement(spot, out position, out rotation);
+    }
+
+    // A piece of furniture, a container or a door is the game's own object, which stands upright: it turns round only.
+    public static bool IsTiltAllowed(Piece piece, Vector3 rotation) => piece.Object switch
+    {
+        PieceObject.Mesh => true,
+        PieceObject.Furniture or PieceObject.Container or PieceObject.Door => MathF.Abs(rotation.X) <= UprightSlack && MathF.Abs(rotation.Z) <= UprightSlack,
+    };
+
+    // How far from upright, in degrees, a game object's pitch or roll may be against a float's rounding.
+    private const float UprightSlack = 0.01f;
+
+    // The most pieces moved or removed together: a whole plot of a house's parts.
+    public const int MostGroup = 1000;
+
+    // At least one piece, at most MostGroup, none twice.
+    public static bool IsGroup(long[] pieceIds) =>
+        pieceIds.Length is > 0 and <= MostGroup && pieceIds.Distinct().Count() == pieceIds.Length;
+
+    // A move (x, y, z, the yaw, the pitch and the roll) for every piece, in the order of the pieces.
+    public static bool TryReadGroup(long[] pieceIds, float[] spots, out List<GroupSpot> group)
+    {
+        group = [];
+        if (!IsGroup(pieceIds) || spots.Length != pieceIds.Length * TiltedSpotLength)
+            return false;
+
+        for (var index = 0; index < pieceIds.Length; index++)
+        {
+            if (!TryReadMove(spots[(index * TiltedSpotLength)..((index + 1) * TiltedSpotLength)], out var position, out var rotation))
+            {
+                group = [];
+                return false;
+            }
+
+            group.Add(new GroupSpot(pieceIds[index], position, rotation));
+        }
+
+        return true;
+    }
+
     public static bool TryReadBounds(float[] bounds, out Vector3 min, out Vector3 max)
     {
         min = max = default;

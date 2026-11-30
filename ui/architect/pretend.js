@@ -7,7 +7,15 @@ const FIT_EDGE = 0.8;
 // A click left of this much of the screen picks the table.
 const PICK_EDGE = 0.5;
 // The picked table's gizmo as the game would project it: its middle and each arrow's tip, in shares of the screen.
-const GIZMO = { origin: [0.3, 0.6], x: [0.38, 0.64], y: [0.36, 0.53], z: [0.3, 0.48] };
+const GIZMO = { origin: [0.3, 0.6], x: [0.38, 0.64], y: [0.36, 0.53], z: [0.3, 0.48], rings: [] };
+// The turning gizmo's rings round x, y and z, as a game would project them: flattened ellipses round the middle.
+const RING_POINTS = 32;
+const ring = (wide, high, lean) =>
+  Array.from({ length: RING_POINTS }, (_, at) => {
+    const angle = (at / RING_POINTS) * 2 * Math.PI;
+    return [0.3 + Math.cos(angle) * wide + Math.sin(angle) * lean, 0.6 + Math.sin(angle) * high];
+  }).flat();
+const TURN_GIZMO = { origin: GIZMO.origin, x: null, y: null, z: null, rings: [ring(0.02, 0.09, 0), ring(0.07, 0.08, 0.02), ring(0.1, 0.03, 0)] };
 const TILES_A_SCREEN = 40;
 
 const FORM = {
@@ -21,7 +29,9 @@ const FORM = {
   tileCentimetres: 182.857,
 };
 
-const CATEGORIES = ["Houses", "Kits", "Floors", "Farm", "Fences", "Doors", "Lights", "Furniture", "Decoration"];
+const CATEGORIES = ["Houses", "Kits", "Floors", "Farm", "Fences", "Doors", "Lights", "Furniture", "Decoration", "Props"];
+// The tabs that list the catalog's props under their own pieces, and the kind of prop each one's preset finds here.
+const PRESETS = { Houses: null, Floors: null, Farm: "Plant", Fences: null, Doors: "Door", Lights: "Light", Furniture: "Furniture", Decoration: "Other" };
 
 const KITS = [
   { key: "bruma-lower", name: "Bruma house, lower" },
@@ -59,6 +69,13 @@ const PIECES = [
 const HALF = Math.ceil(PIECES.length / 2);
 
 const PLOT = { id: 3, kind: "Residential", width: 12, depth: 8, heightMetres: 15, price: 5000, weeklyTax: 100, pieces: 4 };
+// The pieces standing on the plot, and where the game would show each one's middle on the screen.
+const PLOT_PIECES = [
+  { id: 101, key: "furniture.table", at: [0.3, 0.6], collides: true },
+  { id: 102, key: "house.lower-1", at: [0.62, 0.4], collides: true },
+  { id: 103, key: "light.chandelier", at: [0.66, 0.5], collides: true },
+  { id: 104, key: "decoration.barrel", at: [0.7, 0.62], collides: true },
+];
 const NEAR = [
   { id: 3, kind: "Residential", width: 12, depth: 8, pieces: 4, metres: 0 },
   { id: 7, kind: "Industrial", width: 20, depth: 16, pieces: 0, metres: 42 },
@@ -71,6 +88,32 @@ const picture = (index) =>
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2f2416"/>` +
       `<path d="M10 50 L32 18 L54 50 Z" fill="hsl(${(index * 47) % 360} 35% 55%)"/></svg>`,
   );
+
+// The asset catalog's props as the server's search finds them: more than a page, so Show more has something to add. The
+// last one's picture never loads, so the game draws it.
+const PROP_PAGE = 48;
+const PROP_NAMES = [
+  ["Bed", "LCBed03L", "Furniture", [184, 231, 80]],
+  ["Iron Lamp Hanging Short", "LightsIronLampHangingShort400", "Light", [32, 32, 157]],
+  ["Chest", "ChestClutterLower01Empty", "Container", [110, 60, 70]],
+  ["Barrel", "LowerClassBarrel01", "Other", [70, 70, 100]],
+  ["Monkshood", "Monkshood", "Plant", [40, 40, 60]],
+  ["Anvil Door MC Anim", "AnvilDoorMCAnim01", "Door", [130, 20, 260]],
+];
+const PROPS = Array.from({ length: PROP_PAGE + 12 }, (_, index) => {
+  const [name, editorId, kind, size] = PROP_NAMES[index % PROP_NAMES.length];
+  const number = Math.floor(index / PROP_NAMES.length);
+  return {
+    key: `prop.${editorId.toLowerCase()}${number || ""}`,
+    name: number ? `${name} ${number + 1}` : name,
+    editorId: `${editorId}${number || ""}`,
+    kind,
+    size,
+    placements: 100 - index,
+    picture: index === PROP_PAGE + 11 ? "https://catalog.invalid/none.webp" : picture(index + 3),
+    description: `A ${name.toLowerCase()} of the game.`,
+  };
+});
 
 // A plural text reads in its "other" form.
 const say = (key, args = {}) => (typeof building[key] === "object" ? building[key].other : building[key]).replace(/\{(\w+)\}/g, (match, name) => (name in args ? String(args[name]) : match));
@@ -107,6 +150,7 @@ export function pretendGame(readym) {
     plots: state.tool === "Choose" && !scenario.far ? NEAR : [],
     kits: KITS,
     categories: CATEGORIES,
+    presets: Object.keys(PRESETS),
     form: FORM,
   });
   const send = () => later(() => readym.emit("State", JSON.stringify(view())));
@@ -120,12 +164,37 @@ export function pretendGame(readym) {
     const depth = Math.max(1, Math.round(Math.abs(y - markFrom[1]) * TILES_A_SCREEN));
     readym.emit("Marked", width, depth);
   };
-  const name = (key) => PIECES.find((piece) => piece.key === key)?.name ?? key;
-  // The picked piece and its gizmo, as the game would project it near the middle of the screen.
-  const pick = (key) => {
-    readym.emit("Selected", key);
-    readym.emit("Gizmo", key ? JSON.stringify(GIZMO) : "");
+  const name = (key) => [...PIECES, ...PROPS].find((piece) => piece.key === key)?.name ?? key;
+  const findProps = ({ ask, tab, text, kind, size, first }) => {
+    const words = text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const longest = (prop) => Math.max(...prop.size);
+    const sized = { Any: () => true, Tiny: (cm) => cm < 50, Small: (cm) => cm >= 50 && cm < 200, Medium: (cm) => cm >= 200 && cm < 500, Large: (cm) => cm >= 500 };
+    const all = PROPS.filter(
+      (prop) =>
+        words.every((word) => `${prop.name} ${prop.editorId}`.toLowerCase().includes(word)) &&
+        (kind === "Any" || prop.kind === kind) &&
+        (tab === "Props" || prop.kind === PRESETS[tab]) &&
+        sized[size](longest(prop)),
+    );
+    const page = all.slice(first, first + PROP_PAGE);
+    return { ask, ready: true, total: all.length, first, props: page };
   };
+  // The picked pieces, the selected one first, and the gizmo, as the game would project it near the middle of the screen.
+  let picked = [];
+  let gizmoTool = "Move";
+  const gizmoJson = () => JSON.stringify(gizmoTool === "Turn" ? TURN_GIZMO : GIZMO);
+  const pickIds = (ids) => {
+    picked = ids.filter((id) => onPlot.some((piece) => piece.id === id));
+    const lead = onPlot.find((piece) => piece.id === picked.at(-1));
+    selected = lead?.key ?? "";
+    readym.emit("Selected", selected);
+    readym.emit("Picked", picked.length ? [lead.id, ...picked.slice(0, -1)].join(",") : "");
+    readym.emit("Gizmo", picked.length ? gizmoJson() : "");
+  };
+  const pick = (key) => pickIds(onPlot.filter((piece) => piece.key === key).map((piece) => piece.id));
+  const sendPlotPieces = () => readym.emit("PlotPieces", JSON.stringify(onPlot.map(({ id, key, collides }) => ({ id, key, collides }))));
+  let onPlot = [...PLOT_PIECES];
+  let boxFrom = null;
 
   // The pretend game takes back one change, a table removed, then has nothing more to undo.
   const scenarioUndos = 1;
@@ -140,6 +209,7 @@ export function pretendGame(readym) {
         readym.emit("Pieces", JSON.stringify(PIECES.slice(0, HALF)), true);
         readym.emit("Pieces", JSON.stringify(PIECES.slice(HALF)), false);
         readym.emit("State", JSON.stringify(view()));
+        if (state.tool === "Build") sendPlotPieces();
         if (selected) pick(selected);
         if (scenario.marked) readym.emit("Marked", ...scenario.marked);
         if (scenario.player) readym.emit("PlayerView", true);
@@ -152,14 +222,21 @@ export function pretendGame(readym) {
         } else if (state.tool === "Mark") {
           markFrom = [x, y];
           readym.emit("Marked", 1, 1);
-        } else {
+        } else if (x < PICK_EDGE) {
           // A click picks, the piece is carried once the mouse moves
-          selected = x < PICK_EDGE ? "furniture.table" : "";
-          pending = selected || null;
-          pick(selected);
+          pending = "furniture.table";
+          pick(pending);
+        } else {
+          // Over the ground: a box, which picks what it holds, adding with Ctrl or Shift
+          boxFrom = [x, y, args[3] || args[4]];
+          readym.emit("Box", [x, y, x, y].join(","));
         }
         break;
       case "ArchitectPoint":
+        if (boxFrom) {
+          readym.emit("Box", [boxFrom[0], boxFrom[1], x, y].join(","));
+          break;
+        }
         if (pending) {
           carried = pending;
           pending = null;
@@ -170,6 +247,19 @@ export function pretendGame(readym) {
         else if (markFrom) mark(x, y);
         break;
       case "ArchitectDrop":
+        if (boxFrom) {
+          const [fromX, fromY, adding] = boxFrom;
+          boxFrom = null;
+          readym.emit("Box", "");
+          const inside = ([atX, atY]) => atX >= Math.min(fromX, x) && atX <= Math.max(fromX, x) && atY >= Math.min(fromY, y) && atY <= Math.max(fromY, y);
+          const held = onPlot.filter((each) => inside(each.at)).map((each) => each.id);
+          if (Math.abs(x - fromX) < 0.004 && Math.abs(y - fromY) < 0.004) {
+            if (!adding) pickIds([]);
+          } else {
+            pickIds(adding ? [...picked, ...held] : held);
+          }
+          break;
+        }
         if (carried && fits) {
           const moved = carried === selected;
           readym.emit("Fit", "None");
@@ -181,7 +271,7 @@ export function pretendGame(readym) {
         } else if (markFrom) {
           mark(x, y);
         }
-        if (carried && carried === selected) readym.emit("Gizmo", JSON.stringify(GIZMO));
+        if (carried && carried === selected) readym.emit("Gizmo", gizmoJson());
         carried = null;
         pending = null;
         markFrom = null;
@@ -209,7 +299,18 @@ export function pretendGame(readym) {
       case "ArchitectZoom":
         break;
       case "ArchitectNudge":
-        answer(say("building.moved", { name: name(selected) }), true);
+        if (picked.length > 1) answer(say("building.moved_many", { count: picked.length }), true);
+        else answer(say("building.moved", { name: name(selected) }), true);
+        break;
+      case "ArchitectPickPieces":
+        pickIds(args[0] ? args[0].split(",").map(Number) : []);
+        break;
+      case "ArchitectShowPiece":
+        break;
+      case "ArchitectSetCollision":
+        onPlot = onPlot.map((piece) => (picked.includes(piece.id) ? { ...piece, collides: args[0] } : piece));
+        answer(say(args[0] ? "building.collision_on" : "building.collision_off", { count: picked.length }), true);
+        sendPlotPieces();
         break;
       case "ArchitectChoose": {
         const chosen = NEAR.find((plot) => plot.id === args[0]);
@@ -249,6 +350,23 @@ export function pretendGame(readym) {
         pick("");
         break;
       case "ArchitectShowing":
+        // The game draws a prop whose catalog picture the page could not load
+        args[0]
+          .split(",")
+          .filter((key) => key.startsWith("prop."))
+          .forEach((key) => later(() => readym.emit("Picture", key, picture(PROPS.findIndex((prop) => prop.key === key)))));
+        break;
+      case "ArchitectSearch":
+        later(() => readym.emit("Found", JSON.stringify(findProps(JSON.parse(args[0])))));
+        break;
+      case "ArchitectLookAround":
+        later(() => readym.emit("LooksAround", args[0] && state.tool === "Build"));
+        break;
+      case "ArchitectSetGizmoTool":
+        gizmoTool = args[0];
+        if (picked.length) later(() => readym.emit("Gizmo", gizmoJson()));
+        break;
+      case "ArchitectSetGizmoSpace":
       case "ArchitectSetHeight":
         break;
       case "ArchitectUndo":
@@ -267,16 +385,18 @@ export function pretendGame(readym) {
       case "ArchitectSnapToFloor":
         answer(say("building.moved", { name: name(selected) }), true);
         break;
-      case "ArchitectDelete":
-        answer(say("building.removed", { name: name(selected) }), true);
-        selected = "";
-        pick("");
-        state.plot.pieces -= 1;
+      case "ArchitectDelete": {
+        const gone = picked.length > 1 ? say("building.removed_many", { count: picked.length }) : say("building.removed", { name: name(selected) });
+        answer(gone, true);
+        onPlot = onPlot.filter((piece) => !picked.includes(piece.id));
+        state.plot.pieces = onPlot.length;
+        pickIds([]);
         send();
+        sendPlotPieces();
         break;
+      }
       case "ArchitectDeselect":
-        selected = "";
-        pick("");
+        pickIds([]);
         break;
       case "ArchitectSavePlot": {
         const form = JSON.parse(args[0]);

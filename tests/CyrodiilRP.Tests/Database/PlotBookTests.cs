@@ -54,9 +54,9 @@ public sealed class PlotBookTests(PostgresFixture pg) : IClassFixture<PostgresFi
         var plot = await AddPlotAsync();
         var piece = await AddPieceAsync(plot, "fence.post");
 
-        Assert.True(await pg.RunAsync(db => PlotBook.MoveObjectAsync(db, piece, 1f, 2f, 3f, 45f, default)));
+        Assert.True(await pg.RunAsync(db => PlotBook.MoveObjectAsync(db, new PlotObjectMove(piece, 1f, 2f, 3f, 0f, 45f, 0f), default)));
         Assert.True(await pg.RunAsync(db => PlotBook.RemoveObjectAsync(db, piece, default)));
-        Assert.False(await pg.RunAsync(db => PlotBook.MoveObjectAsync(db, piece, 1f, 2f, 3f, 45f, default)));
+        Assert.False(await pg.RunAsync(db => PlotBook.MoveObjectAsync(db, new PlotObjectMove(piece, 1f, 2f, 3f, 0f, 45f, 0f), default)));
         Assert.False(await pg.RunAsync(db => PlotBook.RemoveObjectAsync(db, piece, default)));
     }
 
@@ -94,7 +94,7 @@ public sealed class PlotBookTests(PostgresFixture pg) : IClassFixture<PostgresFi
         var plot = await AddPlotAsync();
         var piece = await AddPieceAsync(plot, "fence.post");
 
-        await pg.RunAsync(db => PlotBook.MoveObjectAsync(db, piece, 1f, 2f, 3f, 45f, default));
+        await pg.RunAsync(db => PlotBook.MoveObjectAsync(db, new PlotObjectMove(piece, 1f, 2f, 3f, 0f, 45f, 0f), default));
 
         var moved = Assert.Single(await pg.RunAsync(db => PlotBook.LoadObjectsAsync(db, default)), o => o.Id == piece);
         Assert.Equal([1f, 2f, 3f, 45f], [moved.X, moved.Y, moved.Z, moved.Yaw]);
@@ -138,6 +138,45 @@ public sealed class PlotBookTests(PostgresFixture pg) : IClassFixture<PostgresFi
 
         Assert.False(await pg.RunAsync(db => PlotBook.ReplaceObjectAsync(db, house, [Part(plot, "kit.door_a", 0f)], default)));
         Assert.DoesNotContain(await pg.RunAsync(db => PlotBook.LoadObjectsAsync(db, default)), o => o.Piece == "kit.door_a");
+    }
+
+    [Fact]
+    public async Task Pieces_moved_or_removed_together_all_change_or_none_does()
+    {
+        var plot = await AddPlotAsync();
+        var table = await AddPieceAsync(plot, "furniture.table");
+        var chair = await AddPieceAsync(plot, "furniture.chair");
+
+        Assert.True(await pg.RunAsync(db => PlotBook.MoveObjectsAsync(db,
+            [new PlotObjectMove(table, 10f, 20f, 30f, 15f, 90f, -30f), new PlotObjectMove(chair, 40f, 50f, 60f, 0f, 180f, 0f)], default)));
+        var read = await pg.RunAsync(db => PlotBook.LoadObjectsAsync(db, default));
+        var moved = read.Single(o => o.Id == table);
+        Assert.Equal([10f, 20f, 30f, 15f, 90f, -30f], [moved.X, moved.Y, moved.Z, moved.Pitch, moved.Yaw, moved.Roll]);
+
+        Assert.False(await pg.RunAsync(db => PlotBook.MoveObjectsAsync(db,
+            [new PlotObjectMove(table, 1f, 1f, 1f, 0f, 0f, 0f), new PlotObjectMove(-1, 1f, 1f, 1f, 0f, 0f, 0f)], default)));
+        Assert.Equal(10f, (await pg.RunAsync(db => PlotBook.LoadObjectsAsync(db, default))).Single(o => o.Id == table).X);
+
+        Assert.False(await pg.RunAsync(db => PlotBook.RemoveObjectsAsync(db, [table, -1], default)));
+        Assert.Contains(await pg.RunAsync(db => PlotBook.LoadObjectsAsync(db, default)), o => o.Id == table);
+        Assert.True(await pg.RunAsync(db => PlotBook.RemoveObjectsAsync(db, [table, chair], default)));
+        Assert.DoesNotContain(await pg.RunAsync(db => PlotBook.LoadObjectsAsync(db, default)), o => o.Id == table || o.Id == chair);
+    }
+
+    [Fact]
+    public async Task Pieces_are_walked_through_or_block_the_way_as_the_architect_says()
+    {
+        var plot = await AddPlotAsync();
+        var hay = await AddPieceAsync(plot, "farm.hay");
+        var well = await AddPieceAsync(plot, "farm.well");
+
+        Assert.Equal(2, await pg.RunAsync(db => PlotBook.SetCollisionAsync(db, [hay, well, -1], false, default)));
+        var read = await pg.RunAsync(db => PlotBook.LoadObjectsAsync(db, default));
+        Assert.False(read.Single(o => o.Id == hay).Collides);
+        Assert.False(read.Single(o => o.Id == well).Collides);
+
+        Assert.Equal(1, await pg.RunAsync(db => PlotBook.SetCollisionAsync(db, [hay], true, default)));
+        Assert.True((await pg.RunAsync(db => PlotBook.LoadObjectsAsync(db, default))).Single(o => o.Id == hay).Collides);
     }
 
     private static PlotObject Part(long plot, string piece, float pitch) => new()

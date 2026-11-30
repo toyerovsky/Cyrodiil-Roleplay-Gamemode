@@ -356,6 +356,14 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
 
     public event Action<PlayerId>? ArchitectUndoAsked;
 
+    public event Action<PlayerId, string>? ArchitectSearchAsked;
+
+    public event Action<PlayerId, long[], float[]>? ArchitectMovedMany;
+
+    public event Action<PlayerId, long[]>? ArchitectRemovedMany;
+
+    public event Action<PlayerId, long[], bool>? ArchitectCollisionAsked;
+
     partial void OnAskBuilding(RpcContext context) => callbacks.Raise("rpc.ask_building", BuildingAsked, context.Sender);
 
     partial void OnArchitectPlace(RpcContext context, string piece, float[] spot) =>
@@ -365,6 +373,18 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
         callbacks.Raise("rpc.architect_move", ArchitectMoved, context.Sender, piece, spot);
 
     partial void OnArchitectRemove(RpcContext context, long piece) => callbacks.Raise("rpc.architect_remove", ArchitectRemoved, context.Sender, piece);
+
+    partial void OnArchitectMoveMany(RpcContext context, long[] pieces, float[] spots) =>
+        callbacks.Raise("rpc.architect_move_many", ArchitectMovedMany, context.Sender, pieces, spots);
+
+    partial void OnArchitectSetCollision(RpcContext context, long[] pieces, bool collides) =>
+        callbacks.Raise("rpc.architect_set_collision", ArchitectCollisionAsked, context.Sender, pieces, collides);
+
+    partial void OnArchitectRemoveMany(RpcContext context, long[] pieces) =>
+        callbacks.Raise("rpc.architect_remove_many", ArchitectRemovedMany, context.Sender, pieces);
+
+    partial void OnArchitectSearch(RpcContext context, string json) =>
+        callbacks.Raise("rpc.architect_search", ArchitectSearchAsked, context.Sender, json);
 
     partial void OnArchitectMeasured(RpcContext context, string piece, float[] bounds) =>
         callbacks.Raise("rpc.architect_measured", ArchitectMeasured, context.Sender, piece, bounds);

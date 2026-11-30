@@ -14,6 +14,12 @@ internal enum ArchitectDrag
     // The corner of a new plot, from where the drag began.
     MarkPlot,
 
-    // The picked piece along one axis of the gizmo.
+    // The picked piece, or pieces, along one axis of the gizmo.
     AxisMove,
+
+    // The picked piece, or pieces, turned round one ring of the gizmo.
+    AxisTurn,
+
+    // A box on the screen from where the drag began over the plot: the pieces in it are picked.
+    BoxSelect,
 }

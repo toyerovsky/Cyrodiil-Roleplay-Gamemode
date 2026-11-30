@@ -12,3 +12,4 @@ export const FACTION_RANK_NAME_MIN = 2;
 export const FACTION_RANK_NAME_MAX = 24;
 export const BANK_MOST_AT_ONCE = 1000000;
 export const WHEEL_PAGE_SIZE = 8;
+export const PROP_SEARCH_MOST_LENGTH = 100;
