@@ -19,9 +19,9 @@ public sealed class ArchitectChangeRegistryTests
         changes.Record(Architect, Change(ArchitectChangeKind.Removed, Plot, 3));
 
         Assert.True(changes.TryTake(Architect, Plot, out var newest));
-        Assert.Equal(3, newest.PieceId);
+        Assert.Equal(3, Assert.Single(newest).PieceId);
         Assert.True(changes.TryTake(Architect, Plot, out var older));
-        Assert.Equal(1, older.PieceId);
+        Assert.Equal(1, Assert.Single(older).PieceId);
         Assert.False(changes.TryTake(Architect, Plot, out _));
         Assert.False(changes.TryTake(Other, OtherPlot, out _));
         Assert.True(changes.TryTake(Architect, OtherPlot, out _));
@@ -31,15 +31,15 @@ public sealed class ArchitectChangeRegistryTests
     public void Only_the_last_twenty_changes_are_kept()
     {
         var changes = new ArchitectChangeRegistry();
-        for (var piece = 1; piece <= ArchitectChangeRegistry.MostChanges + 5; piece++)
+        for (var piece = 1; piece <= ArchitectChangeRegistry.MostSteps + 5; piece++)
             changes.Record(Architect, Change(ArchitectChangeKind.Placed, Plot, piece));
 
         var taken = new List<long>();
-        while (changes.TryTake(Architect, Plot, out var change))
-            taken.Add(change.PieceId);
+        while (changes.TryTake(Architect, Plot, out var step))
+            taken.Add(Assert.Single(step).PieceId);
 
-        Assert.Equal(ArchitectChangeRegistry.MostChanges, taken.Count);
-        Assert.Equal(ArchitectChangeRegistry.MostChanges + 5, taken[0]);
+        Assert.Equal(ArchitectChangeRegistry.MostSteps, taken.Count);
+        Assert.Equal(ArchitectChangeRegistry.MostSteps + 5, taken[0]);
         Assert.Equal(6, taken[^1]);
     }
 
@@ -52,9 +52,9 @@ public sealed class ArchitectChangeRegistryTests
         changes.Record(Architect, Change(ArchitectChangeKind.Moved, Plot, 8) with { Position = new Vector3(3f, 0f, 0f) });
 
         Assert.True(changes.TryTake(Architect, Plot, out var other));
-        Assert.Equal(8, other.PieceId);
+        Assert.Equal(8, Assert.Single(other).PieceId);
         Assert.True(changes.TryTake(Architect, Plot, out var first));
-        Assert.Equal(new Vector3(1f, 0f, 0f), first.Position);
+        Assert.Equal(new Vector3(1f, 0f, 0f), Assert.Single(first).Position);
         Assert.False(changes.TryTake(Architect, Plot, out _));
     }
 
@@ -67,10 +67,26 @@ public sealed class ArchitectChangeRegistryTests
 
         changes.Renumber(Architect, 9, 90);
         Assert.True(changes.TryTake(Architect, Plot, out var moved));
-        Assert.Equal(90, moved.PieceId);
+        Assert.Equal(90, Assert.Single(moved).PieceId);
 
         changes.ForgetPlot(OtherPlot);
         Assert.False(changes.TryTake(Other, OtherPlot, out _));
+    }
+
+    [Fact]
+    public void Pieces_moved_together_are_taken_back_together_and_moved_again_back_to_where_they_first_stood()
+    {
+        var changes = new ArchitectChangeRegistry();
+        changes.Record(Architect, [Change(ArchitectChangeKind.Moved, Plot, 1) with { Position = Vector3.UnitX }, Change(ArchitectChangeKind.Moved, Plot, 2)]);
+        changes.Record(Architect, [Change(ArchitectChangeKind.Moved, Plot, 2), Change(ArchitectChangeKind.Moved, Plot, 1) with { Position = Vector3.UnitY }]);
+        changes.Record(Architect, [Change(ArchitectChangeKind.Removed, Plot, 3), Change(ArchitectChangeKind.Removed, Plot, 4)]);
+
+        Assert.True(changes.TryTake(Architect, Plot, out var removed));
+        Assert.Equal([3L, 4L], removed.Select(change => change.PieceId));
+        Assert.True(changes.TryTake(Architect, Plot, out var moved));
+        Assert.Equal(Vector3.UnitX, moved.Single(change => change.PieceId == 1).Position);
+        Assert.False(changes.TryTake(Architect, Plot, out _));
+        Assert.Throws<ArgumentException>(() => changes.Record(Architect, []));
     }
 
     private static ArchitectChange Change(ArchitectChangeKind kind, long plot, long piece) =>

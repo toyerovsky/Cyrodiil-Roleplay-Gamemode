@@ -623,9 +623,10 @@ public static partial class RpContracts
     [ServerToClient]
     public static partial void PlotsHere(string signAsset, long[] plots, float[] numbers);
 
-    // The pieces standing on the plots of the player's area: each one's id and asset, then seven numbers a piece: x, y and
-    // z in centimetres, pitch, yaw and roll in degrees, and its scale, and each one's game object (its ref id, 0 for a mesh
-    // the player's game stands itself).
+    // The pieces standing on the plots of the player's area: each one's id and asset, then twelve numbers a piece: x, y
+    // and z in centimetres, pitch, yaw and roll in degrees, its scale, 1 where it collides (0 where it is walked through),
+    // and the light it brings, red, green and blue (0 to 255) and its reach in centimetres (0 for none), and each one's game
+    // object (its ref id, 0 for a mesh the player's game stands itself).
     [ServerToClient]
     public static partial void PiecesHere(long[] pieces, string[] assets, float[] numbers, long[] references);
 
@@ -660,6 +661,14 @@ public static partial class RpContracts
     [ServerToClient]
     public static partial void ArchitectPieces(string json, bool first);
 
+    // A search of the asset catalog's props from the architect page: an ArchitectPropQuery as JSON.
+    [ClientToServer]
+    public static partial void ArchitectSearch(string json);
+
+    // What a search found: an ArchitectFoundView as JSON for the page, and each prop's key, asset and scale for the game.
+    [ServerToClient]
+    public static partial void ArchitectFound(string json, string[] keys, string[] assets, float[] scales);
+
     // An ArchitectView as JSON: opens architect mode or brings it up to date. Plot: the plot it builds on, 0 while the
     // staff choose one or mark a new one. Tool: an ArchitectTool by name.
     [ServerToClient]
@@ -680,12 +689,30 @@ public static partial class RpContracts
     [ClientToServer]
     public static partial void ArchitectPlace(string piece, float[] spot);
 
-    // A piece on the plot, by its id, moved to x, y, z and the yaw.
+    // A piece on the plot, by its id, moved to x, y, z, the yaw, the pitch and the roll.
     [ClientToServer]
     public static partial void ArchitectMove(long piece, float[] spot);
 
     [ClientToServer]
     public static partial void ArchitectRemove(long piece);
+
+    // Pieces on the plot moved together, by their ids: six numbers a piece, x, y, z, the yaw, the pitch and the roll. All
+    // move, or none.
+    [ClientToServer]
+    public static partial void ArchitectMoveMany(long[] pieces, float[] spots);
+
+    // Pieces on the plot removed together, by their ids. All go, or none.
+    [ClientToServer]
+    public static partial void ArchitectRemoveMany(long[] pieces);
+
+    // The pieces on the plot built on, by their ids, each one's catalogue key, and 1 where it collides, 0 where it does not:
+    // the page's list of them.
+    [ServerToClient]
+    public static partial void ArchitectPlotPieces(long[] pieces, string[] keys, int[] collides);
+
+    // The pieces picked block whoever walks into them, or not: a mesh only, the game's own objects collide in their own way.
+    [ClientToServer]
+    public static partial void ArchitectSetCollision(long[] pieces, bool collides);
 
     // A piece's box as the game measured its mesh at its scale: min x, y, z, then max x, y, z, in centimetres.
     [ClientToServer]

@@ -13,6 +13,13 @@ namespace CyrodiilRP.Server.Building;
 [Service]
 internal sealed partial class BuildingProps(RpcHandlers rpc, OnlinePlayers online, Proximity proximity, Plots plots, Timers timers, ILogger logger)
 {
+    // A piece's last number in PiecesHere: whether it blocks whoever walks into it.
+    private const float Collides = 1f;
+    private const float WalksThrough = 0f;
+
+    // A piece's light's reach in PiecesHere when it brings none.
+    private const float NoLight = 0f;
+
     private const string LookJob = "building.areas";
 
     // The area whose plots each player's game was last told.
@@ -77,7 +84,9 @@ internal sealed partial class BuildingProps(RpcHandlers rpc, OnlinePlayers onlin
 
             ids.Add(piece.Id);
             assets.Add(found.Asset);
-            numbers.AddRange([piece.Position.X, piece.Position.Y, piece.Position.Z, piece.Rotation.X, piece.Rotation.Y, piece.Rotation.Z, found.Scale]);
+            var light = found.Light;
+            numbers.AddRange([piece.Position.X, piece.Position.Y, piece.Position.Z, piece.Rotation.X, piece.Rotation.Y, piece.Rotation.Z, found.Scale,
+                piece.Collides ? Collides : WalksThrough, light?.Red ?? 0, light?.Green ?? 0, light?.Blue ?? 0, light?.Reach ?? NoLight]);
             references.Add(piece.RefId);
         }
 

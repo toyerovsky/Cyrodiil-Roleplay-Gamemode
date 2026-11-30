@@ -1303,6 +1303,10 @@ namespace CyrodiilRP.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<bool>("Collides")
+                        .HasColumnType("boolean")
+                        .HasColumnName("collides");
+
                     b.Property<string>("Piece")
                         .IsRequired()
                         .HasMaxLength(64)

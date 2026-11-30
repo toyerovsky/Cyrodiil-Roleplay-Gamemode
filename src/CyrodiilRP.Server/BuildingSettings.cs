@@ -1,3 +1,4 @@
+using CyrodiilRP.Common.Building;
 using CyrodiilRP.Data.Building;
 using CyrodiilRP.Server.Building;
 
@@ -11,6 +12,10 @@ internal sealed class BuildingSettings
     private const string DoorFolder = "door";
     private const string LightFolder = "light";
     private const string ImperialBanner = "/Game/Art/Environment/Architecture/imperialcity/SM_icbanner01.SM_icbanner01";
+    private const string EnvironmentEffects = "/Game/Art/FX/Environment/";
+
+    // The farthest a piece's own light reaches, in centimetres.
+    private const float MostLightReach = 5000f;
 
     // The longest side of a plot, in tiles of the building grid (BuildingGrid.TileCentimetres, 1.83 m).
     public int MostTiles { get; set; } = 64;
@@ -80,8 +85,7 @@ internal sealed class BuildingSettings
         Piece("fence.low", "Boarded fence, low", PieceCategory.Fences, "FenceMid01small", PieceUse.Any),
         Piece("fence.low-end", "Boarded fence end, low", PieceCategory.Fences, "FenceEnd01small", PieceUse.Any),
         Piece("fence.gate", "Fence gate", PieceCategory.Fences, "GateFence", PieceUse.Any),
-        // The game's lights: each player's game stands a light where its flame is, its colour and reach read from the form's
-        // name (GameLights)
+        // The game's lights: each player's game draws a light form's own light and flame (the SDK's props stand them)
         Light("light.candle", "Fat candle", "CandleFat01Yellow256"),
         Light("light.candle-small", "Small candle", "CandleFat02Yellow128"),
         Light("light.candlestick", "Candlestick", "Candlestick01Yellow128"),
@@ -98,6 +102,15 @@ internal sealed class BuildingSettings
         Light("light.lamp-outdoor", "Outdoor hanging lamp", "IronOutdoorLampHangingYellow300"),
         Light("light.lamp-post", "Lamp post", "IronOutdoorLampPostYellow384"),
         Light("light.anvil-lamp", "Coastal lamp", "AnvilLamp380"),
+        // The remaster's own fires (the game shows Oblivion's fire forms with its own prefabs, not their 2006 effects): a
+        // Niagara system each, walked through, with a light of the mode's own
+        Fire("fire.brazier", "Brazier fire", "NS_FireBrazier", 700f),
+        Fire("fire.campfire", "Campfire flames", "NS_Static_Campfire_01", 900f),
+        Fire("fire.bonfire", "Bonfire", "NS_Static_Bonfire_Big_01", 1500f),
+        Fire("fire.fireplace", "Fireplace fire", "NS_Static_Fireplace", 800f),
+        Fire("fire.ground", "Fire on the ground", "NS_Static_GroundFire_01", 600f),
+        Fire("fire.torch", "Torch flame", "NS_Static_Torch_01", 500f),
+        Fire("fire.candle", "Candle flame", "NS_Static_Candle_01", 250f),
         // Doors the game animates where they stand. Each is one the game places only so, never as a door leading elsewhere,
         // and the animated doors of the TesterPlayground plugin near Aleswell are among them
         Door("door.coastal-cottage", "Coastal cottage door", "AnvilLCdoorAnim01", "0x00014891"),
@@ -155,6 +168,22 @@ internal sealed class BuildingSettings
         Piece("decoration.tree-bench", "Bench round a tree", PieceCategory.Decoration, "AnvilTreeBench01", PieceUse.Any),
     ];
 
+    // The drawer's tabs that list the asset catalog's props under their own pieces, and what each searches it for. A
+    // server that lists its own replaces these whole.
+    public List<PresetSearchSettings> PresetSearches { get; set; } =
+    [
+        Preset(PieceCategory.Houses, [], ["architecture"], "house"),
+        Preset(PieceCategory.Floors, [], [], "floor"),
+        Preset(PieceCategory.Farm, [], [], "farm"),
+        Preset(PieceCategory.Fences, [], [], "fence"),
+        Preset(PieceCategory.Doors, [PropType.Door], [], string.Empty),
+        Preset(PieceCategory.Lights, [PropType.Light], [], string.Empty),
+        // What burns or shines without being a light form: its blueprint gives the light
+        Preset(PieceCategory.Lights, [], [], "brazier torch fireplace forge campfire firepit chandelier candelabra candle sconce lantern lamp"),
+        Preset(PieceCategory.Furniture, [], ["furniture"], string.Empty),
+        Preset(PieceCategory.Decoration, [], ["clutter"], string.Empty),
+    ];
+
     // The kits of the game's house parts, each mesh a piece of the Kits category. A server that lists its own replaces
     // these whole.
     public List<KitSettings> Kits { get; set; } = ShippedKits.All();
@@ -179,11 +208,25 @@ internal sealed class BuildingSettings
                 throw new InvalidOperationException($"building.kits in config.json: every kit needs a unique key, a name, a use and meshes by their folder ('{kit.Key}').");
         }
 
+        foreach (var preset in PresetSearches)
+        {
+            if (!Enum.IsDefined(preset.Tab) || preset.Tab is PieceCategory.Props or PieceCategory.Kits
+                || preset.Types.Any(type => !Enum.IsDefined(type)) || preset.Categories.Any(string.IsNullOrWhiteSpace)
+                || preset.Words.Length > PropIndex.MostTextLength)
+                throw new InvalidOperationException($"building.presetSearches in config.json: none of Props and Kits, known record types, categories set and words at most {PropIndex.MostTextLength} letters ('{preset.Tab}').");
+        }
+
         var keys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var piece in ListPieces())
         {
             if (string.IsNullOrWhiteSpace(piece.Key) || piece.Key.Length > PlotBook.MostPieceLength || !keys.Add(piece.Key))
                 throw new InvalidOperationException($"building.pieces in config.json: every key must be set, unique and at most {PlotBook.MostPieceLength} letters ('{piece.Key}').");
+
+            if (PropKeys.IsProp(piece.Key) || piece.Category == PieceCategory.Props)
+                throw new InvalidOperationException($"building.pieces in config.json: '{piece.Key}' starts as the asset catalog's props do ('{PropKeys.Prefix}') or is in their category.");
+
+            if (piece.Light is { } light && light.Reach is not (> 0f and <= MostLightReach))
+                throw new InvalidOperationException($"building.pieces in config.json: '{piece.Key}' has a light reaching more than 0 and at most {MostLightReach} cm, or none.");
 
             if (string.IsNullOrWhiteSpace(piece.Name) || string.IsNullOrWhiteSpace(piece.Asset) || piece.Scale <= 0f)
                 throw new InvalidOperationException($"building.pieces in config.json: '{piece.Key}' needs a name, an asset and a scale above 0.");
@@ -215,6 +258,19 @@ internal sealed class BuildingSettings
     private static PieceSettings Light(string key, string name, string form) =>
         new() { Key = key, Name = name, Category = PieceCategory.Lights, Asset = AssetOf(LightFolder, form), Scale = 1f, Use = PieceUse.Any };
 
+    private static PieceSettings Fire(string key, string name, string system, float reach) =>
+        new()
+        {
+            Key = key,
+            Name = name,
+            Category = PieceCategory.Lights,
+            Asset = $"{EnvironmentEffects}{system}.{system}",
+            Scale = 1f,
+            Use = PieceUse.Any,
+            Collides = false,
+            Light = new PieceLightSettings { Reach = reach },
+        };
+
     private static PieceSettings Door(string key, string name, string form, string id) =>
         new()
         {
@@ -227,6 +283,9 @@ internal sealed class BuildingSettings
             Object = PieceObject.Door,
             Form = id,
         };
+
+    private static PresetSearchSettings Preset(PieceCategory tab, List<PropType> types, List<string> categories, string words) =>
+        new() { Tab = tab, Types = types, Categories = categories, Words = words };
 
     private static string AssetOf(string folder, string form) => $"/Game/Forms/worldobjects/{folder}/{form}.{form}";
 }

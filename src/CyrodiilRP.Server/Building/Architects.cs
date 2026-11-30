@@ -42,6 +42,9 @@ internal sealed partial class Architects(
     private const string SignAction = "plot.sign";
     private const string BreakAction = "building.break_apart";
     private const string UndoAction = "building.undo";
+    private const string MoveGroupAction = "building.move_group";
+    private const string RemoveGroupAction = "building.remove_group";
+    private const string CollisionAction = "building.collision";
     private const float CentimetresPerMetre = 100f;
 
     private readonly Dictionary<OnlinePlayer, ArchitectSession> _open = [];
@@ -62,14 +65,30 @@ internal sealed partial class Architects(
     private void Open(OnlinePlayer player, ArchitectSession session)
     {
         _open[player] = session;
-        var pieces = plots.Pieces.All;
+        // The asset catalog's props come with a search, but those standing on a plot already must be known to pick them
+        SendPieces(player, plots.Pieces.Drawer.Concat(plots.ListPropsInUse()).ToList(), whole: true);
+        SendState(player);
+    }
+
+    // Whole: the drawer's pieces anew, or more of them.
+    private void SendPieces(OnlinePlayer player, IReadOnlyList<Piece> pieces, bool whole)
+    {
         rpc.SendArchitectCatalogue(player.Id, pieces.Select(p => p.Key).ToArray(), pieces.Select(p => p.Asset).ToArray(),
             pieces.Select(p => p.Scale).ToArray());
         var views = pieces.Select(p => new ArchitectPieceView(p.Key, p.Name, p.Category, p.Use, p.Kit)).ToList();
         var parts = ArchitectPieceParts.Write(views, ArchitectPieceParts.MostBytes);
         for (var index = 0; index < parts.Count; index++)
-            rpc.SendArchitectPieces(player.Id, parts[index], first: index == 0);
-        SendState(player);
+            rpc.SendArchitectPieces(player.Id, parts[index], first: whole && index == 0);
+    }
+
+    // A prop of the asset catalog placed: the other architects, who never searched for it, pick it too.
+    private void SharePlacedProp(OnlinePlayer placer, Piece piece)
+    {
+        if (!PropKeys.IsProp(piece.Key))
+            return;
+
+        foreach (var other in _open.Keys.Where(other => other != placer && other.IsLive))
+            SendPieces(other, [piece], whole: false);
     }
 
     private void Start()
@@ -77,6 +96,9 @@ internal sealed partial class Architects(
         rpc.ArchitectPlaced += OnPlaced;
         rpc.ArchitectMoved += OnMoved;
         rpc.ArchitectRemoved += OnRemoved;
+        rpc.ArchitectMovedMany += OnMovedMany;
+        rpc.ArchitectRemovedMany += OnRemovedMany;
+        rpc.ArchitectCollisionAsked += OnCollisionAsked;
         rpc.ArchitectMeasured += OnMeasured;
         rpc.ArchitectMarked += OnMarked;
         rpc.ArchitectLeft += OnLeft;
@@ -144,6 +166,7 @@ internal sealed partial class Architects(
             audit.Log(PlaceAction, player.Ref, null, new PieceDetails(placed.Id, plot.Id, piece.Key, position.X, position.Y, position.Z, yaw));
             _changes.Record(player.Ref, new ArchitectChange(ArchitectChangeKind.Placed, plot.Id, placed.Id, piece.Key, position, rotation, []));
             Answer(player, BuildingText.Placed(piece.Name), done: true);
+            SharePlacedProp(player, piece);
             SendState(player);
         });
     }
@@ -153,7 +176,7 @@ internal sealed partial class Architects(
         if (!TryFindBuilding(id, out var player, out var plot))
             return;
 
-        if (!ArchitectRules.TryReadSpot(spot, out var position, out var yaw))
+        if (!ArchitectRules.TryReadMove(spot, out var position, out var rotation))
         {
             logger.LogWarning("[CyrodiilRP] {Player} sent a spot of {Count} numbers to move piece #{Piece}.", player.Ref, spot.Length, pieceId);
             Answer(player, BuildingText.Malformed, done: false);
@@ -166,7 +189,7 @@ internal sealed partial class Architects(
             return;
         }
 
-        if (Refuse(plot, piece, position, yaw) is { } refusal)
+        if (RefuseMove(plot, piece, position, rotation) is { } refusal)
         {
             Answer(player, refusal, done: false);
             return;
@@ -177,7 +200,7 @@ internal sealed partial class Architects(
             PlotObjectRecord? moved;
             try
             {
-                moved = await plots.MoveObjectAsync(plot, placed, position, yaw);
+                moved = await plots.MoveObjectAsync(plot, placed, position, rotation);
             }
             catch (Exception exception)
             {
@@ -192,10 +215,10 @@ internal sealed partial class Architects(
                 return;
             }
 
-            if (moved.RefId != 0 && !references.Move(moved.RefId, position, yaw))
+            if (moved.RefId != 0 && !references.Move(moved.RefId, position, rotation.Y))
                 logger.LogWarning("[CyrodiilRP] Piece #{Piece} moved, but its game object {RefId:X} is not in the world to move.", moved.Id, moved.RefId);
 
-            audit.Log(MoveAction, player.Ref, null, new PieceDetails(placed.Id, plot.Id, piece.Key, position.X, position.Y, position.Z, yaw));
+            audit.Log(MoveAction, player.Ref, null, new PieceDetails(placed.Id, plot.Id, piece.Key, position.X, position.Y, position.Z, rotation.Y));
             _changes.Record(player.Ref, new ArchitectChange(ArchitectChangeKind.Moved, plot.Id, placed.Id, piece.Key, placed.Position, placed.Rotation, []));
             Answer(player, BuildingText.Moved(piece.Name), done: true);
         });
@@ -239,6 +262,184 @@ internal sealed partial class Architects(
                 new PieceDetails(placed.Id, plot.Id, piece.Key, placed.Position.X, placed.Position.Y, placed.Position.Z, placed.Rotation.Y));
             _changes.Record(player.Ref, new ArchitectChange(ArchitectChangeKind.Removed, plot.Id, placed.Id, piece.Key, placed.Position, placed.Rotation, []));
             Answer(player, BuildingText.Removed(piece.Name), done: true);
+            SendState(player);
+        });
+    }
+
+    // Pieces picked together and moved together: every one must still be on the plot and fit where it goes, and all move
+    // in one write, or none. Ctrl+Z takes them back together.
+    private void OnMovedMany(PlayerId id, long[] pieceIds, float[] spots)
+    {
+        if (!TryFindBuilding(id, out var player, out var plot))
+            return;
+
+        if (!ArchitectRules.TryReadGroup(pieceIds, spots, out var targets))
+        {
+            logger.LogWarning("[CyrodiilRP] {Player} sent {Pieces} pieces and {Numbers} numbers to move together.", player.Ref, pieceIds.Length, spots.Length);
+            Answer(player, BuildingText.Malformed, done: false);
+            return;
+        }
+
+        var moves = new List<PieceMove>(targets.Count);
+        foreach (var target in targets)
+        {
+            if (!TryFindOnPlot(target.PieceId, plot, out var placed, out var piece))
+            {
+                Answer(player, BuildingText.Gone, done: false);
+                return;
+            }
+
+            if (RefuseMove(plot, piece, target.Position, target.Rotation) is { } refusal)
+            {
+                Answer(player, refusal, done: false);
+                return;
+            }
+
+            moves.Add(new PieceMove(placed, target.Position, target.Rotation));
+        }
+
+        fire.Run(MoveGroupAction, async () =>
+        {
+            IReadOnlyList<PlotObjectRecord>? moved;
+            try
+            {
+                moved = await plots.MoveObjectsAsync(plot, moves);
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "[CyrodiilRP] {Player} could not move {Count} pieces together on plot #{Plot}.", player.Ref, moves.Count, plot.Id);
+                Answer(player, BuildingText.ChangeFailed, done: false);
+                return;
+            }
+
+            if (moved is null)
+            {
+                Answer(player, BuildingText.Gone, done: false);
+                return;
+            }
+
+            foreach (var piece in moved.Where(piece => piece.RefId != 0))
+            {
+                if (!references.Move(piece.RefId, piece.Position, piece.Rotation.Y))
+                    logger.LogWarning("[CyrodiilRP] Piece #{Piece} moved, but its game object {RefId:X} is not in the world to move.", piece.Id, piece.RefId);
+            }
+
+            audit.Log(MoveGroupAction, player.Ref, null, new GroupDetails(plot.Id, moves.Select(move => move.Piece.Id).ToList()));
+            _changes.Record(player.Ref, moves.Select(move => new ArchitectChange(ArchitectChangeKind.Moved, plot.Id, move.Piece.Id, move.Piece.Piece,
+                move.Piece.Position, move.Piece.Rotation, [])).ToList());
+            Answer(player, BuildingText.MovedMany(moves.Count), done: true);
+        });
+    }
+
+    // Pieces picked together and removed together, in one write, or none. Ctrl+Z stands them all again.
+    private void OnRemovedMany(PlayerId id, long[] pieceIds)
+    {
+        if (!TryFindBuilding(id, out var player, out var plot))
+            return;
+
+        if (!ArchitectRules.IsGroup(pieceIds))
+        {
+            logger.LogWarning("[CyrodiilRP] {Player} sent {Pieces} pieces to remove together, none or too many or one twice.", player.Ref, pieceIds.Length);
+            Answer(player, BuildingText.Malformed, done: false);
+            return;
+        }
+
+        var taken = new List<PlotObjectRecord>(pieceIds.Length);
+        var keys = new List<Piece>(pieceIds.Length);
+        foreach (var pieceId in pieceIds)
+        {
+            if (!TryFindOnPlot(pieceId, plot, out var placed, out var piece))
+            {
+                Answer(player, BuildingText.Gone, done: false);
+                return;
+            }
+
+            taken.Add(placed);
+            keys.Add(piece);
+        }
+
+        fire.Run(RemoveGroupAction, async () =>
+        {
+            bool removed;
+            try
+            {
+                removed = await plots.RemoveObjectsAsync(plot, taken);
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "[CyrodiilRP] {Player} could not remove {Count} pieces together from plot #{Plot}.", player.Ref, taken.Count, plot.Id);
+                Answer(player, BuildingText.ChangeFailed, done: false);
+                return;
+            }
+
+            if (!removed)
+            {
+                Answer(player, BuildingText.Gone, done: false);
+                return;
+            }
+
+            foreach (var placed in taken.Where(placed => placed.RefId != 0))
+            {
+                if (!references.Delete(placed.RefId))
+                    logger.LogWarning("[CyrodiilRP] Piece #{Piece} is gone, but its game object {RefId:X} was not in the world to take away.", placed.Id, placed.RefId);
+            }
+
+            audit.Log(RemoveGroupAction, player.Ref, null, new GroupDetails(plot.Id, taken.Select(placed => placed.Id).ToList()));
+            _changes.Record(player.Ref, taken.Select((placed, index) => new ArchitectChange(ArchitectChangeKind.Removed, plot.Id, placed.Id, keys[index].Key,
+                placed.Position, placed.Rotation, [])).ToList());
+            Answer(player, BuildingText.RemovedMany(taken.Count), done: true);
+            SendState(player);
+        });
+    }
+
+    // The picked meshes block whoever walks into them, or not. The game's own objects among them stay as they are.
+    private void OnCollisionAsked(PlayerId id, long[] pieceIds, bool collides)
+    {
+        if (!TryFindBuilding(id, out var player, out var plot))
+            return;
+
+        if (!ArchitectRules.IsGroup(pieceIds))
+        {
+            logger.LogWarning("[CyrodiilRP] {Player} sent {Pieces} pieces to change the collision of, none or too many or one twice.", player.Ref, pieceIds.Length);
+            Answer(player, BuildingText.Malformed, done: false);
+            return;
+        }
+
+        var meshes = new List<PlotObjectRecord>(pieceIds.Length);
+        foreach (var pieceId in pieceIds)
+        {
+            if (!TryFindOnPlot(pieceId, plot, out var placed, out var piece))
+            {
+                Answer(player, BuildingText.Gone, done: false);
+                return;
+            }
+
+            if (piece.Object == PieceObject.Mesh)
+                meshes.Add(placed);
+        }
+
+        if (meshes.Count == 0)
+        {
+            Answer(player, BuildingText.CollisionObjects, done: false);
+            return;
+        }
+
+        fire.Run(CollisionAction, async () =>
+        {
+            IReadOnlyList<PlotObjectRecord> changed;
+            try
+            {
+                changed = await plots.SetCollisionAsync(plot, meshes, collides);
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "[CyrodiilRP] {Player} could not change the collision of {Count} pieces on plot #{Plot}.", player.Ref, meshes.Count, plot.Id);
+                Answer(player, BuildingText.ChangeFailed, done: false);
+                return;
+            }
+
+            audit.Log(CollisionAction, player.Ref, null, new CollisionDetails(plot.Id, changed.Select(piece => piece.Id).ToList(), collides));
+            Answer(player, collides ? BuildingText.CollisionOn(changed.Count) : BuildingText.CollisionOff(changed.Count), done: true);
             SendState(player);
         });
     }
@@ -391,12 +592,19 @@ internal sealed partial class Architects(
         if (!TryFindBuilding(id, out var player, out var plot) || _undoing.Contains(player))
             return;
 
-        if (!_changes.TryTake(player.Ref, plot.Id, out var change))
+        if (!_changes.TryTake(player.Ref, plot.Id, out var step))
         {
             Answer(player, BuildingText.UndoNothing, done: false);
             return;
         }
 
+        if (step.Count > 1)
+        {
+            UndoGroup(player, plot, step);
+            return;
+        }
+
+        var change = step[0];
         if (!plots.Pieces.TryFind(change.PieceKey, out var piece))
         {
             Answer(player, BuildingText.UnknownPiece, done: false);
@@ -436,6 +644,104 @@ internal sealed partial class Architects(
         });
     }
 
+    // Pieces moved or removed together go back together. A piece of the game's own made again is made first, as for any
+    // placing, and every one made is taken away again if the write fails.
+    private void UndoGroup(OnlinePlayer player, PlotRecord plot, IReadOnlyList<ArchitectChange> step)
+    {
+        var kind = step[0].Kind;
+        if (step.Any(change => change.Kind != kind) || kind is ArchitectChangeKind.Placed or ArchitectChangeKind.BrokeApart)
+            throw new InvalidOperationException($"A step of {step.Count} changes holds {string.Join(", ", step.Select(change => change.Kind).Distinct())}.");
+
+        var pieces = new List<Piece>(step.Count);
+        foreach (var change in step)
+        {
+            if (!plots.Pieces.TryFind(change.PieceKey, out var piece))
+            {
+                Answer(player, BuildingText.UnknownPiece, done: false);
+                return;
+            }
+
+            pieces.Add(piece);
+        }
+
+        var made = new List<uint>();
+        if (kind == ArchitectChangeKind.Removed)
+        {
+            for (var index = 0; index < step.Count; index++)
+            {
+                if (pieces[index].Object == PieceObject.Mesh)
+                {
+                    made.Add(0u);
+                    continue;
+                }
+
+                var refId = references.Create(pieces[index], player, step[index].Position, step[index].Rotation.Y);
+                if (refId == 0)
+                {
+                    foreach (var each in made.Where(each => each != 0))
+                        references.Delete(each);
+                    Answer(player, BuildingText.NoCell, done: false);
+                    return;
+                }
+
+                made.Add(refId);
+            }
+        }
+
+        _undoing.Add(player);
+        fire.Run(UndoAction, async () =>
+        {
+            try
+            {
+                var answer = await UndoGroupAsync(player, plot, step, pieces, made);
+                Answer(player, answer, done: true);
+                SendState(player);
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "[CyrodiilRP] {Player} could not undo {Change} of {Count} pieces on plot #{Plot}.", player.Ref, kind, step.Count, plot.Id);
+                foreach (var each in made.Where(each => each != 0))
+                    references.Delete(each);
+                Answer(player, BuildingText.ChangeFailed, done: false);
+            }
+            finally
+            {
+                _undoing.Remove(player);
+            }
+        });
+    }
+
+    private async Task<Phrase> UndoGroupAsync(OnlinePlayer player, PlotRecord plot, IReadOnlyList<ArchitectChange> step, List<Piece> pieces, List<uint> made)
+    {
+        switch (step[0].Kind)
+        {
+            case ArchitectChangeKind.Moved:
+                var moves = new List<PieceMove>(step.Count);
+                foreach (var change in step)
+                {
+                    if (TryFindOnPlot(change.PieceId, plot, out var placed, out _))
+                        moves.Add(new PieceMove(placed, change.Position, change.Rotation));
+                }
+
+                if (moves.Count == 0 || await plots.MoveObjectsAsync(plot, moves) is not { } moved)
+                    return BuildingText.Gone;
+
+                foreach (var piece in moved.Where(piece => piece.RefId != 0))
+                    references.Move(piece.RefId, piece.Position, piece.Rotation.Y);
+                audit.Log(MoveGroupAction, player.Ref, null, new GroupDetails(plot.Id, moved.Select(piece => piece.Id).ToList()));
+                return BuildingText.UndoneMany(moved.Count);
+            case ArchitectChangeKind.Removed:
+                for (var index = 0; index < step.Count; index++)
+                    await PlaceAgainAsync(player, plot, step[index], pieces[index], made[index]);
+                return BuildingText.UndoneMany(step.Count);
+            case ArchitectChangeKind.Placed:
+            case ArchitectChangeKind.BrokeApart:
+                throw new InvalidOperationException($"{step[0].Kind} is no change made to pieces together.");
+            default:
+                throw new ArgumentOutOfRangeException(nameof(step), step[0].Kind, "Not a change an architect makes.");
+        }
+    }
+
     private async Task<Phrase> UndoAsync(OnlinePlayer player, PlotRecord plot, ArchitectChange change, Piece piece, uint refId)
     {
         switch (change.Kind)
@@ -444,7 +750,7 @@ internal sealed partial class Architects(
                 return await TakeAwayAsync(player, plot, change.PieceId) ? BuildingText.UndonePlace(piece.Name) : BuildingText.Gone;
             case ArchitectChangeKind.Moved:
                 if (!TryFindOnPlot(change.PieceId, plot, out var moving, out _)
-                    || await plots.MoveObjectAsync(plot, moving, change.Position, change.Rotation.Y) is not { } moved)
+                    || await plots.MoveObjectAsync(plot, moving, change.Position, change.Rotation) is not { } moved)
                     return BuildingText.Gone;
 
                 if (moved.RefId != 0 && !references.Move(moved.RefId, change.Position, change.Rotation.Y))
@@ -595,7 +901,14 @@ internal sealed partial class Architects(
     {
         foreach (var (player, session) in _open.ToList())
         {
-            if (session.Tool == ArchitectTool.Choose && proximity.TryLocate(player.Id, out var at, out _) && at == area)
+            // Building, another architect's change on the same plot comes too: the list of its pieces follows
+            var watches = session.Tool switch
+            {
+                ArchitectTool.Choose => proximity.TryLocate(player.Id, out var at, out _) && at == area,
+                ArchitectTool.Build => plots.TryFindPlot(session.PlotId, out var plot) && plot.AreaId == area,
+                ArchitectTool.Mark => false,
+            };
+            if (watches)
                 SendState(player);
         }
     }
@@ -710,6 +1023,9 @@ internal sealed partial class Architects(
         return plots.TryFindObject(pieceId, out placed) && placed.PlotId == plot.Id && plots.Pieces.TryFind(placed.Piece, out piece);
     }
 
+    private static Phrase? RefuseMove(PlotRecord plot, Piece piece, Vector3 position, Vector3 rotation) =>
+        ArchitectRules.IsTiltAllowed(piece, rotation) ? Refuse(plot, piece, position, rotation.Y) : BuildingText.OnlyTurnsRound;
+
     private static Phrase? Refuse(PlotRecord plot, Piece piece, Vector3 position, float yaw) => ArchitectRules.Judge(plot.Box, piece, position, yaw) switch
     {
         PlotFit.Fits => null,
@@ -757,9 +1073,16 @@ internal sealed partial class Architects(
             choices,
             settings.Kits.Select(kit => new ArchitectKitView(kit.Key, kit.Name)).ToList(),
             Enum.GetValues<PieceCategory>(),
+            settings.PresetSearches.Select(each => each.Tab).Distinct().ToList(),
             new ArchitectFormView(PlotKind.Residential, settings.PlotPrice, settings.PlotWeeklyTax, (int)MathF.Round(settings.PlotHeight / CentimetresPerMetre),
                 settings.MostTiles, ArchitectRules.MostGold, ArchitectRules.MostHeightMetres, BuildingGrid.TileCentimetres));
         rpc.SendArchitectState(player.Id, JsonSerializer.Serialize(view, ArchitectJson.Default.ArchitectView), session.PlotId, session.Tool.ToString());
+        if (plotView is not null)
+        {
+            var onPlot = plots.ListOn(plotView.Id);
+            rpc.SendArchitectPlotPieces(player.Id, onPlot.Select(piece => piece.Id).ToArray(), onPlot.Select(piece => piece.Piece).ToArray(),
+                onPlot.Select(piece => piece.Collides ? 1 : 0).ToArray());
+        }
     }
 
     // The plots of the architect's area within reach, the nearest first.
@@ -777,6 +1100,10 @@ internal sealed partial class Architects(
     }
 
     private sealed record BreakDetails(long Piece, long Plot, string Key, int Parts);
+
+    private sealed record GroupDetails(long Plot, IReadOnlyList<long> Pieces);
+
+    private sealed record CollisionDetails(long Plot, IReadOnlyList<long> Pieces, bool Collides);
 
     private sealed record SignDetails(long Plot, float X, float Y, float Z, float Yaw);
 

@@ -3,24 +3,42 @@ using System.Numerics;
 
 namespace CyrodiilRP.Server.Building;
 
-// The building catalogue by key, in the drawer's order. Update thread only.
+// The building catalogue by key: the drawer's pieces in their order, then the asset catalog's props once they are read.
+// Update thread only.
 internal sealed class PieceRegistry
 {
     // A mesh no piece of the game's comes near: a box past it is a client's garbage, not a measurement.
     private const float MostReach = 100_000f;
 
-    private readonly List<string> _order;
+    private readonly List<string> _drawer;
+
+    private readonly List<string> _props = [];
 
     private readonly Dictionary<string, Piece> _pieces;
 
     public PieceRegistry(IEnumerable<PieceSettings> settings)
     {
-        var pieces = settings.Select(s => new Piece(s.Key, s.Name, s.Category, s.Asset, s.Scale, s.Use, s.Object, s.ReadForm(), null, s.Kit)).ToList();
-        _order = pieces.Select(p => p.Key).ToList();
+        var pieces = settings.Select(s => new Piece(s.Key, s.Name, s.Category, s.Asset, s.Scale, s.Use, s.Object, s.ReadForm(), null, s.Kit, s.Collides,
+            s.Light?.ToLight())).ToList();
+        _drawer = pieces.Select(p => p.Key).ToList();
         _pieces = pieces.ToDictionary(p => p.Key, StringComparer.Ordinal);
     }
 
-    public IReadOnlyList<Piece> All => _order.Select(key => _pieces[key]).ToList();
+    // The drawer's pieces, in the order of the config.
+    public IReadOnlyList<Piece> Drawer => _drawer.Select(key => _pieces[key]).ToList();
+
+    public IReadOnlyList<Piece> All => _drawer.Concat(_props).Select(key => _pieces[key]).ToList();
+
+    // The config's check keeps PropKeys.Prefix out of the drawer's keys, so a prop's key is never taken.
+    public void AddProps(IEnumerable<Piece> props)
+    {
+        foreach (var prop in props)
+        {
+            if (!_pieces.TryAdd(prop.Key, prop))
+                throw new InvalidOperationException($"The building catalogue has '{prop.Key}' twice.");
+            _props.Add(prop.Key);
+        }
+    }
 
     public bool TryFind(string key, [NotNullWhen(true)] out Piece? piece) => _pieces.TryGetValue(key, out piece);
 

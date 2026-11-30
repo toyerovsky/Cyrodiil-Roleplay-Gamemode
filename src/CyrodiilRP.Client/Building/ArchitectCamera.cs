@@ -9,8 +9,9 @@ namespace CyrodiilRP.Client.Building;
 
 // Architect mode's view, in place of the game's camera (ICamera.Set): it looks down at a point on the ground from a
 // distance, which WASD moves, the right mouse button turns round and tilts and the wheel brings nearer. The point stays
-// over the plot, or near where marking began. The player's own view (B) gives the game its camera back until B again.
-// Update thread only.
+// over the plot, or near where marking began. Looking around (V), it turns in place where it stands instead, as a first
+// person's eyes do, up and down as far as straight, and WASD flies it where it looks: for building inside. The player's
+// own view (B) gives the game its camera back until B again. Update thread only.
 [Service]
 internal sealed partial class ArchitectCamera(ICamera camera, ILocalProps props, BuildingProps building, ILogger logger)
 {
@@ -47,6 +48,13 @@ internal sealed partial class ArchitectCamera(ICamera camera, ILocalProps props,
     private const float Reach = 20_000f;
     private const float FallbackAhead = 1000f;
 
+    // Looking around: how far up and down the view tilts, how fast WASD flies it and how far a notch of the wheel moves it,
+    // in centimetres, and where it looks at, ahead of itself.
+    private const float MostLookPitch = 89f;
+    private const float FlyPerSecond = 900f;
+    private const float FlyPerNotch = 150f;
+    private const float LookAhead = 1000f;
+
     private bool _active;
     private bool _playerView;
     private long _plotId;
@@ -58,6 +66,10 @@ internal sealed partial class ArchitectCamera(ICamera camera, ILocalProps props,
     private Vector2 _pan;
     private long _lastTick;
 
+    // Looking around: where the view stands, turning in place.
+    private bool _looking;
+    private Vector3 _eye;
+
     // Raised after the view moved, so what the mouse carries follows it.
     public event Action? Moved;
 
@@ -68,7 +80,10 @@ internal sealed partial class ArchitectCamera(ICamera camera, ILocalProps props,
     public float Distance => _distance;
 
     // Where the view stands.
-    public Vector3 Position => _focus - new CameraLook(_pitch, _yaw).Forward * _distance;
+    public Vector3 Position => _looking ? _eye : _focus - new CameraLook(_pitch, _yaw).Forward * _distance;
+
+    // The view turns in place where it stands (V), not round a point on the ground.
+    public bool LooksAround => _looking;
 
     // Ahead on the ground, as the view looks.
     public Vector3 Ahead => new CameraLook(0f, _yaw).Ahead;
@@ -86,6 +101,7 @@ internal sealed partial class ArchitectCamera(ICamera camera, ILocalProps props,
 
         _plotId = plotId;
         _playerView = false;
+        _looking = false;
         _yaw = camera.Look?.Yaw ?? 0f;
         _pitch = StartPitch;
         _pan = Vector2.Zero;
@@ -136,6 +152,40 @@ internal sealed partial class ArchitectCamera(ICamera camera, ILocalProps props,
             Place(GlideSeconds);
     }
 
+    // Turning in place where the view stands, or round the point it looks at again: the view stays as it was, a point the
+    // usual distance ahead of it becomes the point it turns round, its tilt held to what looking down allows.
+    public void LookAround(bool looking)
+    {
+        if (!IsActive || _looking == looking)
+            return;
+
+        if (looking)
+        {
+            _eye = Position;
+            _looking = true;
+            Place(0f);
+            return;
+        }
+
+        _looking = false;
+        _pitch = Math.Clamp(_pitch, LeastPitch, MostPitch);
+        _focus = Hold(_eye + new CameraLook(_pitch, _yaw).Forward * _distance);
+        Place(GlideSeconds);
+    }
+
+    // The view goes along with what is carried, by as much as it moved: Shift held on the gizmo.
+    public void Carry(Vector3 by)
+    {
+        if (!IsActive || by == Vector3.Zero)
+            return;
+
+        if (_looking)
+            _eye += by;
+        else
+            _focus = Hold(_focus + by);
+        Place(0f);
+    }
+
     // The WASD held: forward (1) or back (-1), right (1) or left (-1), 0 for none.
     public void Pan(int forward, int right) => _pan = new Vector2(Math.Sign(forward), Math.Sign(right));
 
@@ -146,7 +196,9 @@ internal sealed partial class ArchitectCamera(ICamera camera, ILocalProps props,
             return;
 
         _yaw = (_yaw + across * DegreesPerPixel) % 360f;
-        _pitch = Math.Clamp(_pitch - down * DegreesPerPixel, LeastPitch, MostPitch);
+        _pitch = _looking
+            ? Math.Clamp(_pitch - down * DegreesPerPixel, -MostLookPitch, MostLookPitch)
+            : Math.Clamp(_pitch - down * DegreesPerPixel, LeastPitch, MostPitch);
         Place(0f);
     }
 
@@ -156,8 +208,28 @@ internal sealed partial class ArchitectCamera(ICamera camera, ILocalProps props,
         if (!IsActive || notches == 0)
             return;
 
+        if (_looking)
+        {
+            _eye = HoldEye(_eye - new CameraLook(_pitch, _yaw).Forward * (notches * FlyPerNotch));
+            Place(0f);
+            return;
+        }
+
         _distance = Math.Clamp(_distance * MathF.Pow(ZoomStep, notches), LeastDistance, MostDistance);
         Place(0f);
+    }
+
+    // The view glides to look at a point of the plot, from as far and as turned as it was: a piece found in the list.
+    public void LookAt(Vector3 point)
+    {
+        if (!IsActive)
+            return;
+
+        if (_looking)
+            _eye = HoldEye(point - new CameraLook(_pitch, _yaw).Forward * _distance);
+        else
+            _focus = Hold(point);
+        Place(GlideSeconds);
     }
 
     private void Update()
@@ -171,6 +243,14 @@ internal sealed partial class ArchitectCamera(ICamera camera, ILocalProps props,
         var now = Stopwatch.GetTimestamp();
         var seconds = _lastTick == 0 ? 0f : (float)Math.Min(Stopwatch.GetElapsedTime(_lastTick, now).TotalSeconds, MostFrameSeconds);
         _lastTick = now;
+        if (_pan != Vector2.Zero && seconds > 0f && _looking)
+        {
+            var flying = new CameraLook(_pitch, _yaw);
+            _eye = HoldEye(_eye + (flying.Forward * _pan.X + flying.Right * _pan.Y) * (FlyPerSecond * seconds));
+            Place(0f);
+            return;
+        }
+
         if (_pan != Vector2.Zero && seconds > 0f)
         {
             var look = new CameraLook(0f, _yaw);
@@ -187,9 +267,17 @@ internal sealed partial class ArchitectCamera(ICamera camera, ILocalProps props,
 
     private void Place(float glideSeconds)
     {
-        var position = _focus - new CameraLook(_pitch, _yaw).Forward * _distance;
-        if (camera.Set(position, _focus, glideSeconds))
+        var forward = new CameraLook(_pitch, _yaw).Forward;
+        var placed = _looking ? camera.Set(_eye, _eye + forward * LookAhead, glideSeconds) : camera.Set(_focus - forward * _distance, _focus, glideSeconds);
+        if (placed)
             Moved?.Invoke();
+    }
+
+    // Looking around, the view stays over the plot and its margin as the point it turns round does.
+    private Vector3 HoldEye(Vector3 eye)
+    {
+        var held = Hold(eye);
+        return eye with { X = held.X, Y = held.Y };
     }
 
     private Vector3 Hold(Vector3 focus)

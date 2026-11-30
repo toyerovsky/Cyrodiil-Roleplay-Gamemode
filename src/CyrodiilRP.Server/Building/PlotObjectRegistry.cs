@@ -26,6 +26,8 @@ internal sealed class PlotObjectRegistry
     // The ref ids of the game's objects the pieces are.
     public IReadOnlySet<uint> ListRefIds() => _objects.Values.Where(o => o.RefId != 0).Select(o => o.RefId).ToHashSet();
 
+    public IEnumerable<string> ListPieceKeys() => _objects.Values.Select(o => o.Piece).Distinct(StringComparer.Ordinal);
+
     public bool Remove(long id) => _objects.Remove(id);
 
     // Its pieces, which went with it.

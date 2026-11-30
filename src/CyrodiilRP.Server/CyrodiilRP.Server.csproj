@@ -42,6 +42,11 @@
         <EmbeddedResource Include="Fishing\waters.json" LogicalName="waters.json" />
     </ItemGroup>
 
+    <!-- The asset catalog's props architect mode searches (tools/building/import_catalog.py writes props.json). -->
+    <ItemGroup>
+        <EmbeddedResource Include="Building\props.json" LogicalName="props.json" />
+    </ItemGroup>
+
     <!-- What every item of the game is to the crafting: a trade's product, a material, a relic or exempt. -->
     <ItemGroup>
         <EmbeddedResource Include="Crafting\classification.json" LogicalName="classification.json" />

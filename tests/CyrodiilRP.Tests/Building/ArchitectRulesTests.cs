@@ -96,6 +96,26 @@ public sealed class ArchitectRulesTests
     }
 
     [Fact]
+    public void A_move_gives_every_turn_and_only_a_mesh_may_tip()
+    {
+        Assert.True(ArchitectRules.TryReadMove([1f, 2f, 3f, 90f, 15f, -30f], out var position, out var rotation));
+        Assert.Equal(new Vector3(1f, 2f, 3f), position);
+        Assert.Equal(new Vector3(15f, 90f, -30f), rotation);
+        Assert.False(ArchitectRules.TryReadMove([1f, 2f, 3f, 90f], out _, out _));
+        Assert.False(ArchitectRules.TryReadMove([1f, 2f, 3f, 90f, float.NaN, 0f], out _, out _));
+
+        var mesh = new Piece("fence.post", "Fence post", PieceCategory.Fences, "/Game/Post.Post", 1f, PieceUse.Any, PieceObject.Mesh, 0, null, string.Empty, true, null);
+        Assert.True(ArchitectRules.IsTiltAllowed(mesh, new Vector3(45f, 0f, 10f)));
+        foreach (var kind in Enum.GetValues<PieceObject>().Where(kind => kind != PieceObject.Mesh))
+        {
+            var gameObject = mesh with { Object = kind };
+            Assert.True(ArchitectRules.IsTiltAllowed(gameObject, new Vector3(0f, 135f, 0f)));
+            Assert.False(ArchitectRules.IsTiltAllowed(gameObject, new Vector3(15f, 0f, 0f)));
+            Assert.False(ArchitectRules.IsTiltAllowed(gameObject, new Vector3(0f, 0f, -15f)));
+        }
+    }
+
+    [Fact]
     public void A_placement_reads_its_yaw_and_a_tilted_one_its_pitch_and_roll_too()
     {
         Assert.True(ArchitectRules.TryReadPlacement([1f, 2f, 3f, 90f], out var position, out var level));
@@ -153,7 +173,7 @@ public sealed class ArchitectRulesTests
     public void A_piece_nobody_measured_is_judged_by_its_origin_and_a_measured_one_by_its_box()
     {
         var plot = new PlotBox(0, 0, 2, 2, 0f, 300f);
-        var unmeasured = new Piece("fence.post", "Fence post", PieceCategory.Fences, "/Game/Post.Post", 1f, PieceUse.Any, PieceObject.Mesh, 0, null, string.Empty);
+        var unmeasured = new Piece("fence.post", "Fence post", PieceCategory.Fences, "/Game/Post.Post", 1f, PieceUse.Any, PieceObject.Mesh, 0, null, string.Empty, true, null);
         var measured = unmeasured with { Bounds = new PieceBounds(new Vector3(-50f, -50f, 0f), new Vector3(50f, 50f, 100f)) };
         var nearEdge = new Vector3(10f, Tile, 0f);
 
@@ -161,5 +181,21 @@ public sealed class ArchitectRulesTests
         Assert.Equal(PlotFit.Outside, ArchitectRules.Judge(plot, measured, nearEdge, 0f));
         Assert.Equal(PlotFit.Outside, ArchitectRules.Judge(plot, unmeasured, nearEdge with { X = -1f }, 0f));
         Assert.Equal(PlotFit.TooHigh, ArchitectRules.Judge(plot, unmeasured, nearEdge with { Z = 301f }, 0f));
+    }
+
+    [Fact]
+    public void Pieces_moved_together_need_a_spot_each_and_none_twice()
+    {
+        Assert.True(ArchitectRules.TryReadGroup([4, 7], [1f, 2f, 3f, 90f, 10f, 20f, 4f, 5f, 6f, 180f, 0f, 0f], out var group));
+        Assert.Equal([new GroupSpot(4, new Vector3(1f, 2f, 3f), new Vector3(10f, 90f, 20f)), new GroupSpot(7, new Vector3(4f, 5f, 6f), new Vector3(0f, 180f, 0f))],
+            group);
+
+        Assert.False(ArchitectRules.TryReadGroup([4, 7], [1f, 2f, 3f, 90f, 0f, 0f], out _));
+        Assert.False(ArchitectRules.TryReadGroup([4], [1f, 2f, 3f, 90f], out _));
+        Assert.False(ArchitectRules.TryReadGroup([4, 4], [1f, 2f, 3f, 90f, 0f, 0f, 4f, 5f, 6f, 180f, 0f, 0f], out _));
+        Assert.False(ArchitectRules.TryReadGroup([4], [float.NaN, 2f, 3f, 90f, 0f, 0f], out _));
+        Assert.False(ArchitectRules.TryReadGroup([], [], out _));
+        Assert.False(ArchitectRules.IsGroup(Enumerable.Range(1, ArchitectRules.MostGroup + 1).Select(n => (long)n).ToArray()));
+        Assert.True(ArchitectRules.IsGroup(Enumerable.Range(1, ArchitectRules.MostGroup).Select(n => (long)n).ToArray()));
     }
 }

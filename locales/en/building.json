@@ -59,5 +59,27 @@
   "building.closed_off_duty": "Architect mode closed: you are off duty.",
   "building.closed_far": "Architect mode closed: you went more than {metres} m from the plot.",
   "building.closed_gone": "Architect mode closed: the plot is gone.",
-  "building.closed_not_in_world": "Architect mode closed: you left the world."
+  "building.closed_not_in_world": "Architect mode closed: you left the world.",
+  "building.moved_many": {
+    "one": "{count} piece moved.",
+    "other": "{count} pieces moved."
+  },
+  "building.removed_many": {
+    "one": "{count} piece removed.",
+    "other": "{count} pieces removed."
+  },
+  "building.undone_many": {
+    "one": "Took back the change to {count} piece.",
+    "other": "Took back the change to {count} pieces."
+  },
+  "building.collision_on": {
+    "one": "{count} piece blocks the way again.",
+    "other": "{count} pieces block the way again."
+  },
+  "building.collision_off": {
+    "one": "{count} piece can be walked through.",
+    "other": "{count} pieces can be walked through."
+  },
+  "building.collision_objects": "The game's own furniture, containers and doors collide in their own way.",
+  "building.only_turns_round": "Furniture, containers and doors only turn round: they stand upright."
 }

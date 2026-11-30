@@ -29,6 +29,9 @@ internal sealed partial class Plots(
     private const string AddObjectJob = "plots.add_object";
     private const string MoveObjectJob = "plots.move_object";
     private const string RemoveObjectJob = "plots.remove_object";
+    private const string MoveObjectsJob = "plots.move_objects";
+    private const string SetCollisionJob = "plots.set_collision";
+    private const string RemoveObjectsJob = "plots.remove_objects";
     private const string MoveSignJob = "plots.move_sign";
     private const string BreakApartJob = "plots.break_apart";
     private const string AreaChangedEvent = "plots.area_changed";
@@ -36,9 +39,14 @@ internal sealed partial class Plots(
     private const string LoadedEvent = "plots.loaded";
     private const string BuyJob = "plots.buy";
 
+
     private readonly PlotRegistry _plots = new();
     private readonly PlotObjectRegistry _objects = new();
     private PieceRegistry? _pieces;
+
+    // The asset catalog's props, read off the update thread as the mod starts: null until then, or when they could not be.
+    private Task<PropCatalog>? _reading;
+    private PropCatalog? _catalog;
 
     // The area whose plots or pieces changed, or were read at start.
     public event Action<AreaId>? AreaChanged;
@@ -51,6 +59,8 @@ internal sealed partial class Plots(
     public BuildingSettings Settings => config.Building;
 
     public PieceRegistry Pieces => _pieces ??= new PieceRegistry(config.Building.ListPieces());
+
+    public PropCatalog? Catalog => _catalog;
 
     public IReadOnlyCollection<PlotRecord> All => _plots.All;
 
@@ -82,7 +92,16 @@ internal sealed partial class Plots(
         return true;
     }
 
-    private void Start() => Load();
+    private void Start()
+    {
+        _reading = Task.Run(PropCatalog.ReadShipped);
+        Load();
+    }
+
+    // The props of every plot that come from the asset catalog, each once. A key the catalog lost is logged where the
+    // pieces are shown (BuildingProps).
+    public IReadOnlyList<Piece> ListPropsInUse() =>
+        _objects.ListPieceKeys().Where(PropKeys.IsProp).Select(key => Pieces.TryFind(key, out var piece) ? piece : null).OfType<Piece>().ToList();
 
     private void Load() => fire.Run(LoadJob, LoadAsync);
 
@@ -103,6 +122,7 @@ internal sealed partial class Plots(
             return;
         }
 
+        await AddCatalogAsync();
         _plots.Load(plots.Select(ToRecord));
         _objects.Load(objects.Select(ToRecord), id => _plots.TryFind(id, out _));
 
@@ -111,6 +131,27 @@ internal sealed partial class Plots(
             callbacks.Raise(AreaChangedEvent, AreaChanged, area);
 
         callbacks.Raise(LoadedEvent, Loaded, _objects.ListRefIds());
+    }
+
+    // Before the plots are read in, so a placed prop's key is found when they are shown.
+    private async Task AddCatalogAsync()
+    {
+        if (_catalog is not null || _reading is null)
+            return;
+
+        try
+        {
+            _catalog = await _reading;
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "[CyrodiilRP] The asset catalog's props could not be read: architect mode cannot search them.");
+            _reading = null;
+            return;
+        }
+
+        Pieces.AddProps(_catalog.Props.All.Select(prop => prop.Piece));
+        logger.LogInformation("[CyrodiilRP] The asset catalog: {Count} props of game build {Game}.", _catalog.Props.All.Count, _catalog.Props.Game);
     }
 
     public async Task<PlotRecord> AddPlotAsync(string area, PlotBox box, PlotKind kind, int price, int weeklyTax, Vector3 sign, float signYaw, string madeByRef)
@@ -157,6 +198,7 @@ internal sealed partial class Plots(
             Yaw = part.Rotation.Y,
             Roll = part.Rotation.Z,
             State = PlotObjectState.Built,
+            Collides = part.Piece.Collides,
             PlacedByRef = placedByRef,
             PlacedAt = now,
         }).ToList();
@@ -212,6 +254,7 @@ internal sealed partial class Plots(
             Roll = rotation.Z,
             State = state,
             RefId = refId == 0 ? null : refId,
+            Collides = piece.Collides,
             PlacedByRef = placedByRef,
             PlacedAt = clock.UtcNow,
         };
@@ -223,18 +266,21 @@ internal sealed partial class Plots(
     }
 
     // Null when it was gone already.
-    public async Task<PlotObjectRecord?> MoveObjectAsync(PlotRecord plot, PlotObjectRecord piece, Vector3 position, float yaw)
+    public async Task<PlotObjectRecord?> MoveObjectAsync(PlotRecord plot, PlotObjectRecord piece, Vector3 position, Vector3 rotation)
     {
-        var moved = await persistence.Writer.EnqueueAsync(MoveObjectJob,
-            (db, ct) => PlotBook.MoveObjectAsync(db, piece.Id, position.X, position.Y, position.Z, yaw, ct));
+        var row = ToMoveRow(piece.Id, position, rotation);
+        var moved = await persistence.Writer.EnqueueAsync(MoveObjectJob, (db, ct) => PlotBook.MoveObjectAsync(db, row, ct));
         if (!moved || !_objects.TryFind(piece.Id, out var current))
             return null;
 
-        var placed = current with { Position = position, Rotation = current.Rotation with { Y = yaw } };
+        var placed = current with { Position = position, Rotation = rotation };
         _objects.Put(placed);
         callbacks.Raise(AreaChangedEvent, AreaChanged, plot.AreaId);
         return placed;
     }
+
+    private static PlotObjectMove ToMoveRow(long id, Vector3 position, Vector3 rotation) =>
+        new(id, position.X, position.Y, position.Z, rotation.X, rotation.Y, rotation.Z);
 
     // False when it was gone already.
     public async Task<bool> RemoveObjectAsync(PlotRecord plot, PlotObjectRecord piece)
@@ -243,6 +289,59 @@ internal sealed partial class Plots(
         _objects.Remove(piece.Id);
         callbacks.Raise(AreaChangedEvent, AreaChanged, plot.AreaId);
         return removed;
+    }
+
+    // Whether the pieces block whoever walks into them. The ones still on the plot, as they now are.
+    public async Task<IReadOnlyList<PlotObjectRecord>> SetCollisionAsync(PlotRecord plot, IReadOnlyList<PlotObjectRecord> pieces, bool collides)
+    {
+        var ids = pieces.Select(p => p.Id).ToList();
+        await persistence.Writer.EnqueueAsync(SetCollisionJob, (db, ct) => PlotBook.SetCollisionAsync(db, ids, collides, ct));
+        var changed = new List<PlotObjectRecord>(ids.Count);
+        foreach (var id in ids)
+        {
+            if (!_objects.TryFind(id, out var current))
+                continue;
+
+            var now = current with { Collides = collides };
+            _objects.Put(now);
+            changed.Add(now);
+        }
+
+        callbacks.Raise(AreaChangedEvent, AreaChanged, plot.AreaId);
+        return changed;
+    }
+
+    // Every piece moves, or none: null when one of them was gone already. Where each now stands, in the order given.
+    public async Task<IReadOnlyList<PlotObjectRecord>?> MoveObjectsAsync(PlotRecord plot, IReadOnlyList<PieceMove> moves)
+    {
+        var rows = moves.Select(m => ToMoveRow(m.Piece.Id, m.Position, m.Rotation)).ToList();
+        if (!await persistence.Writer.EnqueueAsync(MoveObjectsJob, (db, ct) => PlotBook.MoveObjectsAsync(db, rows, ct)))
+            return null;
+
+        var placed = new List<PlotObjectRecord>(moves.Count);
+        foreach (var move in moves)
+        {
+            var current = _objects.TryFind(move.Piece.Id, out var found) ? found : move.Piece;
+            var moved = current with { Position = move.Position, Rotation = move.Rotation };
+            _objects.Put(moved);
+            placed.Add(moved);
+        }
+
+        callbacks.Raise(AreaChangedEvent, AreaChanged, plot.AreaId);
+        return placed;
+    }
+
+    // Every piece goes, or none: false when one of them was gone already.
+    public async Task<bool> RemoveObjectsAsync(PlotRecord plot, IReadOnlyList<PlotObjectRecord> pieces)
+    {
+        var ids = pieces.Select(p => p.Id).ToList();
+        if (!await persistence.Writer.EnqueueAsync(RemoveObjectsJob, (db, ct) => PlotBook.RemoveObjectsAsync(db, ids, ct)))
+            return false;
+
+        foreach (var id in ids)
+            _objects.Remove(id);
+        callbacks.Raise(AreaChangedEvent, AreaChanged, plot.AreaId);
+        return true;
     }
 
     private static PlotRecord ToRecord(Plot row) => new(
@@ -258,5 +357,5 @@ internal sealed partial class Plots(
 
     private static PlotObjectRecord ToRecord(PlotObject row) =>
         new(row.Id, row.PlotId, row.Piece, new Vector3(row.X, row.Y, row.Z), new Vector3(row.Pitch, row.Yaw, row.Roll), row.State,
-            row.RefId is { } refId ? (uint)refId : 0);
+            row.RefId is { } refId ? (uint)refId : 0, row.Collides);
 }

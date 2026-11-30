@@ -390,6 +390,10 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     public event Action<string, bool>? ArchitectPiecesArrived;
 
+    public event Action<string, string[], string[], float[]>? ArchitectFoundArrived;
+
+    public event Action<long[], string[], int[]>? ArchitectPlotPiecesArrived;
+
     public event Action<string, bool>? ArchitectAnswered;
 
     public event Action? ArchitectClosed;
@@ -410,6 +414,11 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
     partial void OnPlotSaleClosed() => PlotSaleClosed?.Invoke();
 
     partial void OnArchitectPieces(string json, bool first) => ArchitectPiecesArrived?.Invoke(json, first);
+
+    partial void OnArchitectPlotPieces(long[] pieces, string[] keys, int[] collides) => ArchitectPlotPiecesArrived?.Invoke(pieces, keys, collides);
+
+    partial void OnArchitectFound(string json, string[] keys, string[] assets, float[] scales) =>
+        ArchitectFoundArrived?.Invoke(json, keys, assets, scales);
 
     partial void OnArchitectAnswer(string text, bool done) => ArchitectAnswered?.Invoke(text, done);
 

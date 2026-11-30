@@ -23,6 +23,47 @@ public sealed class PieceRegistryTests
     }
 
     [Fact]
+    public void The_catalog_s_props_join_the_pieces_but_never_the_drawer()
+    {
+        var settings = new BuildingSettings();
+        var registry = new PieceRegistry(settings.Pieces);
+        var prop = CatalogPropRegistry.Load(CatalogPropRegistryTests.FileOf(CatalogPropRegistryTests.Entry("crate", PropType.Static))).All[0].Piece;
+
+        registry.AddProps([prop]);
+
+        Assert.Equal(settings.Pieces.Select(p => p.Key), registry.Drawer.Select(p => p.Key));
+        Assert.Equal(prop.Key, registry.All[^1].Key);
+        Assert.True(registry.Measure(prop.Key, Min, Max));
+        Assert.Throws<InvalidOperationException>(() => registry.AddProps([prop]));
+    }
+
+    [Fact]
+    public void The_config_cannot_list_a_piece_as_one_of_the_catalog_s_props()
+    {
+        var settings = new BuildingSettings();
+        settings.Pieces.Add(new PieceSettings { Key = PropKeys.Of("crate"), Name = "Crate", Category = PieceCategory.Decoration, Asset = "/Game/x.x", Scale = 1f });
+
+        Assert.Throws<InvalidOperationException>(settings.Check);
+
+        settings.Pieces[^1] = new PieceSettings { Key = "decoration.crate", Name = "Crate", Category = PieceCategory.Props, Asset = "/Game/x.x", Scale = 1f };
+        Assert.Throws<InvalidOperationException>(settings.Check);
+    }
+
+    [Fact]
+    public void The_drawer_s_tabs_search_the_catalog_never_the_catalog_s_own_or_the_kits()
+    {
+        var settings = new BuildingSettings();
+        settings.Check();
+        Assert.Contains(settings.PresetSearches, preset => preset.Tab == PieceCategory.Doors && preset.Types.SequenceEqual([PropType.Door]));
+
+        Assert.True(settings.PresetSearches.Count(preset => preset.Tab == PieceCategory.Lights) > 1);
+        settings.PresetSearches.Add(new PresetSearchSettings { Tab = PieceCategory.Props });
+        Assert.Throws<InvalidOperationException>(settings.Check);
+        settings.PresetSearches[^1] = new PresetSearchSettings { Tab = PieceCategory.Kits };
+        Assert.Throws<InvalidOperationException>(settings.Check);
+    }
+
+    [Fact]
     public void The_first_measurement_of_a_piece_stands()
     {
         var registry = new PieceRegistry(new BuildingSettings().Pieces);
@@ -56,13 +97,15 @@ public sealed class PieceRegistryTests
         settings.Check();
 
         Assert.All(settings.Pieces, piece => Assert.True(piece.Asset.StartsWith("/Game/Forms/worldobjects/", StringComparison.Ordinal)
-            || piece.Asset.StartsWith("/Game/Art/Environment/", StringComparison.Ordinal), piece.Asset));
+            || piece.Asset.StartsWith("/Game/Art/Environment/", StringComparison.Ordinal)
+            || piece.Asset.StartsWith("/Game/Art/FX/Environment/NS_", StringComparison.Ordinal), piece.Asset));
+        Assert.All(settings.Pieces.Where(piece => piece.Light is not null), fire => Assert.False(fire.Collides));
         Assert.Contains(settings.Pieces, piece => piece.Object == PieceObject.Furniture);
         Assert.Contains(settings.Pieces, piece => piece.Object == PieceObject.Container);
         Assert.All(settings.Pieces.Where(piece => piece.Category == PieceCategory.Lights), light =>
         {
             Assert.Equal(PieceObject.Mesh, light.Object);
-            Assert.True(GameLights.TryRead(light.Asset, out _), light.Asset);
+            Assert.True(light.Asset.StartsWith("/Game/Forms/worldobjects/light/", StringComparison.Ordinal) || light.Light is not null, light.Asset);
         });
         Assert.All(settings.Pieces.Where(piece => piece.Object == PieceObject.Door), door =>
         {

@@ -25,4 +25,7 @@ internal enum PieceCategory
     Furniture,
 
     Decoration,
+
+    // The asset catalog's props, found by the search rather than listed.
+    Props,
 }

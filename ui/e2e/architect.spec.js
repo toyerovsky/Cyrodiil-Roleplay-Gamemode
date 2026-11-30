@@ -182,6 +182,32 @@ test("the staff pick a piece, turn it with the keys, take it away and let go wit
   await expect(page.locator(".architect")).toHaveCount(0);
 });
 
+test("T swaps the gizmo's arrows for rings that turn the picked piece, and back", async ({ page }, testInfo) => {
+  await page.goto("/architect/index.html");
+  await expect(page.locator("[data-catalogue]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-catalogue]")).toHaveCount(0);
+  const point = await at(page, 0.3, 0.4);
+  await page.mouse.click(point.x, point.y);
+  await expect(page.locator("[data-picked]")).toContainText(t("picked").replace("{name}", "Table"));
+
+  await page.keyboard.press("t");
+  const gizmo = page.locator("[data-gizmo]");
+  await expect(gizmo.locator("[data-ring]")).toHaveCount(3);
+  await expect(gizmo.locator("[data-axis]")).toHaveCount(0);
+  await expect(page.locator('[data-gizmo-tool="Turn"]')).toHaveAttribute("aria-pressed", "true");
+  const ring = await at(page, 0.4, 0.6);
+  await page.mouse.move(ring.x, ring.y);
+  await expect(gizmo.locator('[data-ring="z"]')).toHaveClass(/is-hot/);
+  await expect(gizmo.locator('[data-ring="x"]')).not.toHaveClass(/is-hot/);
+  await screenshot(page, testInfo, "architect-rings");
+  expect(await readSent(page, "ArchitectSetGizmoTool")).toEqual([["Move"], ["Turn"]]);
+
+  await page.keyboard.press("t");
+  await expect(gizmo.locator("[data-axis]")).toHaveCount(3);
+  await expect(gizmo.locator("[data-ring]")).toHaveCount(0);
+});
+
 test("the panel sets the grid, how far a turn goes and what a piece stands on", async ({ page }, testInfo) => {
   await page.goto("/architect/index.html");
   await expect(page.locator("[data-catalogue]")).toBeVisible();
@@ -456,4 +482,89 @@ test("the page reads in Polish", async ({ page }, testInfo) => {
   await expect(page.getByRole("status")).toHaveText(pl("build_hint"));
   await expectNoHorizontalOverflow(page, ".architect__bar");
   await screenshot(page, testInfo, "architect-polish");
+});
+
+test("the catalog's props are searched, filtered, paged, dragged onto the plot, and a picture that will not load is drawn", async ({ page }, testInfo) => {
+  await page.goto("/architect/index.html");
+  const catalogue = page.getByRole("region", { name: t("drawer") });
+  await catalogue.getByRole("tab", { name: t("category.Props") }).click();
+  const props = catalogue.locator("[data-props] [data-piece]");
+  await expect(props).toHaveCount(48);
+  await expect(page.locator("[data-found]")).toHaveText("48 of 60 props");
+  await expectNoHorizontalOverflow(page, ".architect__catalogue-panel");
+  await screenshot(page, testInfo, "architect-props");
+
+  await catalogue.getByRole("button", { name: t("more") }).click();
+  await expect(props).toHaveCount(60);
+  await expect(catalogue.getByRole("button", { name: t("more") })).toHaveCount(0);
+  const drawn = catalogue.locator('[data-piece="prop.anvildoormcanim019"] img');
+  await expect(drawn).toHaveAttribute("src", /^data:image/);
+
+  await catalogue.getByLabel(t("search_label")).fill("bed");
+  await expect(page.locator("[data-found]")).toHaveText("10 of 10 props");
+  await catalogue.locator('[data-prop-size="Small"]').click();
+  await expect(page.locator("[data-found]")).toHaveText(t("nothing_found"));
+  await catalogue.locator('[data-prop-size="Any"]').click();
+  await catalogue.locator('[data-prop-kind="Furniture"]').click();
+  await expect(props).toHaveCount(10);
+  await screenshot(page, testInfo, "architect-props-search");
+
+  const bed = catalogue.locator('[data-piece="prop.lcbed03l"]');
+  const box = await bed.boundingBox();
+  await drag(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, await at(page, 0.3, 0.45));
+  await page.mouse.up();
+  await expect(page.getByRole("status")).toHaveText(server("placed").replace("{name}", "Bed"));
+  expect((await readSent(page, "ArchitectGrab")).at(-1)[2]).toBe("prop.lcbed03l");
+});
+
+test("the plot's pieces are listed and picked from the list, a box over the ground picks many, and they move and go together", async ({ page }, testInfo) => {
+  await page.goto("/architect/index.html");
+  await expect(page.locator("[data-catalogue]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-catalogue]")).toHaveCount(0);
+  await page.keyboard.press("p");
+  const list = page.locator("[data-plot-list]");
+  await expect(list.locator("[data-list-piece]")).toHaveCount(4);
+  await expect(list.locator(".architect__setting-name")).toHaveText("Pieces on the plot: 4");
+  await list.locator('[data-list-piece="103"]').click();
+  await expect(page.locator("[data-picked] .architect__picked-name")).toHaveText("Picked: Chandelier");
+  await list.locator('[data-list-piece="104"]').click({ modifiers: ["Control"] });
+  await expect(page.locator("[data-group] .architect__picked-name")).toHaveText("Picked: 2 pieces");
+  await expect(list.locator('[aria-pressed="true"]')).toHaveCount(2);
+  await screenshot(page, testInfo, "architect-plot-list");
+
+  await page.keyboard.press("p");
+  await expect(list).toHaveCount(0);
+  await page.locator('[data-action="done"]').click();
+  await expect(page.locator("[data-picked]")).toHaveCount(0);
+  await drag(page, await at(page, 0.58, 0.35), await at(page, 0.75, 0.68));
+  await expect(page.locator("[data-box]")).toBeVisible();
+  await screenshot(page, testInfo, "architect-box");
+  await page.mouse.up();
+  await expect(page.locator("[data-box]")).toHaveCount(0);
+  await expect(page.locator("[data-group] .architect__picked-name")).toHaveText("Picked: 3 pieces");
+  await screenshot(page, testInfo, "architect-group");
+
+  await page.keyboard.press("a");
+  await expect(page.getByRole("status")).toHaveText("3 pieces moved.");
+  await page.locator('[data-group] [data-action="remove"]').click();
+  await expect(page.getByRole("status")).toHaveText("3 pieces removed.");
+  await expect(page.locator("[data-facts]")).toHaveText("Residential, 12 by 8 tiles, 15 m high, pieces: 1");
+});
+
+test("a tab such as Doors lists its own pieces, then the catalog's props its preset finds, and its words narrow both", async ({ page }, testInfo) => {
+  await page.goto("/architect/index.html");
+  const catalogue = page.getByRole("region", { name: t("drawer") });
+  await catalogue.getByRole("tab", { name: t("category.Doors") }).click();
+  await expect(catalogue.locator("[data-from-catalog]")).toHaveText(t("from_catalog"));
+  await expect(catalogue.locator('[data-props] [data-piece^="door."], [data-props] [data-piece^="gate."]')).toHaveCount(2);
+  await expect(catalogue.locator('[data-props] [data-piece^="prop."]')).toHaveCount(10);
+  await expect(catalogue.locator("[data-prop-kind]")).toHaveCount(0);
+  await expectNoHorizontalOverflow(page, ".architect__catalogue-panel");
+  await screenshot(page, testInfo, "architect-preset-tab");
+
+  await catalogue.getByLabel(t("search_label")).fill("farm");
+  await expect(catalogue.locator('[data-props] [data-piece="gate.farm"]')).toBeVisible();
+  await expect(catalogue.locator('[data-props] [data-piece="door.coastal-cottage"]')).toHaveCount(0);
+  await expect(catalogue.locator('[data-props] [data-piece^="prop."]')).toHaveCount(0);
 });

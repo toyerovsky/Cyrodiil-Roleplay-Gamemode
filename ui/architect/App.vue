@@ -6,6 +6,7 @@ import keys from "../rp/art/icons/keys.webp";
 import lore from "../rp/art/icons/lore.webp";
 import world from "../rp/art/icons/world.webp";
 import { makeTabId, RpButton, RpChip, RpField, RpPanel, RpTabs } from "../rp/index.js";
+import { PROP_SEARCH_MOST_LENGTH } from "../shared/limits.js";
 import { fill, usePageTexts } from "../shared/locale.js";
 import { isComposing, isHeldPress, readCode } from "../shared/press.js";
 
@@ -16,6 +17,10 @@ const FINE_TURN_DEGREES = 1;
 const STEPS = [1, 2, 4, 0];
 const TURNS = [90, 45, 15, 5];
 const HEIGHTS = [1, 5, 10, 25, 50, 100];
+// Which way the gizmo and the move keys go: the world's axes, the picked piece's own, or the piece's own by its length.
+const GIZMO_SPACES = ["World", "Piece", "PieceSize"];
+// What the gizmo does: arrows that move the picked pieces, or rings that turn them (T).
+const GIZMO_TOOLS = ["Move", "Turn"];
 const FINE_RAISE_CENTIMETRES = 1;
 // How far the mouse moves with its button down before a picked piece is carried: less is a click.
 const DRAG_PIXELS = 6;
@@ -34,8 +39,17 @@ const CENTIMETRES_PER_METRE = 100;
 const NO_FIT = "None";
 
 // A category's medallion until the game has drawn the picture of its first piece.
-const MEDALLIONS = { Houses: world, Kits: world, Floors: world, Farm: items, Fences: keys, Doors: keys, Lights: lore, Furniture: character, Decoration: lore };
+const MEDALLIONS = { Houses: world, Kits: world, Floors: world, Farm: items, Fences: keys, Doors: keys, Lights: lore, Furniture: character, Decoration: lore, Props: items };
 const KITS = "Kits";
+// The tab of the asset catalog's props, found by a search rather than listed.
+const PROPS = "Props";
+const PROP_KINDS = ["Any", "Furniture", "Container", "Door", "Light", "Plant", "Other"];
+const PROP_SIZES = ["Any", "Tiny", "Small", "Medium", "Large"];
+// How long the typing rests before the search goes.
+const SEARCH_DELAY_MS = 250;
+// A prop's key, as PropKeys.Prefix.
+const PROP_PREFIX = "prop.";
+const PERCENT = 100;
 
 const { t } = usePageTexts(props.bridge, "architect");
 
@@ -56,6 +70,10 @@ const marked = ref({ width: 0, depth: 0 });
 const step = ref(1);
 const turnStep = ref(15);
 const heightStep = ref(10);
+const gizmoSpace = ref("World");
+const gizmoTool = ref("Move");
+// The view turns in place where it stands (V), as the game says it does.
+const lookingAround = ref(false);
 // A carried piece settles on what is under it (true) or stands on the plot's ground.
 const settle = ref(true);
 const category = ref(null);
@@ -70,8 +88,32 @@ const catalogue = ref(true);
 // Each piece's picture as the game drew it, a data URL by the piece's key.
 const pictures = reactive({});
 const panelId = useId();
-// The picked piece's gizmo where the game shows it: {origin, x, y, z}, each [x, y] in shares of the screen, a tip null
-// behind the view. Null for none.
+// The search of the catalog's props: what it asks, and the props found so far, page by page.
+const search = reactive({ text: "", kind: "Any", size: "Any" });
+const found = ref({ ready: true, total: 0, props: [] });
+const searching = ref(false);
+// Every prop a search found, by key, so the one picked keeps its name once the search moves on.
+const knownProps = reactive({});
+// The catalog's pictures the page could not load, by key: the game draws those.
+const missingPictures = reactive(new Set());
+let ask = 0;
+let searchTimer = 0;
+// The tab the search last went for: another one starts it again without the words typed.
+let searchedTab = null;
+let quietText = false;
+// The plot's pieces as the server lists them, [{id, key}], every one picked (the selected one first), and the box a drag
+// over the plot draws ([x, y, x, y] in shares of the screen, null for none).
+const plotPieces = ref([]);
+const pickedIds = ref([]);
+const box = ref(null);
+// The list of the plot's pieces (P), and the words that narrow it.
+const listOpen = ref(false);
+const listFilter = ref("");
+// The row last clicked in the list, where a Shift+click picks from.
+let listAnchor = null;
+// The picked piece's gizmo where the game shows it: {origin, x, y, z, rings}, each point [x, y] in shares of the screen,
+// a tip null behind the view or while turning. Rings: one an axis while turning, its points' numbers one after another,
+// empty for one not shown. Null for none.
 const gizmo = ref(null);
 // Where the mouse is over the world, in shares of the screen, and the window's size in pixels.
 const hover = ref(null);
@@ -124,6 +166,37 @@ const hotAxis = computed(() => {
   return hot;
 });
 
+// Each ring as its points, [x, y] in shares of the screen, for the ones shown.
+const ringPoints = computed(() =>
+  (gizmo.value?.rings ?? [])
+    .map((flat, index) => ({ axis: GIZMO_AXES[index], points: Array.from({ length: flat.length / 2 }, (_, at) => [flat[at * 2], flat[at * 2 + 1]]) }))
+    .filter((ring) => ring.points.length > 1),
+);
+
+// The ring the game grabs on a press here: the one whose line passes nearest the mouse.
+const hotRing = computed(() => {
+  if (!hover.value) return null;
+  let nearest = GIZMO_REACH;
+  let hot = null;
+  for (const ring of ringPoints.value) {
+    ring.points.forEach((point, at) => {
+      const distance = distanceToSegment(hover.value, point, ring.points[(at + 1) % ring.points.length]);
+      if (distance <= nearest) {
+        nearest = distance;
+        hot = ring.axis;
+      }
+    });
+  }
+  return hot;
+});
+
+const gizmoRings = computed(() =>
+  ringPoints.value.map((ring) => ({ axis: ring.axis, points: ring.points.map(([x, y]) => `${x * screen.width},${y * screen.height}`).join(" ") })),
+);
+
+// The gizmo's middle in pixels, null for none.
+const gizmoMiddle = computed(() => (gizmo.value ? [gizmo.value.origin[0] * screen.width, gizmo.value.origin[1] * screen.height] : null));
+
 // Each arrow in pixels: its shaft, its head and where its letter goes.
 const gizmoArrows = computed(() => {
   if (!gizmo.value) return [];
@@ -152,7 +225,7 @@ function onResize() {
 }
 const marking = computed(() => view.value?.tool === "Mark");
 const choosing = computed(() => view.value?.tool === "Choose");
-const editing = computed(() => building.value && !!selected.value);
+const editing = computed(() => building.value && (!!selected.value || pickedIds.value.length > 0));
 const shownCategory = computed({
   get: () => category.value ?? view.value?.categories[0],
   set: (name) => (category.value = name),
@@ -169,13 +242,71 @@ const shownPieces = computed(() =>
     (piece) => piece.category === shownCategory.value && (shownCategory.value !== KITS || piece.kit === shownKit.value),
   ),
 );
-const picked = computed(() => pieces.value.find((piece) => piece.key === selected.value) ?? null);
+const picked = computed(() => {
+  const key = selected.value;
+  if (!key) return null;
+  const piece = pieces.value.find((each) => each.key === key) ?? knownProps[key];
+  if (piece) return piece;
+  return key.startsWith(PROP_PREFIX) ? { key, name: key.slice(PROP_PREFIX.length) } : null;
+});
+const showingProps = computed(() => shownCategory.value === PROPS);
+// The tabs that list the catalog's props a preset finds under their own pieces, and whether the one shown searches.
+const presetTabs = computed(() => view.value?.presets ?? []);
+const showingSearch = computed(() => showingProps.value || presetTabs.value.includes(shownCategory.value));
+// The tab's own pieces with every word typed in their name.
+const searchedPieces = computed(() => {
+  const words = search.text.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return shownPieces.value.filter((piece) => words.every((word) => piece.name.toLowerCase().includes(word)));
+});
+const group = computed(() => pickedIds.value.length > 1);
+// Every picked piece blocks whoever walks into it: the Collision chip is pressed.
+const pickedCollide = computed(() =>
+  pickedIds.value.every((id) => plotPieces.value.find((piece) => piece.id === id)?.collides ?? true),
+);
+
+function setCollision() {
+  refused.value = null;
+  props.bridge.setCollision(!pickedCollide.value);
+}
+
+// A piece's name by its key: the drawer's, a prop's a search found, or the key itself.
+function nameOf(key) {
+  const piece = pieces.value.find((each) => each.key === key) ?? knownProps[key];
+  if (piece) return piece.name;
+  return key.startsWith(PROP_PREFIX) ? key.slice(PROP_PREFIX.length) : key;
+}
+
+const listRows = computed(() => {
+  const words = listFilter.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return plotPieces.value
+    .map((piece) => ({ id: piece.id, key: piece.key, name: nameOf(piece.key) }))
+    .filter((row) => words.every((word) => row.name.toLowerCase().includes(word) || row.key.toLowerCase().includes(word)))
+    .sort((one, other) => one.name.localeCompare(other.name) || one.id - other.id);
+});
+const boxStyle = computed(() => {
+  if (!box.value) return null;
+  const [x1, y1, x2, y2] = box.value;
+  return {
+    left: `${Math.min(x1, x2) * PERCENT}%`,
+    top: `${Math.min(y1, y2) * PERCENT}%`,
+    width: `${Math.abs(x2 - x1) * PERCENT}%`,
+    height: `${Math.abs(y2 - y1) * PERCENT}%`,
+  };
+});
+const moreProps = computed(() => found.value.props.length < found.value.total);
+const foundText = computed(() => {
+  if (!found.value.ready) return t.value.catalog_loading;
+  if (searching.value && !found.value.props.length) return t.value.searching;
+  if (!found.value.total) return t.value.nothing_found;
+  return fill(t.value.found, { shown: found.value.props.length, total: found.value.total });
+});
 const hasMark = computed(() => marked.value.width > 0 && marked.value.depth > 0);
 
 // Choosing and marking go by the mouse, and so does a piece picked or carried, the pieces open or a question asked. In the
 // player's own view the game has the mouse and keys otherwise, to walk and look.
 const needsInput = computed(
-  () => !view.value || view.value.tool !== "Build" || !!selected.value || catalogue.value || dragging.value || !!removing.value,
+  () =>
+    !view.value || view.value.tool !== "Build" || !!selected.value || pickedIds.value.length > 0 || catalogue.value || listOpen.value || dragging.value || !!removing.value,
 );
 const playing = computed(() => playerView.value && !needsInput.value);
 const markTooBig = computed(() => Math.max(marked.value.width, marked.value.depth) > view.value.form.mostTiles);
@@ -243,7 +374,7 @@ function startDrag(piece, event) {
   refused.value = null;
   answer.value = null;
   lastPoint = pointOf(event);
-  props.bridge.grab(...lastPoint, piece);
+  props.bridge.grab(...lastPoint, piece, !piece && !!event.ctrlKey, !piece && !!event.shiftKey);
   window.addEventListener("pointermove", onPointerMove);
   window.addEventListener("pointerup", onPointerUp);
 }
@@ -253,6 +384,46 @@ function onPieceDown(piece, event) {
   event.preventDefault();
   catalogue.value = false;
   startDrag(piece.key, event);
+}
+
+function runSearch(first) {
+  clearTimeout(searchTimer);
+  ask += 1;
+  searchedTab = shownCategory.value;
+  searching.value = true;
+  const kind = showingProps.value ? search.kind : "Any";
+  props.bridge.search({ ask, tab: shownCategory.value, text: search.text.slice(0, PROP_SEARCH_MOST_LENGTH), kind, size: search.size, first });
+}
+
+function pickKind(kind) {
+  search.kind = kind;
+  runSearch(0);
+}
+
+function pickSize(size) {
+  search.size = size;
+  runSearch(0);
+}
+
+// Only the newest search counts: an answer to one typed over is left out.
+function onFound(page) {
+  if (page.ask !== ask) return;
+  searching.value = false;
+  for (const prop of page.props) knownProps[prop.key] = prop;
+  const shown = page.first === 0 ? page.props : [...found.value.props, ...page.props];
+  found.value = { ready: page.ready, total: page.total, props: shown };
+}
+
+const metres = (centimetres) => (centimetres / CENTIMETRES_PER_METRE).toFixed(1);
+
+function propFacts(prop) {
+  const [x, y, z] = prop.size;
+  return fill(t.value.prop_facts, { editorId: prop.editorId, x: metres(x), y: metres(y), z: metres(z) });
+}
+
+// The catalog's own picture, or the game's drawing of the prop when the page could not load it.
+function propPicture(prop) {
+  return missingPictures.has(prop.key) ? pictures[prop.key] : prop.picture;
 }
 
 function pickStep(steps) {
@@ -386,17 +557,61 @@ function raise(sign, fine) {
 }
 
 function nudge(forward, right) {
-  if (!selected.value) return;
+  if (!editing.value) return;
   refused.value = null;
   props.bridge.nudge(forward, right);
 }
 
 function remove() {
-  if (selected.value) props.bridge.remove();
+  if (selected.value || pickedIds.value.length) props.bridge.remove();
+}
+
+// A row of the list: a click picks that piece alone, Ctrl+click adds it or takes it away, Shift+click picks every row
+// from the one clicked before.
+function pickRow(row, event) {
+  let ids;
+  if (event.shiftKey && listAnchor !== null) {
+    const rows = listRows.value.map((each) => each.id);
+    const [from, to] = [rows.indexOf(listAnchor), rows.indexOf(row.id)].sort((one, other) => one - other);
+    ids = from < 0 ? [row.id] : [...new Set([...pickedIds.value, ...rows.slice(from, to + 1)])];
+  } else if (event.ctrlKey) {
+    ids = pickedIds.value.includes(row.id) ? pickedIds.value.filter((id) => id !== row.id) : [...pickedIds.value, row.id];
+  } else {
+    ids = [row.id];
+  }
+  listAnchor = row.id;
+  props.bridge.pickPieces(ids);
+}
+
+function pickAllRows() {
+  props.bridge.pickPieces(listRows.value.map((row) => row.id));
+}
+
+function toggleLookAround() {
+  props.bridge.lookAround(!lookingAround.value);
+}
+
+function pickGizmoTool(tool) {
+  gizmoTool.value = tool;
+  props.bridge.setGizmoTool(tool);
+}
+
+function toggleGizmoTool() {
+  pickGizmoTool(gizmoTool.value === "Move" ? "Turn" : "Move");
+}
+
+function pickGizmoSpace(space) {
+  gizmoSpace.value = space;
+  props.bridge.setGizmoSpace(space);
+}
+
+function toggleList() {
+  hidden.value = false;
+  listOpen.value = !listOpen.value;
 }
 
 function copy() {
-  if (!picked.value) return;
+  if (!picked.value || group.value) return;
   copied.value = picked.value.name;
   props.bridge.copy();
   answer.value = { text: fill(t.value.copied, { name: copied.value }), done: true };
@@ -534,6 +749,7 @@ function onState(next) {
   if (!opening) return;
 
   category.value = null;
+  lookingAround.value = false;
   catalogue.value = next.tool === "Build";
   selected.value = "";
   marked.value = { width: 0, depth: 0 };
@@ -561,6 +777,12 @@ function onClosed() {
   refused.value = null;
   fit.value = NO_FIT;
   selected.value = "";
+  // The game draws no gizmo, box or pick any more: a page opened again must not show the last ones
+  gizmo.value = null;
+  box.value = null;
+  pickedIds.value = [];
+  plotPieces.value = [];
+  listOpen.value = false;
 }
 
 function onPlayerView(value) {
@@ -580,7 +802,9 @@ function onEscape() {
     props.bridge.cancel();
   } else if (catalogue.value && building.value) {
     catalogue.value = false;
-  } else if (selected.value) {
+  } else if (listOpen.value) {
+    listOpen.value = false;
+  } else if (selected.value || pickedIds.value.length) {
     deselect();
   } else if (marking.value && hasMark.value) {
     clearPlot();
@@ -601,6 +825,9 @@ const KEYS = {
   ArrowLeft: () => nudge(0, -1),
   ArrowRight: () => nudge(0, 1),
   KeyC: () => toggleCatalogue(),
+  KeyP: () => toggleList(),
+  KeyV: () => toggleLookAround(),
+  KeyT: () => toggleGizmoTool(),
 };
 
 // With Ctrl, while building.
@@ -682,9 +909,41 @@ function onKeydown(event) {
 }
 
 watch(
-  () => (view.value && catalogue.value && building.value ? shownPieces.value.map((piece) => piece.key) : []),
+  () => {
+    if (!view.value || !catalogue.value || !building.value) return [];
+    const missing = found.value.props.filter((prop) => missingPictures.has(prop.key)).map((prop) => prop.key);
+    if (showingProps.value) return missing;
+    if (showingSearch.value) return [...searchedPieces.value.map((piece) => piece.key), ...missing];
+    return shownPieces.value.map((piece) => piece.key);
+  },
   (shown) => {
     if (shown.length) props.bridge.showing(shown);
+  },
+);
+
+// A tab that searches the catalog searches as it shows, the words typed for another tab left behind, and again as the
+// words change.
+watch(
+  () => (building.value && catalogue.value && showingSearch.value ? shownCategory.value : null),
+  (tab) => {
+    if (!tab || tab === searchedTab) return;
+    found.value = { ready: true, total: 0, props: [] };
+    if (search.text) {
+      quietText = true;
+      search.text = "";
+    }
+    runSearch(0);
+  },
+);
+watch(
+  () => search.text,
+  () => {
+    if (quietText) {
+      quietText = false;
+      return;
+    }
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => runSearch(0), SEARCH_DELAY_MS);
   },
 );
 
@@ -694,10 +953,18 @@ watch(needsInput, (wants) => props.bridge.wantInput(wants), { immediate: true })
 
 onMounted(() => {
   props.bridge.onState(onState);
-  props.bridge.onPieces((part, first) => (pieces.value = first ? part : [...pieces.value, ...part]));
+  props.bridge.onPieces((part, first) => {
+    const known = new Set(first ? [] : pieces.value.map((piece) => piece.key));
+    pieces.value = [...(first ? [] : pieces.value), ...part.filter((piece) => !known.has(piece.key))];
+  });
+  props.bridge.onFound(onFound);
+  props.bridge.onPlotPieces((list) => (plotPieces.value = list));
+  props.bridge.onPicked((ids) => (pickedIds.value = ids));
+  props.bridge.onBox((value) => (box.value = value));
   props.bridge.onAnswer(onAnswer);
   props.bridge.onClosed(onClosed);
   props.bridge.onPlayerView(onPlayerView);
+  props.bridge.onLooksAround((looking) => (lookingAround.value = looking));
   props.bridge.onOpenCatalogue(() => {
     hidden.value = false;
     catalogue.value = true;
@@ -724,6 +991,8 @@ onMounted(() => {
   window.addEventListener("blur", onBlur);
   props.bridge.signalReady();
   props.bridge.setHeight(heightStep.value);
+  props.bridge.setGizmoSpace(gizmoSpace.value);
+  props.bridge.setGizmoTool(gizmoTool.value);
 });
 
 onUnmounted(() => {
@@ -733,6 +1002,7 @@ onUnmounted(() => {
   window.removeEventListener("blur", onBlur);
   endDrag();
   endOrbit();
+  clearTimeout(searchTimer);
 });
 </script>
 
@@ -748,15 +1018,21 @@ onUnmounted(() => {
     />
 
     <template v-if="!hidden">
-    <svg v-if="gizmoArrows.length" class="architect__gizmo" data-gizmo aria-hidden="true">
+    <svg v-if="gizmoArrows.length || gizmoRings.length" class="architect__gizmo" data-gizmo aria-hidden="true">
+      <g v-for="ring in gizmoRings" :key="ring.axis" :class="['architect__ring', `architect__arrow--${ring.axis}`, { 'is-hot': hotRing === ring.axis }]" :data-ring="ring.axis">
+        <polygon class="architect__ring-edge" :points="ring.points" />
+        <polygon class="architect__ring-line" :points="ring.points" />
+      </g>
       <g v-for="arrow in gizmoArrows" :key="arrow.axis" :class="['architect__arrow', `architect__arrow--${arrow.axis}`, { 'is-hot': hotAxis === arrow.axis }]" :data-axis="arrow.axis">
         <line class="architect__shaft-edge" :x1="arrow.origin[0]" :y1="arrow.origin[1]" :x2="arrow.neck[0]" :y2="arrow.neck[1]" />
         <line class="architect__shaft" :x1="arrow.origin[0]" :y1="arrow.origin[1]" :x2="arrow.neck[0]" :y2="arrow.neck[1]" />
         <polygon v-if="arrow.head" class="architect__head" :points="arrow.head" />
         <text class="architect__axis-label" :x="arrow.label[0]" :y="arrow.label[1]">{{ arrow.axis.toUpperCase() }}</text>
       </g>
-      <circle class="architect__gizmo-middle" :cx="gizmoArrows[0].origin[0]" :cy="gizmoArrows[0].origin[1]" r="5" />
+      <circle class="architect__gizmo-middle" :cx="gizmoMiddle[0]" :cy="gizmoMiddle[1]" r="5" />
     </svg>
+
+    <div v-if="boxStyle" class="architect__box" :style="boxStyle" data-box aria-hidden="true" />
 
     <header class="architect__bar">
       <div class="architect__heading">
@@ -765,12 +1041,14 @@ onUnmounted(() => {
       </div>
       <div class="architect__tools">
         <RpButton v-if="building" data-action="catalogue" :aria-expanded="catalogue" @click="toggleCatalogue">{{ t.pieces }}</RpButton>
+        <RpButton v-if="building" data-action="plot-list" :aria-expanded="listOpen" @click="toggleList">{{ t.on_plot }}</RpButton>
+        <RpButton v-if="building && !playerView" data-action="look-around" :aria-pressed="lookingAround" @click="toggleLookAround">{{ t.look_around }}</RpButton>
         <RpButton v-if="choosing" data-action="new-plot" @click="newPlot">{{ t.new_plot_button }}</RpButton>
         <RpButton v-else data-action="plots" @click="choose(0)">{{ t.plots }}</RpButton>
         <RpButton data-action="leave" @click="leave">{{ t.close }}</RpButton>
       </div>
       <p class="architect__status" :class="status.tone && `architect__status--${status.tone}`" role="status" data-status>{{ status.text }}</p>
-      <p class="architect__keys" data-keys>{{ editing ? t.edit_keys : playerView ? t.player_keys : t.view_keys }}</p>
+      <p class="architect__keys" data-keys>{{ editing ? t.edit_keys : playerView ? t.player_keys : lookingAround ? t.look_keys : t.view_keys }}</p>
       <p v-if="building && !editing" class="architect__keys">{{ t.keys }}</p>
     </header>
 
@@ -828,6 +1106,22 @@ onUnmounted(() => {
             <RpButton data-action="remove-plot" @click="askRemove(view.plot)">{{ t.remove_plot }}</RpButton>
           </div>
         </div>
+        <div class="architect__setting" role="group" :aria-label="t.gizmo_tool_label">
+          <p class="architect__setting-name">{{ t.gizmo_tool_label }}</p>
+          <div class="architect__choices">
+            <RpChip v-for="each in GIZMO_TOOLS" :key="each" :pressed="gizmoTool === each" :data-gizmo-tool="each" @click="pickGizmoTool(each)">
+              {{ t[`gizmo_tool.${each}`] }}
+            </RpChip>
+          </div>
+        </div>
+        <div class="architect__setting" role="group" :aria-label="t.gizmo_label">
+          <p class="architect__setting-name">{{ t.gizmo_label }}</p>
+          <div class="architect__choices">
+            <RpChip v-for="each in GIZMO_SPACES" :key="each" :pressed="gizmoSpace === each" :data-gizmo-space="each" @click="pickGizmoSpace(each)">
+              {{ t[`gizmo.${each}`] }}
+            </RpChip>
+          </div>
+        </div>
         <div class="architect__setting" role="group" :aria-label="t.stand_label">
           <p class="architect__setting-name">{{ t.stand_label }}</p>
           <div class="architect__choices">
@@ -837,7 +1131,49 @@ onUnmounted(() => {
         </div>
     </aside>
 
-    <section v-if="building && picked" class="architect__picked" :aria-label="fill(t.picked, { name: picked.name })" data-picked>
+    <aside v-if="building && listOpen && !playing" class="architect__list-panel" :aria-label="t.list_title" data-plot-list>
+      <p class="architect__setting-name">{{ fill(t.list_title_count, { count: plotPieces.length }) }}</p>
+      <RpField v-model="listFilter" :label="t.list_filter" data-field="list-filter" />
+      <ul v-if="listRows.length" class="architect__list" :aria-label="t.list_title">
+        <li v-for="row in listRows" :key="row.id">
+          <button
+            type="button"
+            class="architect__list-row"
+            :aria-pressed="pickedIds.includes(row.id)"
+            :data-list-piece="row.id"
+            @click="pickRow(row, $event)"
+            @dblclick="props.bridge.showPiece(row.id)"
+          >
+            <span class="architect__list-name">{{ row.name }}</span>
+            <span class="architect__list-id">#{{ row.id }}</span>
+          </button>
+        </li>
+      </ul>
+      <p v-else class="architect__plot-facts" data-list-empty>{{ plotPieces.length ? t.list_nothing : t.list_empty }}</p>
+      <p class="architect__list-hint">{{ t.list_hint }}</p>
+      <RpButton v-if="listRows.length > 1" data-action="pick-all" @click="pickAllRows">{{ fill(t.pick_all, { count: listRows.length }) }}</RpButton>
+    </aside>
+
+    <section v-if="building && group" class="architect__picked" :aria-label="fill(t.picked_many, { count: pickedIds.length })" data-picked data-group>
+      <p class="architect__picked-name">{{ fill(t.picked_many, { count: pickedIds.length }) }}</p>
+      <div class="architect__arrows" role="group" :aria-label="t.move_label">
+        <RpButton class="architect__arrow architect__arrow--up" :aria-label="t.move_forward" data-action="move-forward" @click="nudge(1, 0)">&#9650;</RpButton>
+        <RpButton class="architect__arrow architect__arrow--left" :aria-label="t.move_left" data-action="move-left" @click="nudge(0, -1)">&#9664;</RpButton>
+        <RpButton class="architect__arrow architect__arrow--right" :aria-label="t.move_right" data-action="move-right" @click="nudge(0, 1)">&#9654;</RpButton>
+        <RpButton class="architect__arrow architect__arrow--down" :aria-label="t.move_back" data-action="move-back" @click="nudge(-1, 0)">&#9660;</RpButton>
+      </div>
+      <div class="architect__picked-acts">
+        <RpButton data-action="turn-left" @click="turn(-1, false)">{{ t.turn_left }}</RpButton>
+        <RpButton data-action="turn-right" @click="turn(1, false)">{{ t.turn_right }}</RpButton>
+        <RpButton data-action="raise" @click="raise(1, false)">{{ t.raise }}</RpButton>
+        <RpButton data-action="lower" @click="raise(-1, false)">{{ t.lower }}</RpButton>
+        <RpChip :pressed="pickedCollide" data-action="collision" @click="setCollision">{{ t.collision }}</RpChip>
+        <RpButton data-action="remove" @click="remove">{{ fill(t.remove_many, { count: pickedIds.length }) }}</RpButton>
+        <RpButton variant="primary" data-action="done" @click="deselect">{{ t.done }}</RpButton>
+      </div>
+    </section>
+
+    <section v-else-if="building && picked" class="architect__picked" :aria-label="fill(t.picked, { name: picked.name })" data-picked>
       <p class="architect__picked-name">{{ fill(t.picked, { name: picked.name }) }}</p>
       <div class="architect__arrows" role="group" :aria-label="t.move_label">
         <RpButton class="architect__arrow architect__arrow--up" :aria-label="t.move_forward" data-action="move-forward" @click="nudge(1, 0)">&#9650;</RpButton>
@@ -853,6 +1189,7 @@ onUnmounted(() => {
         <RpButton data-action="snap" @click="snapToFloor">{{ t.snap_to_floor }}</RpButton>
         <RpButton data-action="duplicate" @click="duplicate">{{ t.duplicate }}</RpButton>
         <RpButton data-action="break-apart" @click="breakApart">{{ t.break_apart }}</RpButton>
+        <RpChip :pressed="pickedCollide" data-action="collision" @click="setCollision">{{ t.collision }}</RpChip>
         <RpButton data-action="remove" @click="remove">{{ t.remove }}</RpButton>
         <RpButton variant="primary" data-action="done" @click="deselect">{{ t.done }}</RpButton>
       </div>
@@ -866,7 +1203,45 @@ onUnmounted(() => {
             {{ each.name }}
           </RpChip>
         </div>
-        <ul :id="panelId" class="architect__pieces" role="tabpanel" :aria-labelledby="makeTabId(panelId, shownCategory)">
+        <div v-if="showingSearch" class="architect__search" data-search>
+          <RpField v-model="search.text" :label="t.search_label" :maxlength="PROP_SEARCH_MOST_LENGTH" data-field="search" />
+          <div v-if="showingProps" class="architect__search-chips" role="group" :aria-label="t.kind_label">
+            <RpChip v-for="each in PROP_KINDS" :key="each" :pressed="search.kind === each" :data-prop-kind="each" @click="pickKind(each)">
+              {{ t[`prop_kind.${each}`] }}
+            </RpChip>
+          </div>
+          <div class="architect__search-chips" role="group" :aria-label="t.size_label">
+            <RpChip v-for="each in PROP_SIZES" :key="each" :pressed="search.size === each" :data-prop-size="each" @click="pickSize(each)">
+              {{ t[`prop_size.${each}`] }}
+            </RpChip>
+          </div>
+          <p class="architect__found" aria-live="polite" data-found>{{ foundText }}</p>
+        </div>
+        <ul v-if="showingSearch" :id="panelId" class="architect__pieces" role="tabpanel" :aria-labelledby="makeTabId(panelId, shownCategory)" data-props>
+          <template v-if="!showingProps">
+            <li v-for="piece in searchedPieces" :key="piece.key">
+              <button type="button" class="architect__piece" :data-piece="piece.key" @pointerdown="onPieceDown(piece, $event)">
+                <img v-if="pictures[piece.key]" class="architect__picture" :src="pictures[piece.key]" alt="">
+                <span v-else class="architect__picture architect__picture--waiting" />
+                <span class="architect__piece-name">{{ piece.name }}</span>
+                <span class="architect__piece-use">{{ t[`use.${piece.use}`] }}</span>
+              </button>
+            </li>
+            <li v-if="found.props.length" class="architect__shelf" data-from-catalog>{{ t.from_catalog }}</li>
+          </template>
+          <li v-for="prop in found.props" :key="prop.key">
+            <button type="button" class="architect__piece" :data-piece="prop.key" :title="prop.description" @pointerdown="onPieceDown(prop, $event)">
+              <img v-if="propPicture(prop)" class="architect__picture" :src="propPicture(prop)" alt="" @error="missingPictures.add(prop.key)">
+              <span v-else class="architect__picture architect__picture--waiting" />
+              <span class="architect__piece-name">{{ prop.name }}</span>
+              <span class="architect__piece-use">{{ propFacts(prop) }}</span>
+            </button>
+          </li>
+          <li v-if="moreProps" class="architect__more">
+            <RpButton data-action="more" :disabled="searching" @click="runSearch(found.props.length)">{{ t.more }}</RpButton>
+          </li>
+        </ul>
+        <ul v-else :id="panelId" class="architect__pieces" role="tabpanel" :aria-labelledby="makeTabId(panelId, shownCategory)">
           <li v-for="piece in shownPieces" :key="piece.key">
             <button type="button" class="architect__piece" :data-piece="piece.key" @pointerdown="onPieceDown(piece, $event)">
               <img v-if="pictures[piece.key]" class="architect__picture" :src="pictures[piece.key]" alt="">
@@ -877,7 +1252,7 @@ onUnmounted(() => {
           </li>
         </ul>
         <div class="architect__catalogue-foot">
-          <p class="architect__catalogue-hint">{{ t.catalogue_hint }}</p>
+          <p class="architect__catalogue-hint">{{ showingSearch ? t.catalog_credit : t.catalogue_hint }}</p>
           <RpButton data-action="close-catalogue" @click="toggleCatalogue">{{ t.close_catalogue }}</RpButton>
         </div>
       </RpPanel>

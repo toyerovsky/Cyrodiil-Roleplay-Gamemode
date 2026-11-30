@@ -65,5 +65,37 @@
   "building.closed_off_duty": "Nie jesteś na służbie, więc tryb architekta się zamyka.",
   "building.closed_far": "Oddalasz się od działki o ponad {metres} m, więc tryb architekta się zamyka.",
   "building.closed_gone": "Działki już nie ma, więc tryb architekta się zamyka.",
-  "building.closed_not_in_world": "Opuszczasz świat, więc tryb architekta się zamyka."
+  "building.closed_not_in_world": "Opuszczasz świat, więc tryb architekta się zamyka.",
+  "building.moved_many": {
+    "one": "Przesunięto {count} element.",
+    "few": "Przesunięto {count} elementy.",
+    "many": "Przesunięto {count} elementów.",
+    "other": "Przesunięto {count} elementu."
+  },
+  "building.removed_many": {
+    "one": "Usunięto {count} element.",
+    "few": "Usunięto {count} elementy.",
+    "many": "Usunięto {count} elementów.",
+    "other": "Usunięto {count} elementu."
+  },
+  "building.undone_many": {
+    "one": "Cofnięto zmianę {count} elementu.",
+    "few": "Cofnięto zmianę {count} elementów.",
+    "many": "Cofnięto zmianę {count} elementów.",
+    "other": "Cofnięto zmianę {count} elementu."
+  },
+  "building.collision_on": {
+    "one": "{count} element znów blokuje przejście.",
+    "few": "{count} elementy znów blokują przejście.",
+    "many": "{count} elementów znów blokuje przejście.",
+    "other": "{count} elementu znów blokuje przejście."
+  },
+  "building.collision_off": {
+    "one": "Przez {count} element można przejść.",
+    "few": "Przez {count} elementy można przejść.",
+    "many": "Przez {count} elementów można przejść.",
+    "other": "Przez {count} elementu można przejść."
+  },
+  "building.collision_objects": "Meble, pojemniki i drzwi gry mają własne zderzenia.",
+  "building.only_turns_round": "Meble, pojemniki i drzwi obracają się tylko w poziomie: stoją prosto."
 }

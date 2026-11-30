@@ -62,17 +62,30 @@ everything they place stands finished at once. A player buys a plot for sale at 
   piece off the grid comes back onto it with one press (`BuildingGrid.StepToward`). G changes the grid the mouse snaps to: whole,
   half or quarter tiles, or none.
 - **Undo**: Ctrl+Z, or Undo in the panel, takes back the architect's newest change on the plot: a piece placed goes, a
-  piece moved goes back (moves of one piece in a row go back to where the first began), a piece removed stands again, a
-  house taken apart is whole again. The server keeps the last 20 changes of each architect (`ArchitectChangeRegistry`),
+  piece moved goes back (moves of one piece, or of the same pieces together, in a row go back to where the first began),
+  a piece removed stands again, a house taken apart is whole again, pieces moved or removed together go back together.
+  The server keeps the last 20 changes of each architect (`ArchitectChangeRegistry`, a step of one or more pieces each),
   through a relog but not a restart, and a piece placed again stands as it stood, its fit not judged again. A removed
   plot leaves nothing to undo, and removing a plot cannot be undone.
 - **Lights**: the Lights tab holds 16 of the game's lights (candles, candlesticks, a candelabra, floor candlesticks,
   chandeliers, wall sconces, hanging lamps, a lamp post). A light piece is the light form's mesh (a light form's blueprint is the game's candle or lamp prefab, whose construction
   script gives its mesh component the mesh the blueprint names in its StaticMesh default, which the SDK's props read), and every player's game
-  stands a point light where its flame is (`ILocalProps.PlaceLight`): near the top of what stands, in the middle of what
-  hangs. Its colour and how far it reaches come from the form's name (`CandleFat01Yellow256`: yellow, 256 of the game's
-  units), its brightness from its reach (`GameLights`, in `CyrodiilRP.Common`). A light casts shadows, so it stays inside
-  the walls round it. A chandelier is let fall like any piece: raise it to the ceiling (Z+W, or the plot's ground under
+  draws its blueprint's own lights and flames with it: the SDK's prop adds a copy of each `PointLightComponent` (and any
+  other light) and `NiagaraComponent` the blueprint has, its colour, brightness and reach the template's, placed where the
+  blueprint places it. A campfire or a forge burns and lights alike. The remaster colours a light form's light at run
+  time from the form's TES record (`UTESObjectLIGH.Data`), so the SDK reads it and gives the copied light that colour and
+  reach (the record's radius in the game's units, 1/70 m each). A light form whose blueprint has no light of its own
+  gets a point light from its record, as bright as an eighth of a candela a unit of its reach. Oblivion's fire forms
+  (`FireOpenSmall`, `FireTorchLarge`) are left out of the catalog: their only effect is a 2006 one, which draws plain
+  squares however it is played, and the remaster shows its fires with prefabs of its own instead. The Lights tab has the
+  remaster's own fires as pieces: a brazier fire, campfire flames, a bonfire, a fireplace fire, a fire on the ground, a
+  torch flame and a candle flame, each a Niagara system the SDK's prop plays (a prop's asset may be one), walked
+  through, with a light of the piece's own (`light` in `building.pieces`: red, green, blue and its reach in
+  centimetres, sent with the pieces in `PiecesHere` and stood by every player's game with `ILocalProps.PlaceLight`). A
+  fire has nothing to click: it is picked from the list of the plot's pieces.
+  The game's braziers are bowls only: a fire of the Lights tab burns in one.
+  The catalog names some light forms only by their bare mesh (the cathedral crypt lights): `import_catalog.py` places
+  every light by its form, `/Game/Forms/worldobjects/light/<editor id>`. A light casts shadows as the game's does. A chandelier is let fall like any piece: raise it to the ceiling (Z+W, or the plot's ground under
   Stand on).
 - **Doors**: the Doors tab holds doors and gates the game animates where they stand (17: coastal, Chorrol, Imperial,
   Bruma, Skingrad and Leyawiin doors, a tower, cellar and ship's door, farm, stick, wooden and iron gates). Placed, each
@@ -80,6 +93,41 @@ everything they place stands finished at once. A player buys a plot for sale at 
   open when used. A door that leads elsewhere does not animate, so none such is offered: each one listed is one the
   game only ever places without a teleport (`tools/building/door_uses.py` counts both uses of every door in
   `Oblivion.esm`), and the TesterPlayground plugin's animated doors near Aleswell are among them.
+- **Tabs that search the catalog**: every tab but Kits lists its own pieces first, then, under From the catalog, the
+  catalog's props its preset finds (`building.presetSearches` in `server/config.json`: a tab, the record types such as
+  `DOOR` or `FURN`, the catalog's categories such as `clutter`, each with everything under it, and words, a prop having
+  one of them; a tab listed more than once lists what any of its searches finds): Houses the architecture with "house",
+  Floors "floor", Farm "farm", Fences "fence", Doors every `DOOR`, Lights every light form and whatever is named as a
+  brazier, torch, fireplace, forge, campfire, fire pit, chandelier, candelabra, candle, sconce, lantern or lamp (whether
+  one glows is its blueprint's to say, which only the game reads), Furniture `furniture`, Decoration `clutter`. The words typed narrow both, the tab's own pieces by their
+  name, and the size chips the props. Another tab starts without the words typed for the last one.
+- **The catalog**: the last tab, Catalog, searches every prop the game draws (8,727, from the team's OB:MP asset catalog,
+  https://catalog.obmp.readym.io): words match the start of a prop's words in its name, editor id, keywords and
+  description, and chips keep to what it is (furniture, containers, doors, lights, plants, other) and how big (under
+  50 cm, up to 2 m, 2 to 5 m, over 5 m). It lists the props the game places most first, 48 at a time, Show more adds
+  the next. Each shows the catalog's own picture, its editor id and size, and is dragged onto the plot as any piece.
+  The base game's furniture becomes the game's own to sit on or sleep in, an empty container one to open, a door whose
+  name says it is animated (`Anim`) one that swings. A container with something in it, any other door, a form with a
+  script of its own (the platform opens and shuts a door by activating it, which runs the script: the doors that moved
+  the architect to them in a test were most likely scripted ones, unconfirmed) and anything of a DLC plugin (its form id needs a load order) stands as a mesh, so no prop gives
+  away the game's loot.
+- **The pieces on the plot**: On the plot (P) lists every piece of the plot by name, lights, pieces under water and the
+  game's own furniture too, and a few words narrow it. A click picks a piece, Ctrl+click adds it or takes it away,
+  Shift+click picks every row from the one clicked before, Pick all picks every row shown, a double click turns the
+  view to look at it.
+- **Collision**: Collision in the picked piece's panel (pressed while every picked piece collides) lets the picked
+  meshes be walked through, or block the way again. A placed piece starts as its piece says (`collides` in
+  `building.pieces`, true unless set), the catalog's plants (`FLOR`) walked through, a field of potatoes is no wall.
+  The game's own furniture, containers and doors collide in their own way and stay so. Kept on the piece
+  (`plot_objects.collides`), sent with the pieces to every player's game (`PiecesHere`). Not undone by Ctrl+Z.
+- **Picking many**: a drag over the ground (not on a piece) draws a box, and the plot's pieces whose middle it holds on
+  the screen are picked; with Ctrl or Shift held it adds them, and a click with Ctrl or Shift adds a piece or takes it
+  away. A click on the ground lets go of them. Pieces picked together show their boxes, and the gizmo stands at the
+  middle of them all: WASD and the arrows, the gizmo's arrows, Z+W and Z+S, Q and E move and turn them together, by the
+  selected piece's step (the one picked last), turned round their middle, so they keep how they stand to each other.
+  Delete removes them all. Every one must fit, or the change is refused whole, and the server writes them in one go
+  (`PlotBook.MoveObjectsAsync`, `RemoveObjectsAsync`). Copying, duplicating, letting fall and taking apart are for one
+  piece.
 - **Kit parts stand upright**: some kits are made lying down (Anvil's coastal cottages), and their houses stand each
   part up with a pitch or a roll. The client learns the turn each mesh has most often in the catalogue's houses
   (`ILocalProps.TryListParts`) and stands the part so when it is placed on its own, measured as it then stands.
@@ -95,6 +143,27 @@ everything they place stands finished at once. A player buys a plot for sale at 
   the player looked. WASD moves it over the ground, the right mouse button held turns it round and tilts it, the mouse
   wheel brings it nearer or further. It stays over the plot and up to 10 m past its edges (marking: within 120 m of
   where the player looked when it began). The character stands where it was.
+- **Looking around**: V or Look around in the bar turns the view in place where it stands, as a first person's eyes
+  do, up and down as far as straight, for building inside a house: the right mouse button turns it, WASD flies where it
+  looks (9 m a second), the wheel moves it forward and back. V again turns round the point ahead of it, the view where it
+  was. It stays over the plot and its margin, and opening another plot starts round it again.
+- **Turning on any axis**: T, or Gizmo: Turn in the panel, swaps the arrows for three rings round the gizmo's middle, red
+  round X, green round Y, blue round Z. Dragging a ring turns the picked piece, or the pieces picked together, round
+  that axis through their middle, in steps of 15 degrees, or by single degrees with the grid off: a wall leaned, a
+  beam laid on its side, a roof piece tipped. The ring under the mouse shows white. Axes: World rings round the world's
+  axes, Along the piece and By its length round the piece's own, as it is turned. Ctrl+drag leaves the piece and places
+  a turned copy. A piece of furniture, a container or a door is the game's own object and stands upright: with one
+  picked only the ring round Z shows, and the server refuses a pitch or a roll for one (`ArchitectRules.IsTiltAllowed`).
+  A move sends all three turns (x, y, z, yaw, pitch, roll), so a tipped piece keeps its tip when it is moved or turned
+  with Q and E. The box a tipped piece is judged by still turns by its yaw alone.
+- **The gizmo's way**: Axes in the panel. World: the arrows and WASD go along the world's axes, snapped to the grid's
+  lines. Along the piece: they go along the picked piece's own turn, by the grid's step (or the height step up) from
+  where it stands, so a floor turned 30 degrees goes a tile along its own edge. By its length: along its own turn by its
+  own length on that axis, so a copy lands edge to edge with it at any angle. Pieces picked together go by the selected
+  one's turn.
+- **Ctrl and Shift on an arrow**: Ctrl+drag leaves the piece where it is and places a copy where the drag ends (picked
+  once it stands, to drag the next one; pieces picked together are copied together and stay picked). Shift+drag takes
+  the view along by as much as the piece moves.
 - **The player's own view**: B gives the game its camera back. With nothing picked or carried, the pieces shut and no
   question asked, the game has the mouse and keys: the player walks and looks as ever, into a house, with a crosshair in
   the middle of the screen and only the bar on the page. Middle mouse picks the piece at the crosshair and C opens the
@@ -173,6 +242,19 @@ Both commands are an administrator's. Reading a sign is everyone's.
 - **The outline**: `ILocalProps.Highlight` gives the prop's meshes the custom depth stencil the player's character
   outlines what it looks at with (`HighlightCustomStencil`), so the game's own outline draws it. The game's furniture
   is not a prop: only the green box marks it.
+- **The asset catalog**: `tools/building/import_catalog.py` reads the catalog's download of every prop
+  (`catalog.json.gz`) and writes `src/CyrodiilRP.Server/Building/props.json`, built into the server: the props the game
+  draws, one a line, with the game build they come from. The server never asks the site, so it changes only when the
+  file is imported again for a newer build. The server reads it on a thread of its own as the mod starts
+  (`PropCatalog.ReadShipped`) and the plots are shown only after, so a placed prop's key is always found. Each prop is
+  a piece keyed `prop.<its catalog key>` (`PropKeys`) in the Props category, beside the drawer's pieces in
+  `PieceRegistry` but never sent with the drawer: the page asks `ArchitectSearch` and `PropSearches` answers
+  `ArchitectFound` with a page for the page and each prop's key and asset for the game, which then carries, measures and
+  places it as a drawer's piece. The props already standing on any plot are sent with the drawer when the mode opens,
+  and a prop placed is sent to the other architects open, so they can pick it. The search (`PropIndex`) keeps every word
+  of every prop in order, so a word of a search finds the words starting so by a binary search. The pictures are the
+  catalog's thumbnails, loaded by the page from the site (`CatalogPropRegistry.Site`): one that does not load is drawn
+  by the game as a drawer's piece is.
 - **Kits in the catalogue**: `building.kits` in `server/config.json` (the shipped ones in `ShippedKits.cs`, written by
   `tools/building/make_kits.py` from the game's own list of assets, which `tools/building/list_game_assets.py` reads out
   of the game's `.utoc`). A kit names its meshes by their folder under the game's architecture, and each mesh is a piece
@@ -186,6 +268,10 @@ Both commands are an administrator's. Reading a sign is everyone's.
   (`ILocalProps.DrawPicture`: the piece stands in full detail, out of sight, for ten frames, then a scene capture
   draws its own colours, unlit, `Building/PiecePictures.cs`), the pieces the drawer shows first, and hands the page a
   PNG with a clear background. A piece not drawn yet shows an empty frame.
+- **What a plot costs the game**: every piece is a prop of the SDK's, and the SDK keeps one unmoved for a second
+  Static for the engine, so its shadow stays cached as players walk by and its collision is a static body, then
+  Movable again for as long as architect mode moves it. It draws a prop out to 150 times its bounding sphere's radius
+  (at least 40 m, a piece 4 m across or more at any distance), and a light out to 5 times its reach (at least 80 m).
 - **Fit**: `PlotBox.Judge` (in `CyrodiilRP.Common`, so the client and the server judge alike) turns the piece's box by
   its yaw and holds every corner to the plot. The server cannot read a mesh: the first architect's game to carry a piece
   measures it (`ILocalProps.TryMeasure`) and sends the box, which the server keeps until a restart. A piece nobody
@@ -198,8 +284,11 @@ Both commands are an administrator's. Reading a sign is everyone's.
 - **Doors taken away**: removing a door piece deletes the server's `Door` with it. A door made before deletion knew doors
   stayed in its cell's save: at load, every door the server made of a catalogue door that no piece holds is deleted
   (`BuildingReferences.SweepDoors`, by the SDK's `ServerRefIds.IsServerMade`).
-- **Audit**: `plot.mark`, `plot.sign`, `plot.remove`, `building.place`, `building.move`, `building.break_apart` and
-  `building.remove`.
+- **The plot's pieces on the page**: with every state of a plot built on, the server sends its pieces' ids and keys
+  (`ArchitectPlotPieces`), again when anyone changes the area, and the page names them from the drawer and the catalog.
+  The box picks from that list: the client projects each piece's middle (`ICamera.TryProject`).
+- **Audit**: `plot.mark`, `plot.sign`, `plot.remove`, `building.place`, `building.move`, `building.move_group`,
+  `building.break_apart`, `building.remove` and `building.remove_group`.
 
 ## 5. Not built yet
 
@@ -216,7 +305,9 @@ Both commands are an administrator's. Reading a sign is everyone's.
 - The page gets the whole catalogue (about 560 pieces) with every change, about 70 KB.
 - A door placed once stood at another angle than the one shown while carried. It did not show again after architect
   mode was opened anew, and its cause is not known.
-- Not checked in the game yet: the lights (their brightness, colour and where each sits on its mesh; the game's own flames are not drawn, and the log names what a light's blueprint has besides meshes as `Not drawn`), the plot page at a sign and buying, removing a door and the sweep of doors left behind,
+- Not checked in the game yet: the list of the plot's pieces and looking at one, the box and pieces moved, turned and
+  removed together and their undo, the catalog (that the page loads the site's pictures in the game's browser, carrying,
+  measuring and placing its props, its furniture, containers and doors, a prop placed by another architect), the lights (their brightness, colour and where each sits on its mesh; the game's own flames are not drawn, and the log names what a light's blueprint has besides meshes as `Not drawn`), the plot page at a sign and buying, removing a door and the sweep of doors left behind,
   the doors (that they swing for every player, and their turn), the gizmo as the page draws it over the game, the shaded sides (the fill's colour and opacity are set under the names
   the engine's own coloured materials use, `Color` and `GizmoColor` with its alpha, and `Opacity`, unchecked on the
   game's translucent debug material), the kits' parts and their pictures, breaking a house apart, the view (`ICamera.Set` has not run in the game anywhere yet), that the mouse finds the

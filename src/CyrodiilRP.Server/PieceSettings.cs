@@ -31,6 +31,12 @@ internal sealed class PieceSettings
 
     public string Kit { get; set; } = string.Empty;
 
+    // Whether a placed piece blocks whoever walks into it, until the architect says otherwise.
+    public bool Collides { get; set; } = true;
+
+    // A light it brings with it, null for none: the game's own lights shine by themselves.
+    public PieceLightSettings? Light { get; set; }
+
     // The form's id, 0 when there is none or it is no hex number.
     public uint ReadForm()
     {

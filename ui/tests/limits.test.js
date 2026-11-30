@@ -14,6 +14,7 @@ import {
   MOST_ITEM_PIECES,
   NAME_MAX_LENGTH,
   NAME_MIN_LENGTH,
+  PROP_SEARCH_MOST_LENGTH,
   REASON_MIN_LENGTH,
   WHEEL_PAGE_SIZE,
 } from "../shared/limits.js";
@@ -41,5 +42,6 @@ describe("a page's limits", () => {
     expect(FACTION_RANK_NAME_MIN).toBe(readConstant("CyrodiilRP.Server/Faction/FactionRules.cs", "MinRankNameLength"));
     expect(FACTION_RANK_NAME_MAX).toBe(readConstant("CyrodiilRP.Server/Faction/FactionRules.cs", "MaxRankNameLength"));
     expect(BANK_MOST_AT_ONCE).toBe(readConstant("CyrodiilRP.Server/Bank/BankRules.cs", "MostAtOnce"));
+    expect(PROP_SEARCH_MOST_LENGTH).toBe(readConstant("CyrodiilRP.Server/Building/PropIndex.cs", "MostTextLength"));
   });
 });

@@ -51,13 +51,21 @@ internal sealed partial class PiecePictures(ILocalProps props, PawnWatch pawn, R
         }
     }
 
+    // Props a search found: drawn only once the page asks for them (Prefer), as it shows the catalog's own pictures.
+    public void Learn(string[] keys, string[] assets, float[] scales)
+    {
+        for (var index = 0; index < keys.Length; index++)
+            _pieces[keys[index]] = new PictureSubject(assets[index], scales[index]);
+    }
+
     // The pieces the page shows now are drawn first, the rest after them.
     public void Prefer(IReadOnlyCollection<string> keys)
     {
         var shown = new HashSet<string>(keys, StringComparer.Ordinal);
         var waiting = _waiting.ToList();
         _waiting.Clear();
-        foreach (var key in waiting.Where(shown.Contains).Concat(waiting.Where(key => !shown.Contains(key))))
+        var asked = shown.Where(key => !waiting.Contains(key) && _pieces.TryGetValue(key, out var subject) && !_failed.Contains(subject));
+        foreach (var key in waiting.Where(shown.Contains).Concat(asked).Concat(waiting.Where(key => !shown.Contains(key))))
             _waiting.Enqueue(key);
     }
 

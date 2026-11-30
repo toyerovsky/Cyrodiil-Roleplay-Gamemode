@@ -32,9 +32,10 @@ public static class PlotBook
     }
 
     // False when it was gone already.
-    public static async Task<bool> MoveObjectAsync(CyrodiilContext db, long objectId, float x, float y, float z, float yaw, CancellationToken ct) =>
-        await db.PlotObjects.Where(o => o.Id == objectId)
-            .ExecuteUpdateAsync(set => set.SetProperty(o => o.X, x).SetProperty(o => o.Y, y).SetProperty(o => o.Z, z).SetProperty(o => o.Yaw, yaw), ct) > 0;
+    public static async Task<bool> MoveObjectAsync(CyrodiilContext db, PlotObjectMove move, CancellationToken ct) =>
+        await db.PlotObjects.Where(o => o.Id == move.ObjectId)
+            .ExecuteUpdateAsync(set => set.SetProperty(o => o.X, move.X).SetProperty(o => o.Y, move.Y).SetProperty(o => o.Z, move.Z)
+                .SetProperty(o => o.Pitch, move.Pitch).SetProperty(o => o.Yaw, move.Yaw).SetProperty(o => o.Roll, move.Roll), ct) > 0;
 
     // The piece goes and its parts come in one transaction: false, and nothing written, when it was gone already. The parts
     // get their ids.
@@ -64,4 +65,33 @@ public static class PlotBook
     // False when it was gone already.
     public static async Task<bool> RemoveObjectAsync(CyrodiilContext db, long objectId, CancellationToken ct) =>
         await db.PlotObjects.Where(o => o.Id == objectId).ExecuteDeleteAsync(ct) > 0;
+
+    // Whether the pieces block whoever walks into them. How many there were to change.
+    public static Task<int> SetCollisionAsync(CyrodiilContext db, IReadOnlyList<long> objectIds, bool collides, CancellationToken ct) =>
+        db.PlotObjects.Where(o => objectIds.Contains(o.Id)).ExecuteUpdateAsync(set => set.SetProperty(o => o.Collides, collides), ct);
+
+    // Every piece moves, or none: false, and nothing written, when one of them was gone already.
+    public static async Task<bool> MoveObjectsAsync(CyrodiilContext db, IReadOnlyList<PlotObjectMove> moves, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        foreach (var move in moves)
+        {
+            if (!await MoveObjectAsync(db, move, ct))
+                return false;
+        }
+
+        await transaction.CommitAsync(ct);
+        return true;
+    }
+
+    // Every piece goes, or none: false, and nothing written, when one of them was gone already.
+    public static async Task<bool> RemoveObjectsAsync(CyrodiilContext db, IReadOnlyList<long> objectIds, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (await db.PlotObjects.Where(o => objectIds.Contains(o.Id)).ExecuteDeleteAsync(ct) != objectIds.Count)
+            return false;
+
+        await transaction.CommitAsync(ct);
+        return true;
+    }
 }
