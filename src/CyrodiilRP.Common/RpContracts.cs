@@ -618,19 +618,25 @@ public static partial class RpContracts
     [ServerToClient]
     public static partial void FisherRecords(string json);
 
-    // The plots of the player's area: the asset their signs stand as, each plot's id, then ten numbers a plot: its first
-    // tile x and y, width and depth in tiles, ground and height in centimetres, and its sign's x, y, z and yaw.
+    // The plots near the player: the asset their signs stand as, each plot's id, then ten numbers a plot: its first tile x
+    // and y, width and depth in tiles, ground and height in centimetres, and its sign's x, y, z and yaw. A plot not listed
+    // any more takes its pieces with it.
     [ServerToClient]
     public static partial void PlotsHere(string signAsset, long[] plots, float[] numbers);
 
-    // The pieces standing on the plots of the player's area: each one's id and asset, then twelve numbers a piece: x, y
-    // and z in centimetres, pitch, yaw and roll in degrees, its scale, 1 where it collides (0 where it is walked through),
-    // and the light it brings, red, green and blue (0 to 255) and its reach in centimetres (0 for none), and each one's game
-    // object (its ref id, 0 for a mesh the player's game stands itself).
+    // Pieces of one plot near the player that came or changed, the rest of the plot as it was: each one's id and asset,
+    // then twelve numbers a piece: x, y and z in centimetres, pitch, yaw and roll in degrees, its scale, 1 where it
+    // collides (0 where it is walked through), and the light it brings, red, green and blue (0 to 255) and its reach in
+    // centimetres (0 for none), and each one's game object (its ref id, 0 for a mesh the player's game stands itself). A
+    // big plot comes in several.
     [ServerToClient]
-    public static partial void PiecesHere(long[] pieces, string[] assets, float[] numbers, long[] references);
+    public static partial void PiecesStood(long plot, long[] pieces, string[] assets, float[] numbers, long[] references);
 
-    // The game dropped what it showed with its last pawn: the server answers with PlotsHere and PiecesHere.
+    // Pieces taken away, by their ids.
+    [ServerToClient]
+    public static partial void PiecesGone(long[] pieces);
+
+    // The game dropped what it showed with its last pawn: the server answers with PlotsHere and the pieces of each plot.
     [ClientToServer]
     public static partial void AskBuilding();
 

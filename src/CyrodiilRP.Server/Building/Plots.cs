@@ -11,8 +11,8 @@ using ReadyM.SDK.Attributes;
 namespace CyrodiilRP.Server.Building;
 
 // The plots and the pieces on them: every change is written first and kept in memory after, so a restart reads back
-// what players saw. What shows them (the props in the world, architect mode) follows AreaChanged. A database that is not
-// up yet only keeps the plots away until it is.
+// what players saw. What shows them (the props in the world, architect mode) follows PlotsChanged and PiecesChanged. A
+// database that is not up yet only keeps the plots away until it is.
 [Service]
 internal sealed partial class Plots(
     Persistence persistence,
@@ -34,7 +34,8 @@ internal sealed partial class Plots(
     private const string RemoveObjectsJob = "plots.remove_objects";
     private const string MoveSignJob = "plots.move_sign";
     private const string BreakApartJob = "plots.break_apart";
-    private const string AreaChangedEvent = "plots.area_changed";
+    private const string PlotsChangedEvent = "plots.plots_changed";
+    private const string PiecesChangedEvent = "plots.pieces_changed";
     private const string PlotRemovedEvent = "plots.plot_removed";
     private const string LoadedEvent = "plots.loaded";
     private const string BuyJob = "plots.buy";
@@ -48,8 +49,11 @@ internal sealed partial class Plots(
     private Task<PropCatalog>? _reading;
     private PropCatalog? _catalog;
 
-    // The area whose plots or pieces changed, or were read at start.
-    public event Action<AreaId>? AreaChanged;
+    // The area whose plots changed (one added, taken away, bought, its sign moved), or were read at start.
+    public event Action<AreaId>? PlotsChanged;
+
+    // The pieces one change placed, changed or took away on a plot.
+    public event Action<PiecesChange>? PiecesChanged;
 
     public event Action<PlotRecord>? PlotRemoved;
 
@@ -88,7 +92,7 @@ internal sealed partial class Plots(
             return false;
 
         _plots.Replace(current with { OwnerCharacterId = characterId });
-        callbacks.Raise(AreaChangedEvent, AreaChanged, plot.AreaId);
+        callbacks.Raise(PlotsChangedEvent, PlotsChanged, plot.AreaId);
         return true;
     }
 
@@ -128,7 +132,7 @@ internal sealed partial class Plots(
 
         // Players who came while the database was not up see the plots of their area now.
         foreach (var area in plots.Select(p => new AreaId(p.Area)).Distinct())
-            callbacks.Raise(AreaChangedEvent, AreaChanged, area);
+            callbacks.Raise(PlotsChangedEvent, PlotsChanged, area);
 
         callbacks.Raise(LoadedEvent, Loaded, _objects.ListRefIds());
     }
@@ -178,7 +182,7 @@ internal sealed partial class Plots(
         var id = await persistence.Writer.EnqueueAsync(AddPlotJob, (db, ct) => PlotBook.AddPlotAsync(db, row, ct));
         var plot = ToRecord(row) with { Id = id };
         _plots.Add(plot);
-        callbacks.Raise(AreaChangedEvent, AreaChanged, plot.AreaId);
+        callbacks.Raise(PlotsChangedEvent, PlotsChanged, plot.AreaId);
         return plot;
     }
 
@@ -210,7 +214,7 @@ internal sealed partial class Plots(
         var placed = rows.Select(ToRecord).ToList();
         foreach (var part in placed)
             _objects.Put(part);
-        callbacks.Raise(AreaChangedEvent, AreaChanged, plot.AreaId);
+        callbacks.Raise(PiecesChangedEvent, PiecesChanged, new PiecesChange(plot, placed, [piece.Id]));
         return placed;
     }
 
@@ -223,7 +227,7 @@ internal sealed partial class Plots(
 
         var signed = current with { SignPosition = sign, SignYaw = yaw };
         _plots.Replace(signed);
-        callbacks.Raise(AreaChangedEvent, AreaChanged, plot.AreaId);
+        callbacks.Raise(PlotsChangedEvent, PlotsChanged, plot.AreaId);
         return signed;
     }
 
@@ -233,7 +237,7 @@ internal sealed partial class Plots(
         var removed = await persistence.Writer.EnqueueAsync(RemovePlotJob, (db, ct) => PlotBook.RemovePlotAsync(db, plot.Id, ct));
         _plots.Remove(plot.Id);
         _objects.RemovePlot(plot.Id);
-        callbacks.Raise(AreaChangedEvent, AreaChanged, plot.AreaId);
+        callbacks.Raise(PlotsChangedEvent, PlotsChanged, plot.AreaId);
         callbacks.Raise(PlotRemovedEvent, PlotRemoved, plot);
         return removed;
     }
@@ -261,7 +265,7 @@ internal sealed partial class Plots(
         var id = await persistence.Writer.EnqueueAsync(AddObjectJob, (db, ct) => PlotBook.AddObjectAsync(db, row, ct));
         var placed = ToRecord(row) with { Id = id };
         _objects.Put(placed);
-        callbacks.Raise(AreaChangedEvent, AreaChanged, plot.AreaId);
+        callbacks.Raise(PiecesChangedEvent, PiecesChanged, new PiecesChange(plot, [placed], []));
         return placed;
     }
 
@@ -275,7 +279,7 @@ internal sealed partial class Plots(
 
         var placed = current with { Position = position, Rotation = rotation };
         _objects.Put(placed);
-        callbacks.Raise(AreaChangedEvent, AreaChanged, plot.AreaId);
+        callbacks.Raise(PiecesChangedEvent, PiecesChanged, new PiecesChange(plot, [placed], []));
         return placed;
     }
 
@@ -287,7 +291,7 @@ internal sealed partial class Plots(
     {
         var removed = await persistence.Writer.EnqueueAsync(RemoveObjectJob, (db, ct) => PlotBook.RemoveObjectAsync(db, piece.Id, ct));
         _objects.Remove(piece.Id);
-        callbacks.Raise(AreaChangedEvent, AreaChanged, plot.AreaId);
+        callbacks.Raise(PiecesChangedEvent, PiecesChanged, new PiecesChange(plot, [], [piece.Id]));
         return removed;
     }
 
@@ -307,7 +311,7 @@ internal sealed partial class Plots(
             changed.Add(now);
         }
 
-        callbacks.Raise(AreaChangedEvent, AreaChanged, plot.AreaId);
+        callbacks.Raise(PiecesChangedEvent, PiecesChanged, new PiecesChange(plot, changed, []));
         return changed;
     }
 
@@ -327,7 +331,7 @@ internal sealed partial class Plots(
             placed.Add(moved);
         }
 
-        callbacks.Raise(AreaChangedEvent, AreaChanged, plot.AreaId);
+        callbacks.Raise(PiecesChangedEvent, PiecesChanged, new PiecesChange(plot, placed, []));
         return placed;
     }
 
@@ -340,7 +344,7 @@ internal sealed partial class Plots(
 
         foreach (var id in ids)
             _objects.Remove(id);
-        callbacks.Raise(AreaChangedEvent, AreaChanged, plot.AreaId);
+        callbacks.Raise(PiecesChangedEvent, PiecesChanged, new PiecesChange(plot, [], ids));
         return true;
     }
 

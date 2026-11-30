@@ -110,7 +110,8 @@ internal sealed partial class Architects(
         rpc.ArchitectUndoAsked += OnUndoAsked;
         online.Left += player => _open.Remove(player);
         plots.PlotRemoved += OnPlotRemoved;
-        plots.AreaChanged += OnAreaChanged;
+        plots.PlotsChanged += OnPlotsChanged;
+        plots.PiecesChanged += OnPiecesChanged;
         timers.RunEvery(WatchJob, BuildingRules.LookEvery, Watch);
     }
 
@@ -896,15 +897,14 @@ internal sealed partial class Architects(
         SendState(player);
     }
 
-    // The list of plots to choose from follows the plots of the area.
-    private void OnAreaChanged(AreaId area)
+    // The list of plots to choose from follows the plots of the area, and a plot built on follows its own changes.
+    private void OnPlotsChanged(AreaId area)
     {
         foreach (var (player, session) in _open.ToList())
         {
-            // Building, another architect's change on the same plot comes too: the list of its pieces follows
             var watches = session.Tool switch
             {
-                ArchitectTool.Choose => proximity.TryLocate(player.Id, out var at, out _) && at == area,
+                ArchitectTool.Choose => IsIn(player, area),
                 ArchitectTool.Build => plots.TryFindPlot(session.PlotId, out var plot) && plot.AreaId == area,
                 ArchitectTool.Mark => false,
             };
@@ -912,6 +912,25 @@ internal sealed partial class Architects(
                 SendState(player);
         }
     }
+
+    // Another architect's change on the same plot comes too, and the count of the plots to choose from: never a change on
+    // a plot elsewhere.
+    private void OnPiecesChanged(PiecesChange change)
+    {
+        foreach (var (player, session) in _open.ToList())
+        {
+            var watches = session.Tool switch
+            {
+                ArchitectTool.Choose => IsIn(player, change.Plot.AreaId),
+                ArchitectTool.Build => session.PlotId == change.Plot.Id,
+                ArchitectTool.Mark => false,
+            };
+            if (watches)
+                SendState(player);
+        }
+    }
+
+    private bool IsIn(OnlinePlayer player, AreaId area) => proximity.TryLocate(player.Id, out var at, out _) && at == area;
 
     private static float DistanceTo(PlotRecord plot, Vector3 position) =>
         new Vector2(position.X - Math.Clamp(position.X, plot.Box.MinX, plot.Box.MaxX),

@@ -81,7 +81,7 @@ everything they place stands finished at once. A player buys a plot for sale at 
   remaster's own fires as pieces: a brazier fire, campfire flames, a bonfire, a fireplace fire, a fire on the ground, a
   torch flame and a candle flame, each a Niagara system the SDK's prop plays (a prop's asset may be one), walked
   through, with a light of the piece's own (`light` in `building.pieces`: red, green, blue and its reach in
-  centimetres, sent with the pieces in `PiecesHere` and stood by every player's game with `ILocalProps.PlaceLight`). A
+  centimetres, sent with the pieces in `PiecesStood` and stood by every player's game with `ILocalProps.PlaceLight`). A
   fire has nothing to click: it is picked from the list of the plot's pieces.
   The game's braziers are bowls only: a fire of the Lights tab burns in one.
   The catalog names some light forms only by their bare mesh (the cathedral crypt lights): `import_catalog.py` places
@@ -119,7 +119,7 @@ everything they place stands finished at once. A player buys a plot for sale at 
   meshes be walked through, or block the way again. A placed piece starts as its piece says (`collides` in
   `building.pieces`, true unless set), the catalog's plants (`FLOR`) walked through, a field of potatoes is no wall.
   The game's own furniture, containers and doors collide in their own way and stay so. Kept on the piece
-  (`plot_objects.collides`), sent with the pieces to every player's game (`PiecesHere`). Not undone by Ctrl+Z.
+  (`plot_objects.collides`), sent with the pieces to the players' games near (`PiecesStood`). Not undone by Ctrl+Z.
 - **Picking many**: a drag over the ground (not on a piece) draws a box, and the plot's pieces whose middle it holds on
   the screen are picked; with Ctrl or Shift held it adds them, and a click with Ctrl or Shift adds a piece or takes it
   away. A click on the ground lets go of them. Pieces picked together show their boxes, and the gizmo stands at the
@@ -127,7 +127,9 @@ everything they place stands finished at once. A player buys a plot for sale at 
   selected piece's step (the one picked last), turned round their middle, so they keep how they stand to each other.
   Delete removes them all. Every one must fit, or the change is refused whole, and the server writes them in one go
   (`PlotBook.MoveObjectsAsync`, `RemoveObjectsAsync`). Copying, duplicating, letting fall and taking apart are for one
-  piece.
+  piece. Dragged on the gizmo, a group of up to 50 shows its own meshes moving (and a refused drop puts them back), a
+  larger one its outlines, as each mesh moved costs a call into the engine a frame. The game's objects (furniture, a
+  container, a door) show their outlines either way.
 - **Kit parts stand upright**: some kits are made lying down (Anvil's coastal cottages), and their houses stand each
   part up with a pitch or a roll. The client learns the turn each mesh has most often in the catalogue's houses
   (`ILocalProps.TryListParts`) and stands the part so when it is placed on its own, measured as it then stands.
@@ -212,8 +214,14 @@ Both commands are an administrator's. Reading a sign is everyone's.
   its pieces with it. A deleted owner leaves the plot for sale.
 - **In memory**: `Plots` keeps the plots (`PlotRegistry`), the pieces on them (`PlotObjectRegistry`) and the catalogue
   (`PieceRegistry`). Every change is written first and kept after.
-- **The pieces in the world**: each player's game stands the signs and pieces of the area its character is in as meshes
-  of its own, with collision (`Building/BuildingProps.cs`, server and client), as the notice boards do. A solid mesh
+- **The pieces in the world**: each player's game stands the signs and pieces of the plots near its character as meshes
+  of its own, with collision (`Building/BuildingProps.cs`, server and client), as the notice boards do. Near is within
+  `showPiecesWithinMetres` (600 m) of a plot's edge (`PlotReach`), and a plot told stays a tenth farther. The server
+  sends the plots near (`PlotsHere`) as the character comes into an area or walks near one or away, a plot's pieces once
+  (`PiecesStood`, 250 a message), then only what a change did (`Plots.PiecesChanged`: the pieces it stood or moved, and
+  `PiecesGone`), to the players told that plot alone. A plot no longer listed takes its pieces down. The client moves a
+  piece only moved instead of standing it again, and architect mode redraws what is picked only when a picked piece
+  changed. So a change costs the players near that plot, by the size of the change, never every player of the area. A solid mesh
   stood within moments of a load showed but blocked nothing (a player who joined walked through a house until a door
   beside it opened), so the SDK stands one only once the character has been in the world 5 s after a load, and one
   kept from before the load is stood again then.
@@ -252,7 +260,8 @@ Both commands are an administrator's. Reading a sign is everyone's.
   `ArchitectFound` with a page for the page and each prop's key and asset for the game, which then carries, measures and
   places it as a drawer's piece. The props already standing on any plot are sent with the drawer when the mode opens,
   and a prop placed is sent to the other architects open, so they can pick it. The search (`PropIndex`) keeps every word
-  of every prop in order, so a word of a search finds the words starting so by a binary search. The pictures are the
+  of every prop in order, so a word of a search finds the words starting so by a binary search, off the update thread
+  (the index is read only once built). The pictures are the
   catalog's thumbnails, loaded by the page from the site (`CatalogPropRegistry.Site`): one that does not load is drawn
   by the game as a drawer's piece is.
 - **Kits in the catalogue**: `building.kits` in `server/config.json` (the shipped ones in `ShippedKits.cs`, written by
@@ -285,7 +294,7 @@ Both commands are an administrator's. Reading a sign is everyone's.
   stayed in its cell's save: at load, every door the server made of a catalogue door that no piece holds is deleted
   (`BuildingReferences.SweepDoors`, by the SDK's `ServerRefIds.IsServerMade`).
 - **The plot's pieces on the page**: with every state of a plot built on, the server sends its pieces' ids and keys
-  (`ArchitectPlotPieces`), again when anyone changes the area, and the page names them from the drawer and the catalog.
+  (`ArchitectPlotPieces`), again when anyone changes that plot, and the page names them from the drawer and the catalog.
   The box picks from that list: the client projects each piece's middle (`ICamera.TryProject`).
 - **Audit**: `plot.mark`, `plot.sign`, `plot.remove`, `building.place`, `building.move`, `building.move_group`,
   `building.break_apart`, `building.remove` and `building.remove_group`.

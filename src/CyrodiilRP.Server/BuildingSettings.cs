@@ -30,6 +30,10 @@ internal sealed class BuildingSettings
     // How many plots a character may own at once.
     public int PlotsPerCharacter { get; set; } = 1;
 
+    // How far from a plot's edge a player's game stands its pieces, in metres. A plot farther off costs that player
+    // nothing: it is not sent, and the pieces of one walked away from come down a tenth farther than this.
+    public int ShowPiecesWithinMetres { get; set; } = 600;
+
     // The mesh a plot's sign stands as: the game's own for-sale sign (form SignForSale01). The mesh, not the form: the
     // form comes with a skeletal mesh of it too (SK_signforsale01), and props stand only static meshes.
     public string SignAsset { get; set; } = "/Game/Art/Environment/Architecture/chorrol/SM_signforsale01.SM_signforsale01";
