@@ -79,10 +79,38 @@ All of it runs on the server before the SDK's respawn pass, from `ZoneSpawns`:
    level, up to `tries` (10) times, then keeps its usual list for the next reset. A kept list and the sewers roll
    their own list again. Only a roll of the same tick is looked at: a spawner whose creature a player killed stays
    empty until its cell resets, and so does one the SDK reset and rolled within one tick.
-6. **Safe zones.** A zone with `"spawns": false` never rolls: its spawners are marked spawned with nothing in them,
+6. **Zone lists** (`zones.ownLists`, a zone's `list`). A zone can name a leveled list of the mode's own. There a
+   spawner a swap would send to another list, and one that rolls again, rolls the zone's list instead. Shipped for the
+   zones from 11 to 13: a quarter each of trolls, spriggans and mountain lions (swamp trolls in Blackwood), a tenth
+   each of will-o-the-wisps and skeleton heroes, and from 12 a rare Faded Wraith or Goblin Shaman. Wisps and wraiths
+   take no harm from plain weapons, so they stay few. Shipped for the zones from 14 to 17: the mythic enemy list 16
+   times and a few creatures the open world never rolled, each from its own level, so about one spawn in four is one
+   of them. Colovian Highlands: Brown
+   Bear and Dread Zombie from 14, Skeleton Champion and Goblin Warlord from 15, Wraith from 16. West Weald: Brown
+   Bear, Dread Zombie and Goblin Shaman from 14, Skeleton Champion from 15, Wraith from 16. An entry is picked from
+   those at or below the cell's level and at most 8 below it, so the mythic entries sit at 9.
+7. **Safe zones.** A zone with `"spawns": false` never rolls: its spawners are marked spawned with nothing in them,
    and creatures left there from before are deleted.
 
 Spawned creatures keep the level their spawner rolled (`ZoneSpawnCorrections`), also after respawns.
+
+### Lists the server knows
+
+The server has no leveled creature lists of its own: a client reports the lists of the cells it loads, and a spawner
+sent to a list nobody reported yet rolls nothing (`leveled list ... is unknown` in the server's log). So
+`ZoneListSeeder` creates the lists the zones roll itself, every five seconds where one is missing: the game's lists
+the swaps and the refill lead to, with the lists they nest (`Zones/game-lists.json`, built into the server), and
+`zones.ownLists`. A list of the game's that the server already holds is left alone. A list of the mode's own is
+written again when the config changed it. The world's save keeps them. `"registerLists": false` turns it off, and
+then a zone's own list rolls nothing, because no client can report it.
+
+```powershell
+python tools/generate-zone-lists.py "D:\AI Projects\library\obmp-catalog\loot.json.gz" --check
+python tools/generate-zone-lists.py "D:\AI Projects\library\obmp-catalog\loot.json.gz" --write
+python -m unittest discover -s tools -p "test_generate_zone_lists.py"
+```
+
+Run `--write` after a change of a swap's target, the refill list or a nested list of `zones.ownLists`.
 
 ## How tough
 
@@ -119,13 +147,15 @@ client masters its cell.
 ## Configuration
 
 `zones` in the mod's `server/config.json`: `enabled`, `groupHealthPerPlayer`, `lists`, `remove`, `keepLists`,
-`refill`, `fixedStrength`, `patrols` and `entries`. Edit the deployed config and restart to tune it without a build.
+`refill`, `ownLists`, `registerLists`, `fixedStrength`, `patrols` and `entries`. Edit the deployed config and restart to tune it without a build.
 Startup refuses a form id that is not hex, a share outside (0, 1], a refill with tries but no list or with more than
-10 tries, a non-positive multiplier, a patrol without a cell, position or radius, an interior zone with `Gradient`,
+10 tries, an own list with an id below `FF000000`, without entries or with a weight outside 1 to 64, a zone whose
+`list` is not one of `ownLists` or has no entry at the zone's lowest level, a non-positive multiplier, a patrol without a cell, position or radius, an interior zone with `Gradient`,
 and zones without both names.
 
 Each entry has `id`, `name` (`en`, `pl`), `minLevel`, `maxLevel`, `mode`, `shapes`, `areas` and optionally
-`interiors`, `origin`, `radius`, `npcHealth`, `npcDamage`, `spawns` (default true) and `removeWeak` (default true).
+`interiors`, `origin`, `radius`, `npcHealth`, `npcDamage`, `spawns` (default true), `removeWeak` (default true)
+and `list`.
 Shapes are polygons of `[x, y]` Tamriel cells of 4096 game units, edges included. `areas` match named exterior world
 spaces by editor name. `interiors` match interior cells by form id in hex.
 
@@ -143,12 +173,18 @@ levels, strengths and the other `zones` settings stay as written.
 ## Not verified in game
 
 - That spawners roll the swapped list and level, and that an empty spawner rolls again and fills.
+- That a list the server created, of the game's or of the mode's own, rolls creatures as one a client reported does.
+- The level of the creatures the game scales to the player (Swamp Troll, Goblin Shaman, Goblin Warlord): whether they
+  take the level their spawner rolled. Swamp Troll carries a script of a Fighters Guild quest.
+- A spawner saved while it held a swapped list: after a restart the list it holds is taken for its own. In a zone
+  with a list of its own it rolls that list all the same. Elsewhere it keeps the swapped list.
 - That the damage multipliers are felt in combat, for creatures and for players.
 - How the guards stand and wander: a server-made NPC has so far only been tested wandering in place (traders).
 - The interior area naming of the sewers (`L_PersistentDungeon-<form id>`): check with `/azone` in the sewers.
 
 PL: Strefy decydują, jak silny jest świat, niezależnie od poziomu gracza. Postać leveluje się jak w singlu. Strefa
-wybiera, co losują spawnery (poziom losowania, podmiana słabych list, od 11 wszystkie lądowe listy na mythic, usuwanie
+wybiera, co losują spawnery (poziom losowania, podmiana słabych list, od 11 wszystkie lądowe listy na mythic, w strefach
+11-17 własna lista strefy z kilkoma rzadkimi stworami, listy tworzone przez serwer bez czekania na klienta, usuwanie
 słabych stworów od poziomu 8 i 11, brzegi i głęboka woda bez zmian, pusty spawn losuje ponownie) i jak wytrzymałe są
 potwory. Droga Imperial City - Cheydinhal jest bezpieczna i ma czterech strażników Legionu. Kanały to
 dungeon 8-10 z potworami z gry, trzy razy mocniejszymi.

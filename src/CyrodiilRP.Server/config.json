@@ -301,6 +301,80 @@
     // A spawner whose roll left no creature (the list's chance of none, or all of it removed) rolls again from this
     // list (LL1MythicEnemy100), up to "tries" times. A kept list and the sewers roll their own list again.
     "refill": { "list": "000340B1", "tries": 10 },
+    // Leveled lists of the mode's own, by an id from FF000000 up. A zone names one as its "list": there a spawner
+    // a swap above would send to another list, or one that rolls again, rolls the zone's list instead. An entry is
+    // picked from those at or below the cell's level and at most 8 below it, "weight" times as often as an entry
+    // of weight 1. "list": true nests a leveled list of the game, which must be in Zones/game-lists.json.
+    // Zones 11-13 by weight: a quarter each of trolls, spriggans and mountain lions (swamp trolls in Blackwood),
+    // a tenth each of wisps and skeleton heroes, a rare faded wraith or goblin shaman from 12.
+    "ownLists": [
+      {
+        "id": "FF5A0001",
+        "note": "Great Forest",
+        "entries": [
+          { "note": "Troll", "form": "00002DBC", "level": 9, "weight": 10 },
+          { "note": "Spriggan", "form": "0001E64B", "level": 9, "weight": 10 },
+          { "note": "Mountain Lion", "form": "0001E5FA", "level": 9, "weight": 10 },
+          { "note": "Will-o-the-Wisp", "form": "0001E64A", "level": 9, "weight": 4 },
+          { "note": "Skeleton Hero", "form": "0001E5F4", "level": 9, "weight": 4 },
+          { "note": "Faded Wraith", "form": "0001E5F3", "level": 12, "weight": 1 },
+          { "note": "Goblin Shaman", "form": "0001FCB4", "level": 12, "weight": 1 }
+        ]
+      },
+      {
+        "id": "FF5A0002",
+        "note": "Jerall Mountains",
+        "entries": [
+          { "note": "Troll", "form": "00002DBC", "level": 9, "weight": 10 },
+          { "note": "Spriggan", "form": "0001E64B", "level": 9, "weight": 10 },
+          { "note": "Mountain Lion", "form": "0001E5FA", "level": 9, "weight": 10 },
+          { "note": "Will-o-the-Wisp", "form": "0001E64A", "level": 9, "weight": 4 },
+          { "note": "Skeleton Hero", "form": "0001E5F4", "level": 9, "weight": 4 },
+          { "note": "Faded Wraith", "form": "0001E5F3", "level": 12, "weight": 1 },
+          { "note": "Goblin Shaman", "form": "0001FCB4", "level": 12, "weight": 1 }
+        ]
+      },
+      {
+        "id": "FF5A0003",
+        "note": "Blackwood",
+        "entries": [
+          { "note": "Troll", "form": "00002DBC", "level": 9, "weight": 10 },
+          { "note": "Spriggan", "form": "0001E64B", "level": 9, "weight": 10 },
+          { "note": "Swamp Troll", "form": "0000BED2", "level": 9, "weight": 10 },
+          { "note": "Will-o-the-Wisp", "form": "0001E64A", "level": 9, "weight": 4 },
+          { "note": "Skeleton Hero", "form": "0001E5F4", "level": 9, "weight": 4 },
+          { "note": "Faded Wraith", "form": "0001E5F3", "level": 12, "weight": 1 },
+          { "note": "Goblin Shaman", "form": "0001FCB4", "level": 12, "weight": 1 }
+        ]
+      },
+      {
+        "id": "FF5A0004",
+        "note": "Colovian Highlands",
+        "entries": [
+          { "note": "Mythic enemy list", "form": "000340B1", "list": true, "level": 9, "weight": 16 },
+          { "note": "Brown Bear", "form": "00097A16", "level": 14, "weight": 2 },
+          { "note": "Dread Zombie", "form": "0009851B", "level": 14, "weight": 1 },
+          { "note": "Skeleton Champion", "form": "0001E5EA", "level": 15, "weight": 1 },
+          { "note": "Goblin Warlord", "form": "0000AB71", "level": 15, "weight": 1 },
+          { "note": "Wraith", "form": "00098301", "level": 16, "weight": 1 }
+        ]
+      },
+      {
+        "id": "FF5A0005",
+        "note": "West Weald",
+        "entries": [
+          { "note": "Mythic enemy list", "form": "000340B1", "list": true, "level": 9, "weight": 16 },
+          { "note": "Brown Bear", "form": "00097A16", "level": 14, "weight": 1 },
+          { "note": "Dread Zombie", "form": "0009851B", "level": 14, "weight": 1 },
+          { "note": "Goblin Shaman", "form": "0001FCB4", "level": 14, "weight": 1 },
+          { "note": "Skeleton Champion", "form": "0001E5EA", "level": 15, "weight": 1 },
+          { "note": "Wraith", "form": "00098301", "level": 16, "weight": 1 }
+        ]
+      }
+    ],
+    // The server learns a leveled list only when a client reports it from a loaded cell. True makes the mode
+    // create the lists above and the game's lists the swaps lead to itself, so no spawner waits for a client.
+    "registerLists": true,
     // Creatures the game placed by hand (no spawner) in a zone from this level on take the multipliers below, so the
     // old rats and dogs of a strong zone are a challenge too.
     "fixedStrength": {
@@ -1527,6 +1601,7 @@
       },
       {
         "id": "blackwood",
+        "list": "FF5A0003",
         "name": {
           "en": "Blackwood",
           "pl": "Czarny Las"
@@ -1817,6 +1892,7 @@
       },
       {
         "id": "jerall",
+        "list": "FF5A0002",
         "name": {
           "en": "Jerall Mountains",
           "pl": "Góry Jerall"
@@ -2185,6 +2261,7 @@
       },
       {
         "id": "great-forest",
+        "list": "FF5A0001",
         "name": {
           "en": "Great Forest",
           "pl": "Wielka Puszcza"
@@ -2654,6 +2731,7 @@
       },
       {
         "id": "colovian-highlands",
+        "list": "FF5A0004",
         "name": {
           "en": "Colovian Highlands",
           "pl": "Wyżyna Colovia"
@@ -2926,6 +3004,7 @@
       },
       {
         "id": "west-weald",
+        "list": "FF5A0005",
         "name": {
           "en": "West Weald",
           "pl": "Zachodnia Knieja"
@@ -3460,6 +3539,7 @@
       },
       {
         "id": "jerall-fallback",
+        "list": "FF5A0002",
         "name": {
           "en": "Jerall Mountains",
           "pl": "Góry Jerall"
@@ -3483,6 +3563,7 @@
       },
       {
         "id": "great-forest-fallback",
+        "list": "FF5A0001",
         "name": {
           "en": "Great Forest",
           "pl": "Wielka Puszcza"
@@ -3512,6 +3593,7 @@
       },
       {
         "id": "west-weald-fallback",
+        "list": "FF5A0005",
         "name": {
           "en": "West Weald",
           "pl": "Zachodnia Knieja"
@@ -3602,6 +3684,7 @@
       },
       {
         "id": "blackwood-fallback",
+        "list": "FF5A0003",
         "name": {
           "en": "Blackwood",
           "pl": "Czarny Las"
