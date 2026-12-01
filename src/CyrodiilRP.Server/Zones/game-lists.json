@@ -1,0 +1,301 @@
+[
+  {
+    "id": "00009D70",
+    "editorId": "LL0Minotaur100",
+    "chanceNone": 0,
+    "allLevels": true,
+    "eachCount": true,
+    "entries": [
+      {
+        "level": 1,
+        "count": 1,
+        "form": "0003F148",
+        "kind": "creature",
+        "name": "Minotaur"
+      },
+      {
+        "level": 1,
+        "count": 1,
+        "form": "0000B9ED",
+        "kind": "creature",
+        "name": "Minotaur"
+      },
+      {
+        "level": 1,
+        "count": 1,
+        "form": "00009D6B",
+        "kind": "creature",
+        "name": "Minotaur"
+      },
+      {
+        "level": 1,
+        "count": 1,
+        "form": "00009D6C",
+        "kind": "creature",
+        "name": "Minotaur"
+      }
+    ]
+  },
+  {
+    "id": "00009D71",
+    "editorId": "LL0MinotaurWeapon100",
+    "chanceNone": 0,
+    "allLevels": true,
+    "eachCount": true,
+    "entries": [
+      {
+        "level": 1,
+        "count": 1,
+        "form": "00009D6D",
+        "kind": "creature",
+        "name": "Minotaur"
+      },
+      {
+        "level": 1,
+        "count": 1,
+        "form": "00009D6E",
+        "kind": "creature",
+        "name": "Minotaur"
+      },
+      {
+        "level": 1,
+        "count": 1,
+        "form": "0001E647",
+        "kind": "creature",
+        "name": "Minotaur"
+      },
+      {
+        "level": 1,
+        "count": 1,
+        "form": "00009D6F",
+        "kind": "creature",
+        "name": "Minotaur"
+      }
+    ]
+  },
+  {
+    "id": "000340B1",
+    "editorId": "LL1MythicEnemy100",
+    "chanceNone": 0,
+    "allLevels": true,
+    "eachCount": false,
+    "entries": [
+      {
+        "level": 1,
+        "count": 1,
+        "form": "0001E649",
+        "kind": "creature",
+        "name": "Imp"
+      },
+      {
+        "level": 8,
+        "count": 1,
+        "form": "00002DBC",
+        "kind": "creature",
+        "name": "Troll"
+      },
+      {
+        "level": 11,
+        "count": 1,
+        "form": "0001E64A",
+        "kind": "creature",
+        "name": "Will-o-the-Wisp"
+      },
+      {
+        "level": 13,
+        "count": 1,
+        "form": "0001E64B",
+        "kind": "creature",
+        "name": "Spriggan"
+      },
+      {
+        "level": 14,
+        "count": 1,
+        "form": "0003F14D",
+        "kind": "list",
+        "name": "LL1Minotaur100"
+      },
+      {
+        "level": 17,
+        "count": 1,
+        "form": "0001FF25",
+        "kind": "creature",
+        "name": "Land Dreugh"
+      },
+      {
+        "level": 18,
+        "count": 1,
+        "form": "0000C20D",
+        "kind": "creature",
+        "name": "Ogre"
+      }
+    ]
+  },
+  {
+    "id": "000343C9",
+    "editorId": "LL0Deer100",
+    "chanceNone": 0,
+    "allLevels": false,
+    "eachCount": false,
+    "entries": [
+      {
+        "level": 1,
+        "count": 3,
+        "form": "00031550",
+        "kind": "creature",
+        "name": "Deer"
+      },
+      {
+        "level": 1,
+        "count": 2,
+        "form": "00031550",
+        "kind": "creature",
+        "name": "Deer"
+      },
+      {
+        "level": 1,
+        "count": 1,
+        "form": "0003154F",
+        "kind": "creature",
+        "name": "Deer"
+      }
+    ]
+  },
+  {
+    "id": "000343DD",
+    "editorId": "LL1WildernessForest",
+    "chanceNone": 0,
+    "allLevels": true,
+    "eachCount": true,
+    "entries": [
+      {
+        "level": 1,
+        "count": 1,
+        "form": "000343C9",
+        "kind": "list",
+        "name": "LL0Deer100"
+      },
+      {
+        "level": 1,
+        "count": 1,
+        "form": "0006E912",
+        "kind": "creature",
+        "name": "Wolf"
+      },
+      {
+        "level": 1,
+        "count": 1,
+        "form": "00025314",
+        "kind": "creature",
+        "name": "Rat"
+      },
+      {
+        "level": 3,
+        "count": 1,
+        "form": "0001E649",
+        "kind": "creature",
+        "name": "Imp"
+      },
+      {
+        "level": 4,
+        "count": 1,
+        "form": "000343C9",
+        "kind": "list",
+        "name": "LL0Deer100"
+      },
+      {
+        "level": 6,
+        "count": 1,
+        "form": "0001E5F6",
+        "kind": "creature",
+        "name": "Timber Wolf"
+      },
+      {
+        "level": 7,
+        "count": 1,
+        "form": "00097A17",
+        "kind": "creature",
+        "name": "Boar"
+      },
+      {
+        "level": 8,
+        "count": 1,
+        "form": "000343C9",
+        "kind": "list",
+        "name": "LL0Deer100"
+      },
+      {
+        "level": 8,
+        "count": 1,
+        "form": "00002DBC",
+        "kind": "creature",
+        "name": "Troll"
+      },
+      {
+        "level": 9,
+        "count": 1,
+        "form": "00097A15",
+        "kind": "creature",
+        "name": "Black Bear"
+      },
+      {
+        "level": 11,
+        "count": 1,
+        "form": "000343C9",
+        "kind": "list",
+        "name": "LL0Deer100"
+      },
+      {
+        "level": 13,
+        "count": 1,
+        "form": "0001E64B",
+        "kind": "creature",
+        "name": "Spriggan"
+      },
+      {
+        "level": 15,
+        "count": 1,
+        "form": "0001E5F6",
+        "kind": "creature",
+        "name": "Timber Wolf"
+      },
+      {
+        "level": 16,
+        "count": 1,
+        "form": "00097A16",
+        "kind": "creature",
+        "name": "Brown Bear"
+      }
+    ]
+  },
+  {
+    "id": "0003F14D",
+    "editorId": "LL1Minotaur100",
+    "chanceNone": 0,
+    "allLevels": true,
+    "eachCount": true,
+    "entries": [
+      {
+        "level": 1,
+        "count": 1,
+        "form": "00009D70",
+        "kind": "list",
+        "name": "LL0Minotaur100"
+      },
+      {
+        "level": 1,
+        "count": 1,
+        "form": "00009D70",
+        "kind": "list",
+        "name": "LL0Minotaur100"
+      },
+      {
+        "level": 1,
+        "count": 1,
+        "form": "00009D71",
+        "kind": "list",
+        "name": "LL0MinotaurWeapon100"
+      }
+    ]
+  }
+]

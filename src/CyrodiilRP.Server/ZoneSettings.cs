@@ -10,15 +10,26 @@ internal sealed class ZoneSettings
     public List<ZoneRemoval> Remove { get; set; } = [];
     public List<string> KeepLists { get; set; } = [];
     public ZoneRefill Refill { get; set; } = new();
+    public List<ZoneOwnList> OwnLists { get; set; } = [];
+
+    // The server learns a leveled list only when a client reports it from a loaded cell. True makes the mode create
+    // the lists its zones roll (game-lists.json and ownLists) itself.
+    public bool RegisterLists { get; set; } = true;
     public ZoneFixedStrength FixedStrength { get; set; } = new();
     public List<ZonePatrol> Patrols { get; set; } = [];
     public List<ZoneDefinition> Entries { get; set; } = [];
 
     private HashSet<uint>? _kept;
+    private HashSet<uint>? _swapped;
 
     // A kept list (shores, deep water) rolls the game's creatures in every zone: no swap, no removal.
     public bool Keeps(uint list) => (_kept ??= KeepLists
         .Select(kept => ZoneMap.TryParseFormId(kept, out var form) ? form : 0).Where(form => form != 0).ToHashSet()).Contains(list);
+
+    // A list the zones themselves put on a spawner: a swap's target, the refill list or one of our own. The save keeps
+    // the list a spawner held, so after a restart such a list is what a swapped spawner starts with.
+    public bool PutsOn(uint list) => (_swapped ??= Lists.Select(swap => swap.ToForm()).Append(Refill.ListForm())
+        .Concat(OwnLists.Select(own => own.FormId())).Where(form => form != 0).ToHashSet()).Contains(list);
 
     public void RequireValid()
     {
@@ -26,6 +37,10 @@ internal sealed class ZoneSettings
             throw new InvalidOperationException($"Zone kept list '{badKept}' needs a form id in hex.");
         if (!Refill.IsValid())
             throw new InvalidOperationException($"Zone refill needs a list form id in hex and up to {ZoneRefill.MostTries} tries, or no tries.");
+        if (OwnLists.FirstOrDefault(own => !own.IsValid()) is { } badOwn)
+            throw new InvalidOperationException($"Zone own list '{badOwn.Note}' needs an id from {ZoneOwnList.FirstId:X8} up and entries with a form id in hex, a level and a weight from 1 to {ZoneOwnListEntry.MostWeight}.");
+        if (OwnLists.Select(own => own.FormId()).Distinct().Count() != OwnLists.Count)
+            throw new InvalidOperationException("Zone own lists need different ids.");
         if (!double.IsFinite(GroupHealthPerPlayer) || GroupHealthPerPlayer < 0)
             throw new InvalidOperationException("Zone group health is outside its allowed range.");
         if (Lists.FirstOrDefault(swap => !swap.IsValid()) is { } badSwap)
@@ -52,8 +67,16 @@ internal sealed class ZoneSettings
                 || (zone.Interiors.Count > 0 && zone.Mode == ZoneMode.Gradient)
                 || zone.Shapes.Any(shape => shape.Length < ZoneMap.FewestPoints || shape.Any(point => point.Length != ZoneMap.Coordinates)))
                 throw new InvalidOperationException($"Zone '{zone.Id}' has an invalid id, name, mode, level range or shape.");
+            if (zone.List.Length > 0 && !(OwnLists.FirstOrDefault(own => own.FormId() == zone.ListForm()) is { } list && list.LowestLevel() <= LowestLevel(zone)))
+                throw new InvalidOperationException($"Zone '{zone.Id}' names the list '{zone.List}', which must be one of zones.ownLists with an entry at or below the zone's lowest level.");
         }
     }
+
+    private static int LowestLevel(ZoneDefinition zone) => zone.Mode switch
+    {
+        ZoneMode.Fixed or ZoneMode.Gradient or ZoneMode.ScalesAbove => zone.MinLevel,
+        ZoneMode.PartyLowest => ZoneLevels.Minimum,
+    };
 
     private static bool HasValidLevels(ZoneDefinition zone) => zone.Mode switch
     {

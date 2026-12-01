@@ -25,6 +25,13 @@ internal sealed class ZoneDefinition
 
     // False keeps every creature the game rolls and the game's own lists (no swaps), for a dungeon made harder by its multipliers instead.
     public bool RemoveWeak { get; set; } = true;
+
+    // A leveled list of the mode's own (zones.ownLists) by its id: a spawner a swap would send to another list, or one
+    // that rolls again, rolls this one instead.
+    public string List { get; set; } = string.Empty;
+
+    public uint ListForm() => ZoneMap.TryParseFormId(List, out var form) ? form : 0;
+
     private double? _npcHealth;
     private double? _npcDamage;
     public double NpcHealth { get => _npcHealth ?? BandStrength; set => _npcHealth = value; }
