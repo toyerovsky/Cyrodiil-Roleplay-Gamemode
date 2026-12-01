@@ -67,7 +67,7 @@ internal sealed partial class SpawnCommands(CommandRegistry commands, IEntities 
             return;
         }
 
-        if (!SpawnRules.Allows(area.AreaId))
+        if (!SpawnRules.Allows(area.FullAreaId.Area))
         {
             call.Refuse(SpawnText.OutsideOnly);
             return;

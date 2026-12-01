@@ -39,7 +39,7 @@ internal sealed partial class TraderNpcs(IEntities entities, WorldRefs refs, Ser
     }
 
     public bool TryFind(TraderSpotRecord spot, out Npc npc) =>
-        refs.TryFindNpc(spot.NpcRefId, out npc) && npc.SpawnerRefId == TraderRules.FindOrigin(spot.Kind);
+        refs.TryFindNpc(spot.NpcRefId, DimensionId.Main, out npc) && npc.SpawnerRefId == TraderRules.FindOrigin(spot.Kind);
 
     // The person of ours nearest in front of the player, of any kind.
     public TraderSpotRecord? FindNearestInFront(OnlinePlayer actor, float reach, float coneDegrees, out float distance)

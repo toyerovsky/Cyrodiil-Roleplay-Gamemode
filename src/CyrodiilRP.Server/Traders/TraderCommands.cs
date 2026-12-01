@@ -94,7 +94,7 @@ internal sealed partial class TraderCommands(
             }
         }
 
-        var cell = parent.ToFullCellId(area.AreaId);
+        var cell = parent.ToFullCellId(area.FullAreaId);
         var yaw = main.Rotation;
         var by = call.Sender;
         fire.Run(PlaceAction, async () =>

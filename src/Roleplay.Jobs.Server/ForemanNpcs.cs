@@ -78,7 +78,7 @@ public sealed partial class ForemanNpcs(IEntities entities, ServerRefIds refIds,
             return null;
 
         var parent = main.As<ParentCell>();
-        var cell = parent.ToFullCellId(area.AreaId);
+        var cell = parent.ToFullCellId(area.FullAreaId);
         var cellName = parent.Kind == ParentCellKind.Exterior ? cell.CellId.ToManaged() : InteriorCell;
         var foreman = new Foreman("jobs/foreman/" + Guid.NewGuid().ToString("N"), role.Name, cell.AreaId.ToManaged(), cellName,
             at.X, at.Y, at.Z, yaw, 0);
@@ -242,7 +242,7 @@ public sealed partial class ForemanNpcs(IEntities entities, ServerRefIds refIds,
     // Outside, the cell of the place itself, worked out from the position
     private static FullCellId HomeOf(Foreman foreman)
     {
-        var area = new AreaId(foreman.Area);
+        var area = FullAreaId.InMain(new AreaId(foreman.Area));
         if (foreman.Cell == InteriorCell)
             return new FullCellId(area, OblivionCellIds.Interior);
         var gameX = foreman.X / CentimetresPerUnit;

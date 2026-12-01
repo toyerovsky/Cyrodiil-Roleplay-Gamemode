@@ -490,7 +490,7 @@ public sealed partial class SustenanceService(
     {
         return entities.TryGetScope(a, out Area areaA)
             && entities.TryGetScope(b, out Area areaB)
-            && areaA.AreaId == areaB.AreaId
+            && areaA.FullAreaId == areaB.FullAreaId
             && Vector3.DistanceSquared(a.Position, b.Position) <= range * range;
     }
 

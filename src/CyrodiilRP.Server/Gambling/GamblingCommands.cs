@@ -135,7 +135,7 @@ internal sealed partial class GamblingCommands(CommandRegistry commands, Gamblin
             return;
         }
 
-        var cell = main.As<ParentCell>().ToFullCellId(area.AreaId);
+        var cell = main.As<ParentCell>().ToFullCellId(area.FullAreaId);
         var position = NoticeRules.FindSpot(main.Position, main.Rotation);
         var yaw = NoticeRules.FaceBack(main.Rotation);
         fire.Run("table.place", async () =>

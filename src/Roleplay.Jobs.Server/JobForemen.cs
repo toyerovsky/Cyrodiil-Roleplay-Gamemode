@@ -164,5 +164,5 @@ public sealed partial class JobForemen(
     };
 
     private bool SameArea(MainCharacter main, Npc npc)
-        => entities.TryGetScope(main, out Area area) && entities.TryGetScope(EntityHandle.Of(npc), out Area npcArea) && npcArea.AreaId == area.AreaId;
+        => entities.TryGetScope(main, out Area area) && entities.TryGetScope(EntityHandle.Of(npc), out Area npcArea) && npcArea.FullAreaId == area.FullAreaId;
 }

@@ -11,7 +11,7 @@ namespace CyrodiilRP.Server.Fishing;
 internal sealed partial class FishingSurroundings(IEntities entities)
 {
     public FishingConditions Read(Area area, Vector3 floatAt) =>
-        new(WaterMap.Shipped.Find(area.AreaId, floatAt), FishingHours.Of(FindWorld().TimeOfDayMinutes), FishingWeathers.Of(area.WeatherFormId.Value));
+        new(WaterMap.Shipped.Find(area.FullAreaId.Area, floatAt), FishingHours.Of(FindWorld().TimeOfDayMinutes), FishingWeathers.Of(area.WeatherFormId.Value));
 
     private World FindWorld()
     {

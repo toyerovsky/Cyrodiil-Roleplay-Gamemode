@@ -35,7 +35,7 @@ internal sealed partial class ZoneResolver(RpConfig config, OnlinePlayers online
     {
         if (entities.TryLookup(player, out MainCharacter main) && entities.TryGetScope(main, out Area area))
         {
-            cell = new ZoneCell(area.AreaId, main.ParentCellKind, main.ParentCellX, main.ParentCellY);
+            cell = new ZoneCell(area.FullAreaId.Area, main.ParentCellKind, main.ParentCellX, main.ParentCellY);
             return true;
         }
         cell = default;

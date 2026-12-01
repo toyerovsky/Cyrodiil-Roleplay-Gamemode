@@ -32,10 +32,10 @@ public sealed class ZoneTests
     [Fact]
     public void An_entity_scope_supplies_the_NPC_cell_including_negative_coordinates()
     {
-        Assert.Equal(Outside(-48, -9), ZoneCell.From(new FullCellId(GameSpace.Outside, OblivionCellIds.Exterior(-48, -9))));
+        Assert.Equal(Outside(-48, -9), ZoneCell.From(new FullCellId(FullAreaId.InMain(GameSpace.Outside), OblivionCellIds.Exterior(-48, -9))));
         var interior = OblivionAreaIds.BuildInterior(1);
-        Assert.Equal(new ZoneCell(interior, ParentCellKind.Interior, 0, 0), ZoneCell.From(new FullCellId(interior, OblivionCellIds.Interior)));
-        Assert.Throws<FormatException>(() => ZoneCell.From(new FullCellId(GameSpace.Outside, new CellId("invalid"))));
+        Assert.Equal(new ZoneCell(interior, ParentCellKind.Interior, 0, 0), ZoneCell.From(new FullCellId(FullAreaId.InMain(interior), OblivionCellIds.Interior)));
+        Assert.Throws<FormatException>(() => ZoneCell.From(new FullCellId(FullAreaId.InMain(GameSpace.Outside), new CellId("invalid"))));
     }
 
     [Theory]

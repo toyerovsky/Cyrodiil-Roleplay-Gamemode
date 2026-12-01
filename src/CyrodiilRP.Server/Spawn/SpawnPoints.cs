@@ -70,10 +70,10 @@ internal sealed partial class SpawnPoints(Persistence persistence, IEntities ent
             || !entities.TryGetScope(main, out Area area))
             return;
 
-        if (!SpawnRules.Allows(area.AreaId))
+        if (!SpawnRules.Allows(area.FullAreaId.Area))
         {
             logger.LogInformation("[CyrodiilRP] {Player} began in {Area}, outside the spawn's world, and stays there.",
-                player.Id, area.AreaId);
+                player.Id, area.FullAreaId.Area);
             return;
         }
 

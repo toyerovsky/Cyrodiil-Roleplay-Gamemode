@@ -169,7 +169,7 @@ internal sealed partial class Horses(
         if (!entities.TryLookup(player.Id, out MainCharacter main) || !entities.TryGetScope(main, out Area area))
             return StableText.CallNotInWorld;
 
-        if (!StableRules.IsOpenWorld(area.AreaId))
+        if (!StableRules.IsOpenWorld(area.FullAreaId.Area))
             return StableText.CallNotOutside;
 
         if (IsRiding(player, horse))
@@ -179,7 +179,7 @@ internal sealed partial class Horses(
         var position = main.Position;
         if (parent.Kind != ParentCellKind.Exterior
             || OblivionCellIds.Exterior(parent.X, parent.Y) != GameSpace.ToExteriorCell(position)
-            || !entities.TryLookup(parent.ToFullCellId(area.AreaId), out Cell cell)
+            || !entities.TryLookup(parent.ToFullCellId(area.FullAreaId), out Cell cell)
             || cell.MasterClient == PlayerId.Invalid)
             return StableText.CallNotSettled;
 
@@ -193,7 +193,7 @@ internal sealed partial class Horses(
     private bool TryFindCalled(Horse horse, out Npc npc)
     {
         npc = default;
-        return horse.CalledRefId != 0 && refs.TryFindNpc(horse.CalledRefId, out npc) && npc.SpawnerRefId == StableRules.HorseSpawnerRefId;
+        return horse.CalledRefId != 0 && refs.TryFindNpc(horse.CalledRefId, DimensionId.Main, out npc) && npc.SpawnerRefId == StableRules.HorseSpawnerRefId;
     }
 
     private void TakeAway(Horse horse)

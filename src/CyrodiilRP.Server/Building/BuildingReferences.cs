@@ -124,7 +124,7 @@ internal sealed partial class BuildingReferences(IEntities entities, WorldRefs r
     private bool TryFindEntity(uint refId, out EntityHandle entity)
     {
         entity = default;
-        if (!refs.TryFind<RefIdMixin>(refId, out var found))
+        if (!refs.TryFind<Transform>(refId, DimensionId.Main, out var found))
             return false;
 
         entity = EntityHandle.Of(found);
@@ -138,10 +138,10 @@ internal sealed partial class BuildingReferences(IEntities entities, WorldRefs r
         if (!entities.TryLookup(near.Id, out MainCharacter main) || !entities.TryGetScope(main, out Area area))
             return false;
 
-        var outside = new FullCellId(area.AreaId, GameSpace.ToExteriorCell(position));
+        var outside = new FullCellId(area.FullAreaId, GameSpace.ToExteriorCell(position));
         if (entities.TryLookup(outside, out cell) && cell.MasterClient != PlayerId.Invalid)
             return true;
 
-        return entities.TryLookup(main.As<ParentCell>().ToFullCellId(area.AreaId), out cell) && cell.MasterClient != PlayerId.Invalid;
+        return entities.TryLookup(main.As<ParentCell>().ToFullCellId(area.FullAreaId), out cell) && cell.MasterClient != PlayerId.Invalid;
     }
 }

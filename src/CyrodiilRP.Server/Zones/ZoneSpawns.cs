@@ -1,9 +1,11 @@
 using CyrodiilRP.Server.Infrastructure;
 using OblivionMP.SDK.Common.Archetypes;
+using OblivionMP.SDK.Common.Archetypes.Mixins;
 using OblivionMP.SDK.Serverside;
 using OblivionMP.SDK.Serverside.Archetypes;
-using ReadyM.Relay.Common.Oblivion.ECS.Values;
+using ReadyM.SDK.Archetypes.Core;
 using ReadyM.SDK.Attributes;
+using ReadyM.SDK.Entities;
 using ReadyM.SDK.Server.Entities;
 
 namespace CyrodiilRP.Server.Zones;
@@ -42,10 +44,11 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
     private void CorrectSpawnLevels()
     {
         var levels = new Dictionary<SpawnOrigin, ushort>();
+        var spawned = SpawnedSpawners();
         foreach (var spawner in entities.Query<Spawner>())
         {
             var cell = CellOf(spawner);
-            if (spawner.State == SpawnState.Spawned && resolver.Find(cell) is not null)
+            if (spawned.Contains(spawner.RefId) && resolver.Find(cell) is not null)
                 levels[new SpawnOrigin(cell, spawner.RefId)] = (ushort)Math.Max(ZoneLevels.Minimum, (int)spawner.Level);
         }
 
@@ -55,6 +58,22 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
                 && levels.TryGetValue(new SpawnOrigin(cell, npc.SpawnerRefId), out var level) && npc.Level != level)
                 npc.Level = level;
         }
+    }
+
+    // The spawners whose creatures are out, by ref id: each cell keeps the ones it spawned.
+    private HashSet<uint> SpawnedSpawners()
+    {
+        var spawned = new HashSet<uint>();
+        foreach (var cell in entities.Query<Cell>())
+        {
+            if (!EntityHandle.Of(cell).TryAs<CellRespawnState>(out var state))
+                continue;
+
+            for (var i = 0; i < state.SpawnedSpawnersCount; i++)
+                spawned.Add(state.GetSpawnedSpawners(i));
+        }
+
+        return spawned;
     }
 
     public static ZoneCell CellOf(Spawner spawner) =>
