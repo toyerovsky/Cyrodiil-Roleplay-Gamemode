@@ -107,7 +107,14 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
             var origin = new SpawnOrigin(cell, spawner.RefId);
             // A spawner never seen unspawned came spawned from the save, with the list it holds.
             var original = _originals.GetValueOrDefault(origin, spawner.BaseId.FormId.Value);
-            spawns[origin] = new SpawnedList(spawner.Keep(), (ushort)Math.Max(ZoneLevels.Minimum, (int)spawner.Level), resolution, original);
+            // The SDK no longer keeps the level a spawner rolled at, so it is written here in the tick of the roll.
+            if (_unspawned.Contains(origin) || spawner.Level == 0)
+            {
+                var rolled = (ushort)Math.Clamp(resolution.Level, ZoneLevels.Minimum, ushort.MaxValue);
+                if (spawner.Level != rolled)
+                    spawner.Level = rolled;
+            }
+            spawns[origin] =new SpawnedList(spawner.Keep(), (ushort)Math.Max(ZoneLevels.Minimum, (int)spawner.Level), resolution, original);
         }
 
         // A creature still in its spawner's cell is one the spawner just rolled: a weak one in a strong zone goes at once.
