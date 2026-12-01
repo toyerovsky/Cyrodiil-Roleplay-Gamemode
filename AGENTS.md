@@ -87,7 +87,7 @@ client half (`client/`) and a server half (`server/`), built on the platform's S
   an invitation, or the roll and the ranks with their buttons, `/faction` opens this tab), help with the guides and
   the player's commands under headings (`/help` opens this tab) and the mode's keys.
 - **In-game administration:** staff roles from the database (moderator, administrator, owner), duty with `/duty`
-  (staff actions only on duty, which shows in the name over the head), sanctions with a reason and an audit log
+  (staff actions only on duty, which shows in the name over the head and spares hunger and thirst until it ends), sanctions with a reason and an audit log
   (kick, ban, mute, freeze, warning, lifting them also for offline players), care of a character (healing, health,
   reviving, gold, the game's items and the mods' custom items by name and kind, for oneself and for players), a
   message to a player, teleports (to a player, to the gates of cities and settlements, back, a step through a wall)

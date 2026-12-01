@@ -40,4 +40,12 @@ public sealed partial class SustenanceApi(
     public void Refill(PlayerId player) => sustenance.Refill(player);
 
     public void SetMeters(PlayerId player, int satiety, int hydration) => sustenance.SetMeters(player, satiety, hydration);
+
+    public void Exempt(PlayerId player, string by) => sustenance.Exempt(player, by);
+
+    public bool Unexempt(PlayerId player, string by) => sustenance.Unexempt(player, by);
+
+    public bool IsExempt(PlayerId player) => sustenance.IsExempt(player);
+
+    public IReadOnlyCollection<PlayerId> Exempted => sustenance.Exempted;
 }

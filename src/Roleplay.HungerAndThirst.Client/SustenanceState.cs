@@ -18,7 +18,7 @@ namespace Roleplay.HungerAndThirst.Client;
 /// countdown already there carries on undisturbed; resetting it to v on every update would make the bar step at the
 /// replication rate (about 5 times a second at fast test rates). It may run up to <see cref="PredictionWindow"/>
 /// points ahead of the last value, which covers a few late updates.</item>
-/// <item>A meal shows at once and is taken out of the satchel at once. The server's <see cref="MealEvent"/> coming
+/// <item>A meal shows at once and is taken out of what the player carries at once. The server's <see cref="MealEvent"/> coming
 /// back (<c>Stage.Observe</c>) keeps the guess, a refusal (<c>Stage.Rejected</c>) takes it back with the reason.</item>
 /// <item>A second meal before the server's cooldown is over is refused here, the way the server would refuse it,
 /// so the bar never jumps up for a meal that is about to be rolled back.</item>

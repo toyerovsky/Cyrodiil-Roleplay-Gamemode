@@ -9,7 +9,7 @@ namespace Roleplay.HungerAndThirst.Common;
 /// the water the feeder is swimming in, for themselves only.
 /// </summary>
 /// <remarks>
-/// <para>Raised by the feeder's client (the satchel, or any mod through <c>ILocalSustenance</c>), or by a server mod as
+/// <para>Raised by the feeder's client (any mod through <c>ILocalSustenance</c>), or by a server mod as
 /// the feeder through <c>ISustenance.Feed</c>. The hunger server checks it (<see cref="MealRefusal"/>), takes the item
 /// from the feeder and fills the eater. Area scope, so the eater and everyone nearby hear about it in
 /// <c>Stage.Observe</c>.</para>

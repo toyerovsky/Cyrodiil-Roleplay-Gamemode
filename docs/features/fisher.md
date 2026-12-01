@@ -49,7 +49,7 @@ longest fish of every species landed on the server. Fishing itself is in `docs/f
 - A fisher is labelled "Fisher" ("Rybak" in Polish) over the head and on the crosshair and, as a trader, takes no harm.
 - **Raw fish are food**: eaten from the game's inventory, a fish or trophy fills the hunger meter of the Hunger and
   Thirst mod: 40 satiety and 70 more for each unit of the item's weight (a perch 75, a pike 180, the golden carp 215), a
-  trophy half as much again, and 10 hydration. The satchel (Alt+H) and Feed on the H wheel do not offer fish.
+  trophy half as much again, and 10 hydration. Feed on the H wheel does not offer fish.
 
 ## 3. Ways in
 
@@ -111,7 +111,7 @@ There is no player command. The staff's panel lists a fisher on its World tab as
 - **Food**: `FishFoods` turns every catalogue fish into a `CustomFood` and `FishFoodRegistration` registers them with
   `ISustenance.RegisterCustomFood` at start. A meal from the game's inventory names a custom item by its network id,
   whose form id is 0: Hunger and Thirst finds its key through `ICustomItems.TryFind` and feeds by the registered values.
-  The satchel and Feed go through `MealEvent`, which names its item by a form id, so they leave custom foods out.
+  Feed goes through `MealEvent`, which names its item by a form id, so it leaves custom foods out.
 
 ## 5. Not checked in the game yet
 
@@ -124,7 +124,7 @@ There is no player command. The staff's panel lists a fisher on its World tab as
 
 ## 6. Not built yet
 
-- Fish in the satchel and on the Feed wheel: `MealEvent` and the client's food table would need to name a custom item.
+- Fish on the Feed wheel: `MealEvent` and the client's food table would need to name a custom item.
 - A fisher who sells crab meat, buys rods back, or keeps a stock that runs out.
 - The name of an angler who is not in the game for a reader introduced to them: the reading would have to bring who
   knows each angler on the board. The race of one who is not in the game: the database does not hold it.

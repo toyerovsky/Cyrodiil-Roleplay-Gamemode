@@ -85,6 +85,7 @@ export const WARE_ICONS = {
   Tomato: 80,
   Torch02: 81,
   Venison: 82,
+  Water: 71,
   WeapIronBow: 83,
   WeapIronClaymore: 84,
   WeapIronDagger: 85,

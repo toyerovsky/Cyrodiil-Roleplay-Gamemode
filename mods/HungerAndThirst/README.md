@@ -10,7 +10,7 @@
 
 
 Survival needs for the ReadyM Roleplay server on OblivionMP. Characters get hungry and thirsty in real time, eat and
-drink from their satchel, and suffer when a meter runs dry. The server owns every number; the client draws two bars
+drink from the game's own inventory, and suffer when a meter runs dry. The server owns every number; the client draws two bars
 and keeps them moving smoothly between updates.
 
 Built on the [OblivionMP mod template](https://github.com/readycodeio/oblivionmp-mod-template), first against SDK
@@ -23,8 +23,10 @@ Built on the [OblivionMP mod template](https://github.com/readycodeio/oblivionmp
   food (amber) from the middle to the right. A nearly empty side pulses and its icon flashes, and the gauge hides
   in the game's menus and dialogue (inventory, containers, map, pause, talking to someone): the mod watches for the
   game's mouse cursor, which is up exactly while one of its menus is.
-- **Alt+H** opens the satchel: every food and drink you carry and what it gives. Up and Down to choose, Enter to eat
-  or drink, Esc or Alt+H to close. While swimming, "Drink from the water" is at the top.
+- Eat and drink from the game's own inventory, as in single player. **Water** (`hunger.water`, a custom item made from
+  Weak Potion of Respite, so it also gives back a little stamina) is the everyday drink: traders sell it, and one
+  bottle gives `bottledWaterHydration`. While swimming, CyrodiilRP's G wheel offers **Drink water** (`waterHydration`
+  a sip).
 - Warnings in the top left as you get hungry, then starving (same for thirst).
 - Each tier puts effects on the character, listed with the active effects under the tier's name:
 
@@ -44,7 +46,7 @@ Built on the [OblivionMP mod template](https://github.com/readycodeio/oblivionmp
   Everything is in `config.json`.
 - Food and drink used from the game's own inventory menu count too: the game reports each meal (the SDK's
   `PlayerConsumeEvent`) and the server feeds by the same food table, with no cooldown since the item is gone. A
-  server that only trusts the satchel sets `countInventoryMeals` to false, see the scope doc.
+  server that only trusts what it serves itself (the wheels) sets `countInventoryMeals` to false, see the scope doc.
 - One player can feed another standing near (`feedRange`, 300 units) from their own pack. CyrodiilRP offers it on
   the H wheel (Feed, then the foods carried); any mod can through the APIs below.
 
@@ -62,13 +64,12 @@ mod's projects to build, and leaves the mod's DLLs out of its own package.
 carries (`CarriedBy`), `Check(feeder, eater, formId)` for a wheel or a button to show why not, and `Feed(feeder, eater,
 formId)`, which raises `MealEvent` as the feeder. `RegisterCustomFood(new CustomFood(key, name, satiety, hydration))`,
 called from a mod's `Start`, makes a custom item of that mod (`ICustomItems`, by its key) food: eaten from the game's
-inventory, it feeds as a food of the table does. The satchel and `Feed` leave custom foods out, since `MealEvent` names
-its item by a form id and a custom item's is 0.
+inventory, it feeds as a food of the table does. `Feed` leaves custom foods out, since `MealEvent` names its item by a
+form id and a custom item's is 0.
 
 **Client, `ILocalSustenance`:** for a UI of your own. The local player's meters as the bars show them (counted down
 between updates, a meal on its way included), rates, bands (`SustenanceBand`), `InWater`, the food table and what the
-player carries; `Eat`, `DrinkWater` and `Feed(player, formId)`; `SatchelOpen` to open or close the satchel;
-`HudEnabled = false` to hide the mod's bars; the `Meal` and `MealRefused` events. Other players' meters replicate on
+player carries; `Eat`, `DrinkWater` and `Feed(player, formId)`; `HudEnabled = false` to hide the mod's bars; the `Meal` and `MealRefused` events. Other players' meters replicate on
 every `Player` as `Satiety` and `Hydration`.
 
 ## Server owners
@@ -94,7 +95,7 @@ the mod.
 | `src/Roleplay.HungerAndThirst.Server/` | the rules, the food table, saving, the service that runs it all, and `ISustenance` |
 | `src/Roleplay.HungerAndThirst.Client/` | prediction, warnings, the CEF page service, and `ILocalSustenance` |
 | `tests/Roleplay.HungerAndThirst.Tests/` | xUnit tests for the rules, food table, shipped config and save file |
-| `Content/web/` | the pages: `hud.html` (the bars), `satchel.html`, and `index.html` to preview both in a browser |
+| `Content/web/` | the page: `hud.html` (the bars), and `index.html` to preview them in a browser |
 | `Content/web/art/` | the bars' pictures, from the game's own vital bar textures (`Art/UI/Modern/HUD/Vitals` of an export), coloured per meter by `tools/bake_vitals.py` |
 | `Content/config.json` | the server config shipped with the mod |
 
@@ -105,8 +106,8 @@ dotnet test Roleplay.HungerAndThirst.sln
 .\MakeModFolder.ps1 Debug     # with .pdb files
 ```
 
-Open `Content/web/index.html?open` in a browser to work on the page without the game: a small mock plays the server,
-H opens the satchel and the meters fall 60 times faster. Add `&low` for low meters.
+Open `Content/web/index.html` in a browser to work on the page without the game: a small mock plays the server, the
+meters fall 60 times faster, X takes a bite out of both and E is a meal. Add `?low` for low meters.
 
 The template's own notes (packaging script, renaming, unblocking downloaded scripts) still apply:
 [oblivionmp-mod-template](https://github.com/readycodeio/oblivionmp-mod-template).

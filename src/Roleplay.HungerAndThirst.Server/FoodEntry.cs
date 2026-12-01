@@ -1,7 +1,7 @@
 namespace Roleplay.HungerAndThirst.Server;
 
 // One line of SustenanceConfig.Foods. Item is the editor id from the SDK catalogue ("Apple", "DrinkAle") or a form
-// id in hex ("0x00033680"). Name is what the satchel shows; it defaults to the item's default name or its editor id.
+// id in hex ("0x00033680"). Name is what the wheels and the log show; it defaults to the item's default name or its editor id.
 public sealed class FoodEntry
 {
     public string Item { get; set; } = "";

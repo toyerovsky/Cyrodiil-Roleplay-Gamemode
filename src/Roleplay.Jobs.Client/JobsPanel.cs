@@ -26,7 +26,7 @@ namespace Roleplay.Jobs.Client;
 public sealed partial class JobsPanel(CefHost cef, IPlayers players, ILogger logger)
 {
     private const string Host = "jobs";
-    // Above Hunger's bars (2), below its satchel (3): over the game, under any window
+    // Above Hunger's bars (2): over the game, under any window
     private const int ZOrder = 2;
     private const double KeepAliveSeconds = 1.0;
     private const double ShowDelaySeconds = 1.0;

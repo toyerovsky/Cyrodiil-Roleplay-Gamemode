@@ -34,7 +34,7 @@ $manifestFiles = @(
 
 # Copied from "Content" into client/ and server/. Add any non-code files your mod ships.
 $clientContentFiles = @(
-    "web"           # the HUD and satchel pages, loaded as readym://hungerandthirst/
+    "web"           # the HUD page, loaded as readym://hungerandthirst/
 )
 
 $serverContentFiles = @(

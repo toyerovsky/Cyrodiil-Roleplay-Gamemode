@@ -29,6 +29,8 @@ namespace Roleplay.HungerAndThirst.Server;
 /// asked for it.
 /// <para>A character that is still loading, or dead, doesn't get hungrier. Death takes the statuses off, and after it
 /// the meters come back to at least the respawn level, so starving can't become a loop.</para>
+/// <para>An exempt player (<see cref="Exempt"/>, staff on duty) doesn't get hungrier either: the meters read full and
+/// the statuses come off, while their own values wait underneath, saved as they are, until the exemption ends.</para>
 /// </summary>
 [Service]
 public sealed partial class SustenanceService(
@@ -64,6 +66,7 @@ public sealed partial class SustenanceService(
     private sealed record Eaten(string Name, int Satiety, int Hydration);
 
     private readonly Dictionary<PlayerId, Meters> _meters = [];
+    private readonly ExemptionRegistry _exempt = new();
     private readonly Inventories _inventories = new();
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private float _saveElapsed;
@@ -102,6 +105,7 @@ public sealed partial class SustenanceService(
 
     private void OnDisconnected(PlayerId player, DisconnectReason reason) => Guard("disconnect", player, () =>
     {
+        _exempt.Forget(player);
         if (!_meters.Remove(player, out Meters? meters))
             return;
         Remember(meters);
@@ -209,6 +213,15 @@ public sealed partial class SustenanceService(
             meters.WasDead = false;
             meters.Satiety = Math.Max(meters.Satiety, SustenanceScale.Clamp(config.RespawnSatiety));
             meters.Hydration = Math.Max(meters.Hydration, SustenanceScale.Clamp(config.RespawnHydration));
+        }
+
+        if (_exempt.Contains(player))
+        {
+            SetRates(player, meters, 0f, 0f);
+            Publish(player, meters);
+            if (meters.Statuses.Count > 0)
+                TakeStatusesOff(player, meters);
+            return;
         }
 
         CharacterStateFlags flags = character.CharacterStateFlags;
@@ -421,15 +434,51 @@ public sealed partial class SustenanceService(
             player, food.Name, food.Satiety, food.Hydration);
     }
 
-    // A game's item by its form id in the table, a custom item, whose form id is 0, by its key among the custom foods.
+    // A game's item by its form id in the table. A custom item (form id 0) by its key among the custom foods, else as the
+    // game item it is a copy of, so a custom water made from a drink quenches like that drink without registering.
     private Eaten? FindEaten(NetworkFormId item)
     {
         if (item.FormId.Value != 0)
             return foods.TryGet(item.FormId.Value, out FoodItem food) ? new Eaten(food.Name, food.Satiety, food.Hydration) : null;
-        return customItems.TryFind(item, out DefinedCustomItem defined) && customFoods.TryGet(defined.Key, out CustomFood custom)
-            ? new Eaten(custom.Name, custom.Satiety, custom.Hydration)
+        if (!customItems.TryFind(item, out DefinedCustomItem defined))
+            return null;
+        if (customFoods.TryGet(defined.Key, out CustomFood custom))
+            return new Eaten(custom.Name, custom.Satiety, custom.Hydration);
+        return foods.TryGet(defined.Item.Base.Value, out FoodItem copied)
+            ? new Eaten($"{defined.Key} (as {copied.Name})", copied.Satiety, copied.Hydration)
             : null;
     }
+
+    /// <summary>
+    /// Spares a player hunger and thirst while anyone holds them exempt: the meters stop falling and read full, and the
+    /// tier effects come off. <paramref name="by"/> names the holder (a mod or a feature), so two holders don't end each
+    /// other's exemption. The player's own meters come back as they were when the last holder lets go.
+    /// </summary>
+    public void Exempt(PlayerId player, string by)
+    {
+        if (!_exempt.Add(player, by) || !_meters.TryGetValue(player, out Meters? meters))
+            return;
+        SetRates(player, meters, 0f, 0f);
+        TakeStatusesOff(player, meters);
+        Publish(player, meters);
+        logger.LogInformation("HungerAndThirst: {Player} is exempt ({By}).", player, by);
+    }
+
+    /// <summary>Lets go of a player <paramref name="by"/> held exempt. False when that holder didn't hold them, or
+    /// others still do.</summary>
+    public bool Unexempt(PlayerId player, string by)
+    {
+        if (!_exempt.Remove(player, by))
+            return false;
+        if (_meters.TryGetValue(player, out Meters? meters))
+            Publish(player, meters);
+        logger.LogInformation("HungerAndThirst: {Player} is no longer exempt ({By}).", player, by);
+        return true;
+    }
+
+    public bool IsExempt(PlayerId player) => _exempt.Contains(player);
+
+    public IReadOnlyCollection<PlayerId> Exempted => _exempt.Players;
 
     /// <summary>A player's meters as their client sees them, with the decay rates and the tier each meter is in.</summary>
     public bool TryGetMeters(PlayerId player, out SustenanceMeters view)
@@ -437,8 +486,9 @@ public sealed partial class SustenanceService(
         view = default;
         if (!_meters.TryGetValue(player, out Meters? meters))
             return false;
-        int satiety = SustenanceRules.Shown(meters.Satiety);
-        int hydration = SustenanceRules.Shown(meters.Hydration);
+        bool exempt = _exempt.Contains(player);
+        int satiety = exempt ? SustenanceScale.Max : SustenanceRules.Shown(meters.Satiety);
+        int hydration = exempt ? SustenanceScale.Max : SustenanceRules.Shown(meters.Hydration);
         view = new SustenanceMeters(satiety, hydration, meters.SatietyRate, meters.HydrationRate,
             TierName(_hungerTiers, satiety), TierName(_thirstTiers, hydration));
         return true;
@@ -536,13 +586,15 @@ public sealed partial class SustenanceService(
         RatesChanged?.Invoke(player, satietyRate, hydrationRate);
     }
 
-    // Writes the whole-number view onto the player, only when it changed, so a slow meter sends nothing most ticks.
+    // Writes the whole-number view onto the player, only when it changed, so a slow meter sends nothing most ticks. An
+    // exempt player's reads full.
     private void Publish(PlayerId player, Meters meters)
     {
         if (!entities.TryLookup(player, out Player entity))
             return;
-        int satiety = SustenanceRules.Shown(meters.Satiety);
-        int hydration = SustenanceRules.Shown(meters.Hydration);
+        bool exempt = _exempt.Contains(player);
+        int satiety = exempt ? SustenanceScale.Max : SustenanceRules.Shown(meters.Satiety);
+        int hydration = exempt ? SustenanceScale.Max : SustenanceRules.Shown(meters.Hydration);
         if (entity.Satiety != satiety)
             entity.Satiety = satiety;
         if (entity.Hydration != hydration)

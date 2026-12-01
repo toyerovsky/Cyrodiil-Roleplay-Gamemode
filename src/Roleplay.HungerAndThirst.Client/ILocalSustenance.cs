@@ -4,8 +4,8 @@ using Roleplay.HungerAndThirst.Common;
 namespace Roleplay.HungerAndThirst.Client;
 
 /// <summary>
-/// The local player's hunger and thirst for other client mods: what to draw in a UI of their own, and the satchel's
-/// actions (eat, drink, feed another player). Inject it; it is registered by this mod's entry point, so a mod using it
+/// The local player's hunger and thirst for other client mods: what to draw in a UI of their own, and the meals
+/// (eat, drink, feed another player). Inject it; it is registered by this mod's entry point, so a mod using it
 /// lists <c>Roleplay.HungerAndThirst</c> in its manifest's dependencies.
 /// </summary>
 /// <remarks>
@@ -52,9 +52,6 @@ public interface ILocalSustenance
 
     /// <summary>Gives <paramref name="eater"/> one from the player's pack. They must stand near (the server's feedRange).</summary>
     void Feed(Player eater, uint formId);
-
-    /// <summary>The mod's satchel (Alt+H) is open. Set it to open or close it.</summary>
-    bool SatchelOpen { get; set; }
 
     /// <summary>False hides the mod's own bars, for a mod that draws hunger and thirst itself. True by default.</summary>
     bool HudEnabled { get; set; }

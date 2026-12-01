@@ -41,8 +41,13 @@ public interface ISustenance
     /// its key at each meal, so it may be defined before or after. A key registered already, or values outside the
     /// scale, throw.
     /// </summary>
-    /// <remarks>The satchel and <see cref="Feed"/> do not offer custom foods: a <see cref="MealEvent"/> names its item
-    /// by a form id, which a custom item lacks.</remarks>
+    /// <remarks>
+    /// <para>A custom item nobody registered still counts from the inventory as the game item it is a copy of
+    /// (<c>CustomItem.CopyOf</c>): a custom water made from a drink of the table quenches like that drink. Register one
+    /// to give it values of its own.</para>
+    /// <para><see cref="Feed"/> does not offer custom foods: a <see cref="MealEvent"/> names its item by a form id,
+    /// which a custom item lacks.</para>
+    /// </remarks>
     void RegisterCustomFood(CustomFood food);
 
     /// <summary>Fills a player's meters to the server's start values, for a mod that gives the player a new
@@ -52,4 +57,23 @@ public interface ISustenance
     /// <summary>Sets a player's meters, from 0 to <see cref="SustenanceScale.Max"/> (full), for a staff tool or a
     /// story event. A value outside the scale is held to it. The tier effects follow on the next tick.</summary>
     void SetMeters(PlayerId player, int satiety, int hydration);
+
+    /// <summary>
+    /// Spares a player hunger and thirst, such as staff on duty: the meters stop falling and read full, and the tier
+    /// effects come off. <paramref name="by"/> names who holds the exemption (your mod or feature), so two mods sparing
+    /// one player don't end each other's. When the last holder calls <see cref="Unexempt"/>, the player's own meters come
+    /// back as they were. Meals still count towards them meanwhile.
+    /// </summary>
+    /// <remarks>An exemption lasts until it is lifted or the player disconnects: one who reconnects is not exempt.</remarks>
+    void Exempt(PlayerId player, string by);
+
+    /// <summary>Lifts the exemption <paramref name="by"/> held. False when that holder didn't hold the player, or another
+    /// still does.</summary>
+    bool Unexempt(PlayerId player, string by);
+
+    /// <summary>Whether anyone holds the player exempt.</summary>
+    bool IsExempt(PlayerId player);
+
+    /// <summary>Every player exempt right now.</summary>
+    IReadOnlyCollection<PlayerId> Exempted { get; }
 }

@@ -16,7 +16,7 @@ public static partial class SustenanceRpc
     [ServerToClient] public static partial void DecayRates(float satietyPerMinute, float hydrationPerMinute);
 
     // The server's food table: for each form id, what it gives and what to call it, same order in every array. Then
-    // the time between two meals, so the satchel can say "still chewing" without asking, and what a sip of water
+    // the time between two meals, so the client can say "still chewing" without asking, and what a sip of water
     // gives.
     [ServerToClient] public static partial void Foods(uint[] formIds, int[] satiety, int[] hydration, string[] names, float cooldownSeconds, int waterHydration);
 }

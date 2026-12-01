@@ -34,12 +34,6 @@ public sealed partial class LocalSustenance(SustenanceState state, SustenancePag
 
     public void Feed(Player eater, uint formId) => state.Feed(eater, formId);
 
-    public bool SatchelOpen
-    {
-        get => page.SatchelOpen;
-        set => page.SatchelOpen = value;
-    }
-
     public bool HudEnabled
     {
         get => page.HudEnabled;

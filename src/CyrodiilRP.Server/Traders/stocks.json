@@ -1,15 +1,17 @@
 {
   "prices": {
     "Torch02": 3,
-    "FishingRod": 25
+    "FishingRod": 25,
+    "Water": 2
   },
   "custom": {
-    "FishingRod": { "item": "fishing.rod", "name": "Fishing Rod", "icon": "Oar01", "weight": 3 }
+    "FishingRod": { "item": "fishing.rod", "name": "Fishing Rod", "icon": "Oar01", "weight": 3 },
+    "Water": { "item": "hunger.water", "name": "Water", "icon": "PotionRestoreFatigueW", "weight": 0.5 }
   },
   "shops": {
     "general": {
       "food": ["Breadloaf", "Apple", "Pear", "Carrot", "Potato", "Onion", "Leek", "Tomato", "CheeseWedge", "CheeseWheel", "Ham", "Venison", "Mutton", "Beef", "Sweetroll", "Sweetcake"],
-      "drink": ["DrinkBeer", "DrinkAle", "DrinkMead", "DrinkWine0Cheap", "DrinkWine1SurilieGood", "DrinkWine2TamikaGood"],
+      "drink": ["Water", "DrinkBeer", "DrinkAle", "DrinkMead", "DrinkWine0Cheap", "DrinkWine1SurilieGood", "DrinkWine2TamikaGood"],
       "clothing": [
         "LowerShirt05", "LowerPants05", "LowerShoes05", "LowerShirt04", "LowerPants04", "LowerShoes04",
         "LowerShirt01", "LowerPants01", "LowerShoes01", "LowerShirt03", "LowerPants03", "LowerShoes03",

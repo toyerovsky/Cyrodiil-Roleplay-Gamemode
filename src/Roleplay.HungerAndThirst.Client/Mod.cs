@@ -18,6 +18,6 @@ public sealed partial class Mod(IDependencyContainer services, SustenancePage pa
         // and nothing fails at build time (same as RpRoll).
         services.RegisterSingleton<ICefRpcHandler>(page);
         services.RegisterSingleton<ILocalSustenance>(api);
-        logger.LogInformation("[HungerAndThirst] Loaded. Alt+H opens the satchel.");
+        logger.LogInformation("[HungerAndThirst] Loaded.");
     }
 }
