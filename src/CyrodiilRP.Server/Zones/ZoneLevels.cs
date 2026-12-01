@@ -27,11 +27,16 @@ internal static class ZoneLevels
     public static bool KeepsGame(ZoneDefinition zone, uint original, ZoneSettings settings) => !zone.RemoveWeak || settings.Keeps(original);
 
     public static uint ListIn(ZoneDefinition zone, uint original, uint spawnerRefId, int zoneLevel, ZoneSettings settings) =>
-        KeepsGame(zone, original, settings) ? original : ListFor(original, spawnerRefId, zoneLevel, settings.Lists);
+        KeepsGame(zone, original, settings) ? original : OwnOr(zone, original, ListFor(original, spawnerRefId, zoneLevel, settings.Lists), settings);
 
-    // The list an empty spawner rolls again: the refill list, or its own where the game's creatures are kept.
+    // The zone's own list, for a spawner a swap sends elsewhere and for one the save handed over already swapped.
+    private static uint OwnOr(ZoneDefinition zone, uint original, uint swapped, ZoneSettings settings) =>
+        zone.ListForm() != 0 && (swapped != original || settings.PutsOn(original)) ? zone.ListForm() : swapped;
+
+    // The list an empty spawner rolls again: the zone's own or else the refill list, or its own where the game's
+    // creatures are kept.
     public static uint RefillIn(ZoneDefinition zone, uint original, ZoneSettings settings) =>
-        KeepsGame(zone, original, settings) ? original : settings.Refill.ListForm();
+        KeepsGame(zone, original, settings) ? original : zone.ListForm() != 0 ? zone.ListForm() : settings.Refill.ListForm();
 
     // The list a spawner rolls: of the swaps of its own list that the zone's level reaches, the one with the highest
     // level, if the spawner is in its share.

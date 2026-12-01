@@ -42,6 +42,11 @@
         <EmbeddedResource Include="Fishing\waters.json" LogicalName="waters.json" />
     </ItemGroup>
 
+    <!-- The game's leveled creature lists the zones roll (tools/generate-zone-lists.py writes game-lists.json). -->
+    <ItemGroup>
+        <EmbeddedResource Include="Zones\game-lists.json" LogicalName="zone-game-lists.json" />
+    </ItemGroup>
+
     <!-- What every item of the game is to the crafting: a trade's product, a material, a relic or exempt. -->
     <ItemGroup>
         <EmbeddedResource Include="Crafting\classification.json" LogicalName="classification.json" />
