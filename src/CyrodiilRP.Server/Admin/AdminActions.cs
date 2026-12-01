@@ -13,6 +13,7 @@ internal static class AdminActions
         StaffPermissions.Gold, StaffPermissions.Item, StaffPermissions.Roles, StaffPermissions.Time, StaffPermissions.Weather,
         StaffPermissions.Spawn, StaffPermissions.Health, StaffPermissions.Message, StaffPermissions.Lore, StaffPermissions.FactionManage, StaffPermissions.Feed,
         StaffPermissions.Gambling, StaffPermissions.Notice, StaffPermissions.Specialization, StaffPermissions.Cap, StaffPermissions.Stat,
+        StaffPermissions.Plot,
     ];
 
     private static readonly string[] SanctionsTab = [StaffPermissions.Unban, StaffPermissions.Unmute, StaffPermissions.Unfreeze];
@@ -36,6 +37,9 @@ internal static class AdminActions
         tabs.Add(AdminTabs.Dice);
         tabs.Add(AdminTabs.Gambling);
         tabs.Add(AdminTabs.Factions);
+        if (allows(StaffPermissions.Plot))
+            tabs.Add(AdminTabs.Plots);
+
         return tabs;
     }
 }

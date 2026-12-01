@@ -13,6 +13,60 @@ public static class PlotBook
     public static Task<List<PlotObject>> LoadObjectsAsync(CyrodiilContext db, CancellationToken ct) =>
         db.PlotObjects.AsNoTracking().OrderBy(o => o.Id).ToListAsync(ct);
 
+    public static Task<List<PlotBuilderName>> LoadBuildersAsync(CyrodiilContext db, CancellationToken ct) =>
+        (from builder in db.PlotBuilders.AsNoTracking()
+         join character in db.Characters on builder.CharacterId equals character.Id
+         orderby builder.PlotId, character.FirstName, character.LastName
+         select new PlotBuilderName(builder.PlotId, builder.CharacterId, character.FirstName + " " + character.LastName))
+        .ToListAsync(ct);
+
+    // The ones waited for since before notBefore are dropped first: their objects are gone some other way.
+    public static async Task<List<long>> TakeStraysAsync(CyrodiilContext db, DateTimeOffset notBefore, CancellationToken ct)
+    {
+        await db.StrayReferences.Where(s => s.Since < notBefore).ExecuteDeleteAsync(ct);
+        return await db.StrayReferences.AsNoTracking().Select(s => s.RefId).ToListAsync(ct);
+    }
+
+    // The ones written already stay as they were. How many were added.
+    public static async Task<int> AddStraysAsync(CyrodiilContext db, IReadOnlyList<long> refIds, DateTimeOffset at, CancellationToken ct)
+    {
+        var known = await db.StrayReferences.Where(s => refIds.Contains(s.RefId)).Select(s => s.RefId).ToListAsync(ct);
+        db.StrayReferences.AddRange(refIds.Except(known).Distinct().Select(refId => new StrayReference { RefId = refId, Since = at }));
+        return await db.SaveChangesAsync(ct);
+    }
+
+    public static Task<int> RemoveStrayAsync(CyrodiilContext db, long refId, CancellationToken ct) =>
+        db.StrayReferences.Where(s => s.RefId == refId).ExecuteDeleteAsync(ct);
+
+    // False when the character builds there already.
+    public static async Task<bool> AddBuilderAsync(CyrodiilContext db, long plotId, long characterId, DateTimeOffset at, CancellationToken ct)
+    {
+        if (await db.PlotBuilders.AnyAsync(b => b.PlotId == plotId && b.CharacterId == characterId, ct))
+            return false;
+
+        db.PlotBuilders.Add(new PlotBuilder { PlotId = plotId, CharacterId = characterId, AddedAt = at });
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    // False when the character did not build there.
+    public static async Task<bool> RemoveBuilderAsync(CyrodiilContext db, long plotId, long characterId, CancellationToken ct) =>
+        await db.PlotBuilders.Where(b => b.PlotId == plotId && b.CharacterId == characterId).ExecuteDeleteAsync(ct) > 0;
+
+    // Null: nobody owns it. False when the plot was gone already.
+    public static async Task<bool> SetOwnerAsync(CyrodiilContext db, long plotId, long? characterId, CancellationToken ct) =>
+        await db.Plots.Where(p => p.Id == plotId).ExecuteUpdateAsync(set => set.SetProperty(p => p.OwnerCharacterId, characterId), ct) > 0;
+
+    // False when the plot was gone already.
+    public static async Task<bool> SetTermsAsync(CyrodiilContext db, long plotId, PlotTerms terms, CancellationToken ct) =>
+        await db.Plots.Where(p => p.Id == plotId)
+            .ExecuteUpdateAsync(set => set.SetProperty(p => p.Kind, terms.Kind).SetProperty(p => p.Price, terms.Price)
+                .SetProperty(p => p.WeeklyTax, terms.WeeklyTax).SetProperty(p => p.Height, terms.Height).SetProperty(p => p.ForSale, terms.ForSale), ct) > 0;
+
+    // False when the plot was gone already.
+    public static async Task<bool> SetSharedWithFactionAsync(CyrodiilContext db, long plotId, bool shared, CancellationToken ct) =>
+        await db.Plots.Where(p => p.Id == plotId).ExecuteUpdateAsync(set => set.SetProperty(p => p.SharedWithFaction, shared), ct) > 0;
+
     public static async Task<long> AddPlotAsync(CyrodiilContext db, Plot plot, CancellationToken ct)
     {
         db.Plots.Add(plot);

@@ -3,4 +3,7 @@ using CyrodiilRP.Data;
 namespace CyrodiilRP.Server.Building;
 
 // The plot architect mode builds on. Width and Depth in tiles, HeightMetres rounded.
-internal sealed record ArchitectPlotView(long Id, PlotKind Kind, int Width, int Depth, int HeightMetres, int Price, int WeeklyTax, int Pieces);
+// MostPieces: how many it holds for this builder, 0 for no most of its own (the staff on duty). Owner: the builder owns it,
+// and Builders, SharedWithFaction and HasFaction are theirs to change (empty and false for anyone else).
+internal sealed record ArchitectPlotView(long Id, PlotKind Kind, int Width, int Depth, int HeightMetres, int Price, int WeeklyTax, int Pieces,
+    int MostPieces, bool Owner, IReadOnlyList<ArchitectBuilderView> Builders, bool SharedWithFaction, bool HasFaction);

@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using CyrodiilRP.Data.Characters;
 using CyrodiilRP.Data.Staff;
+using CyrodiilRP.Server.Building;
 using CyrodiilRP.Server.Chat;
 using CyrodiilRP.Server.Commands;
 using CyrodiilRP.Server.Dice;
@@ -40,6 +42,8 @@ internal sealed partial class AdminPanel(
     LoreCardViews lore,
     LoreCards cards,
     Factions factions,
+    Plots plots,
+    Persistence persistence,
     NoticeBoards notices,
     CharacterSpecializations specializations,
     ILogger logger) : ICommandOutput
@@ -53,6 +57,8 @@ internal sealed partial class AdminPanel(
     private const string SanctionsJob = "admin.sanctions";
     private const string AuditJob = "admin.audit";
     private const string RollsJob = "admin.rolls";
+    private const string PlotsJob = "admin.plots";
+    private const float CentimetresPerMetre = 100f;
 
     // Whose panel is open: their answers go to it, and it follows the players, the duty and the roles.
     private readonly HashSet<PlayerId> _open = [];
@@ -197,6 +203,11 @@ internal sealed partial class AdminPanel(
                 SendNotices(player);
                 break;
 
+            case AdminParts.Plots:
+                if (roles.Allows(player, StaffPermissions.Plot))
+                    fire.Run(PlotsJob, () => SendPlotsAsync(player));
+                break;
+
             case AdminParts.Items:
                 if (Parse(argument, AdminJson.Default.AdminItemFilter) is { } items)
                     rpc.SendAdminPart(player.Id, AdminParts.Items, JsonSerializer.Serialize(views.SearchItems(items), AdminJson.Default.ListAdminItemView));
@@ -292,6 +303,24 @@ internal sealed partial class AdminPanel(
         var card = factions.Find(id) is { } faction ? FactionViews.BuildStaffCard(faction, factions.MapOnline()) : null;
         var lookup = new StaffFactionLookupView(id, card);
         rpc.SendAdminPart(staff.Id, AdminParts.Faction, JsonSerializer.Serialize(lookup, AdminJson.Letters.StaffFactionLookupView));
+    }
+
+    // The owners' names come from the database: an owner may be offline.
+    private async Task SendPlotsAsync(OnlinePlayer staff)
+    {
+        var all = plots.All.OrderBy(plot => plot.Id).ToList();
+        var owners = all.Select(plot => plot.OwnerCharacterId).OfType<long>().Distinct().ToList();
+        var names = owners.Count == 0
+            ? []
+            : (await persistence.Reader.RunAsync((db, ct) => CharacterBook.ListNamesAsync(db, owners, ct))).ToDictionary(name => name.Id, name => name.Name);
+        if (!staff.IsLive)
+            return;
+
+        var list = all.Select(plot => new AdminPlotView(plot.Id, plot.Area, plot.Box.FirstTileX, plot.Box.FirstTileY, plot.Kind.ToString(), plot.Box.Width,
+            plot.Box.Depth, (int)MathF.Round(plot.Box.Height / CentimetresPerMetre), plot.Price, plot.WeeklyTax, plot.OwnerCharacterId,
+            plot.OwnerCharacterId is { } owner ? names.GetValueOrDefault(owner) : null, plot.ForSale, plots.CountOn(plot.Id),
+            plots.ListBuilders(plot.Id).Select(builder => new AdminPlotBuilderView(builder.CharacterId, builder.Name)).ToList(), plot.SharedWithFaction)).ToList();
+        rpc.SendAdminPart(staff.Id, AdminParts.Plots, JsonSerializer.Serialize(list, AdminJson.Letters.ListAdminPlotView));
     }
 
     private void SendNotices(OnlinePlayer staff)

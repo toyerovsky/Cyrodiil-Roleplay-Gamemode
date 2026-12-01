@@ -1,5 +1,6 @@
 using CyrodiilRP.Data;
 using CyrodiilRP.Data.Building;
+using CyrodiilRP.Data.Characters;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -204,6 +205,72 @@ public sealed class PlotBookTests(PostgresFixture pg) : IClassFixture<PostgresFi
             INSERT INTO plot_objects (plot_id, piece, x, y, z, pitch, yaw, roll, state, placed_by_ref, placed_at)
             VALUES ({plot}, {""}, 0, 0, 0, 0, 0, 0, {"Built"}, {"account:test"}, {Now})
             """));
+    }
+
+    [Fact]
+    public async Task A_builder_is_let_build_once_read_back_by_name_and_goes_with_the_plot_or_when_let_go()
+    {
+        var plot = await AddPlotAsync();
+        var builder = await Seeds.CreateCharacterAsync(pg.Factory);
+
+        Assert.True(await pg.RunAsync(db => PlotBook.AddBuilderAsync(db, plot, builder.Id, Now, default)));
+        Assert.False(await pg.RunAsync(db => PlotBook.AddBuilderAsync(db, plot, builder.Id, Now, default)));
+        var read = Assert.Single(await pg.RunAsync(db => PlotBook.LoadBuildersAsync(db, default)), b => b.PlotId == plot);
+        Assert.Equal(new PlotBuilderName(plot, builder.Id, $"{builder.FirstName} {builder.LastName}"), read);
+
+        Assert.True(await pg.RunAsync(db => PlotBook.SetSharedWithFactionAsync(db, plot, true, default)));
+        Assert.True(Assert.Single(await pg.RunAsync(db => PlotBook.LoadPlotsAsync(db, default)), p => p.Id == plot).SharedWithFaction);
+
+        Assert.True(await pg.RunAsync(db => PlotBook.RemoveBuilderAsync(db, plot, builder.Id, default)));
+        Assert.False(await pg.RunAsync(db => PlotBook.RemoveBuilderAsync(db, plot, builder.Id, default)));
+
+        Assert.True(await pg.RunAsync(db => PlotBook.AddBuilderAsync(db, plot, builder.Id, Now, default)));
+        Assert.True(await pg.RunAsync(db => PlotBook.RemovePlotAsync(db, plot, default)));
+        Assert.DoesNotContain(await pg.RunAsync(db => PlotBook.LoadBuildersAsync(db, default)), b => b.PlotId == plot);
+        Assert.False(await pg.RunAsync(db => PlotBook.SetSharedWithFactionAsync(db, plot, false, default)));
+    }
+
+    [Fact]
+    public async Task The_staff_give_a_plot_an_owner_or_none_and_set_its_terms_and_a_character_is_found_by_name_or_id()
+    {
+        var plot = await AddPlotAsync();
+        var owner = await Seeds.CreateCharacterAsync(pg.Factory);
+        var fullName = $"{owner.FirstName} {owner.LastName}";
+
+        Assert.Equal(new CharacterName(owner.Id, fullName), await pg.RunAsync(db => CharacterBook.FindByNameAsync(db, $"  {fullName.ToUpperInvariant()} ", default)));
+        Assert.Equal(new CharacterName(owner.Id, fullName), await pg.RunAsync(db => CharacterBook.FindByIdAsync(db, owner.Id, default)));
+        Assert.Null(await pg.RunAsync(db => CharacterBook.FindByNameAsync(db, "Nobody Here", default)));
+        Assert.Equal([new CharacterName(owner.Id, fullName)], await pg.RunAsync(db => CharacterBook.ListNamesAsync(db, [owner.Id, -1], default)));
+
+        Assert.True(await pg.RunAsync(db => PlotBook.SetOwnerAsync(db, plot, owner.Id, default)));
+        Assert.True(await pg.RunAsync(db => PlotBook.SetTermsAsync(db, plot, new PlotTerms(PlotKind.Industrial, 0, 0, 2500f, ForSale: false), default)));
+        var read = Assert.Single(await pg.RunAsync(db => PlotBook.LoadPlotsAsync(db, default)), p => p.Id == plot);
+        Assert.Equal(owner.Id, read.OwnerCharacterId);
+        Assert.Equal(PlotKind.Industrial, read.Kind);
+        Assert.Equal(0, read.Price);
+        Assert.Equal(0, read.WeeklyTax);
+        Assert.Equal(2500f, read.Height);
+        Assert.False(read.ForSale);
+
+        Assert.True(await pg.RunAsync(db => PlotBook.SetOwnerAsync(db, plot, null, default)));
+        Assert.Null(Assert.Single(await pg.RunAsync(db => PlotBook.LoadPlotsAsync(db, default)), p => p.Id == plot).OwnerCharacterId);
+        Assert.False(await pg.RunAsync(db => PlotBook.SetOwnerAsync(db, -1, null, default)));
+        Assert.False(await pg.RunAsync(db => PlotBook.SetTermsAsync(db, -1, new PlotTerms(PlotKind.Residential, 1, 1, 100f, ForSale: true), default)));
+    }
+
+    [Fact]
+    public async Task A_stray_is_kept_once_until_taken_away_and_one_waited_for_too_long_is_dropped()
+    {
+        const long fresh = 4293918899;
+        const long old = 4293918900;
+        await pg.RunAsync(db => PlotBook.AddStraysAsync(db, [old], Now - TimeSpan.FromDays(40), default));
+
+        Assert.Equal(1, await pg.RunAsync(db => PlotBook.AddStraysAsync(db, [fresh, fresh], Now, default)));
+        Assert.Equal(0, await pg.RunAsync(db => PlotBook.AddStraysAsync(db, [fresh], Now, default)));
+        Assert.Equal([fresh], await pg.RunAsync(db => PlotBook.TakeStraysAsync(db, Now - TimeSpan.FromDays(30), default)));
+
+        Assert.Equal(1, await pg.RunAsync(db => PlotBook.RemoveStrayAsync(db, fresh, default)));
+        Assert.Empty(await pg.RunAsync(db => PlotBook.TakeStraysAsync(db, Now - TimeSpan.FromDays(30), default)));
     }
 
     private Task<long> AddPlotAsync() => pg.RunAsync(db => PlotBook.AddPlotAsync(db, new Plot

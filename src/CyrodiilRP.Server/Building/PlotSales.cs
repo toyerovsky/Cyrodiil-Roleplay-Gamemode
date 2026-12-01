@@ -157,6 +157,7 @@ internal sealed partial class PlotSales(
         SaleVerdict.Yours => BuildingText.SaleYours(plot.Id),
         SaleVerdict.TooMany => BuildingText.SaleTooMany(most),
         SaleVerdict.TooPoor => BuildingText.SaleTooPoor(plot.Id, plot.Price, gold),
+        SaleVerdict.NotForSale => BuildingText.SaleNotForSale(plot.Id),
     };
 
     // False once the window closed or was never opened. One that no longer holds is closed here.

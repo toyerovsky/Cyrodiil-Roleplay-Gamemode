@@ -30,6 +30,7 @@ describe("the architect's catalog of props", () => {
 
   beforeEach(async () => {
     vi.useFakeTimers();
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     ({ game, page } = await mountPage(App, createBridge));
     await game.emit("Pieces", JSON.stringify([{ key: "furniture.table", name: "Table", category: "Furniture", use: "Any" }]), true);
     await game.emit("State", state());
@@ -38,6 +39,7 @@ describe("the architect's catalog of props", () => {
   afterEach(() => {
     page.unmount();
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   const searches = () => game.readSent("ArchitectSearch").map(([json]) => JSON.parse(json));

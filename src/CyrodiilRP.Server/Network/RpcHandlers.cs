@@ -380,6 +380,21 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
     partial void OnArchitectSetCollision(RpcContext context, long[] pieces, bool collides) =>
         callbacks.Raise("rpc.architect_set_collision", ArchitectCollisionAsked, context.Sender, pieces, collides);
 
+    public event Action<PlayerId, int>? ArchitectInviteAsked;
+
+    public event Action<PlayerId, long>? ArchitectBuilderRemoveAsked;
+
+    public event Action<PlayerId, bool>? ArchitectShareAsked;
+
+    partial void OnArchitectInviteBuilder(RpcContext context, int player) =>
+        callbacks.Raise("rpc.architect_invite_builder", ArchitectInviteAsked, context.Sender, player);
+
+    partial void OnArchitectRemoveBuilder(RpcContext context, long character) =>
+        callbacks.Raise("rpc.architect_remove_builder", ArchitectBuilderRemoveAsked, context.Sender, character);
+
+    partial void OnArchitectShareWithFaction(RpcContext context, bool shared) =>
+        callbacks.Raise("rpc.architect_share_with_faction", ArchitectShareAsked, context.Sender, shared);
+
     partial void OnArchitectRemoveMany(RpcContext context, long[] pieces) =>
         callbacks.Raise("rpc.architect_remove_many", ArchitectRemovedMany, context.Sender, pieces);
 

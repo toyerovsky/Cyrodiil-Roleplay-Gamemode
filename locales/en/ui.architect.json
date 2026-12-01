@@ -140,5 +140,17 @@
   "ui.architect.gizmo.PieceSize": "By its length",
   "ui.architect.gizmo_tool_label": "Gizmo (T)",
   "ui.architect.gizmo_tool.Move": "Move",
-  "ui.architect.gizmo_tool.Turn": "Turn"
+  "ui.architect.gizmo_tool.Turn": "Turn",
+  "ui.architect.builders": "Builders",
+  "ui.architect.builders_title": "Who builds here with you",
+  "ui.architect.builders_none": "Only you build here.",
+  "ui.architect.builder_remove": "Stop",
+  "ui.architect.builder_remove_named": "Stop {name} building here",
+  "ui.architect.invite_number": "Player number",
+  "ui.architect.invite": "Let build",
+  "ui.architect.share": "Share with my faction",
+  "ui.architect.share_hint": "Members whose faction rank holds Build may build here. A rank gets it in F10, Faction.",
+  "ui.architect.share_no_faction": "Join or found a faction to share the plot with it.",
+  "ui.architect.pieces_of_most": "{pieces} of {most}",
+  "ui.architect.keys_player": "C opens the pieces. Click a piece to pick it, drag it to move it, drag over the ground to pick many (Ctrl or Shift adds). P lists the plot's pieces. Ctrl+V puts a copied piece down under the mouse, Ctrl+Z takes back the last change. G changes the grid, B gives you your own view, Esc leaves."
 }

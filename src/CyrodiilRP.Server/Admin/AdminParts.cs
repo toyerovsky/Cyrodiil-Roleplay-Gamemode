@@ -31,4 +31,7 @@ internal static class AdminParts
 
     // Every notice up on a board, newest first (a list of AdminNoticeView).
     public const string Notices = "notices";
+
+    // Every plot, by its id (a list of AdminPlotView), for a role that marks plots.
+    public const string Plots = "plots";
 }

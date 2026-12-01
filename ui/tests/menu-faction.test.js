@@ -219,8 +219,9 @@ describe("the menu's faction tab", () => {
     expect(page.find('[data-rank="3"] [data-perm]').exists()).toBe(false);
     expect(page.find('[data-rank="2"]').text()).toContain("New members start here.");
     const chips = page.findAll('[data-rank="4"] [data-perm]');
-    expect(chips.map((chip) => chip.attributes("aria-pressed"))).toEqual(["true", "false", "false"]);
-    expect(chips.map((chip) => chip.element.disabled)).toEqual([false, true, false]);
+    expect(chips.map((chip) => chip.attributes("data-perm"))).toEqual(["Invite", "Kick", "Ranks", "Build"]);
+    expect(chips.map((chip) => chip.attributes("aria-pressed"))).toEqual(["true", "false", "false", "false"]);
+    expect(chips.map((chip) => chip.element.disabled)).toEqual([false, true, false, true]);
   });
 
   it("turns a permission on or off by what the rank holds", async () => {

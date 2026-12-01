@@ -140,5 +140,17 @@
   "ui.architect.gizmo.PieceSize": "O jego długość",
   "ui.architect.gizmo_tool_label": "Uchwyty (T)",
   "ui.architect.gizmo_tool.Move": "Przesuwanie",
-  "ui.architect.gizmo_tool.Turn": "Obracanie"
+  "ui.architect.gizmo_tool.Turn": "Obracanie",
+  "ui.architect.builders": "Budujący",
+  "ui.architect.builders_title": "Kto buduje tu z tobą",
+  "ui.architect.builders_none": "Tylko ty tu budujesz.",
+  "ui.architect.builder_remove": "Odbierz",
+  "ui.architect.builder_remove_named": "Odbierz prawo budowania tutaj: {name}",
+  "ui.architect.invite_number": "Numer gracza",
+  "ui.architect.invite": "Pozwól budować",
+  "ui.architect.share": "Udostępnij mojej frakcji",
+  "ui.architect.share_hint": "Członkowie, których ranga ma prawo budowania, mogą tu budować. Rangi dostają je w F10, Frakcja.",
+  "ui.architect.share_no_faction": "Dołącz do frakcji lub załóż ją, by jej udostępnić działkę.",
+  "ui.architect.pieces_of_most": "{pieces} z {most}",
+  "ui.architect.keys_player": "C otwiera elementy. Kliknij element, żeby go wybrać, przeciągnij, żeby go przesunąć, przeciągnij po ziemi, żeby wybrać wiele (Ctrl lub Shift dodaje). P pokazuje elementy działki. Ctrl+V kładzie skopiowany element pod kursorem, Ctrl+Z cofa ostatnią zmianę. G zmienia siatkę, B daje ci twój własny widok, Esc wychodzi."
 }

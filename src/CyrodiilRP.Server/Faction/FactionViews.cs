@@ -12,6 +12,7 @@ internal static class FactionViews
         FactionPermission.Invite => FactionText.PermInvite,
         FactionPermission.Kick => FactionText.PermKick,
         FactionPermission.Ranks => FactionText.PermRanks,
+        FactionPermission.Build => FactionText.PermBuild,
     };
 
     // "Officer (inviting, removing members)". The leader's rank by its name alone: it holds them all.

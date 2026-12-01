@@ -9,4 +9,7 @@ public enum FactionPermission
     Invite,
     Kick,
     Ranks,
+
+    // Building on the plots of the faction's members who share them with it.
+    Build,
 }

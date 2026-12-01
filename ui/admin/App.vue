@@ -9,6 +9,7 @@ import AuditTab from "./AuditTab.vue";
 import DiceTab from "./DiceTab.vue";
 import GamblingTab from "./GamblingTab.vue";
 import FactionsTab from "./FactionsTab.vue";
+import PlotsTab from "./PlotsTab.vue";
 import { RECENT_KEPT } from "./items.js";
 import ItemsTab from "./ItemsTab.vue";
 import PlayersTab from "./PlayersTab.vue";
@@ -36,6 +37,8 @@ const games = ref(null);
 let gameFilter = {};
 // Every faction, the one picked by its id, and that one in full.
 const factions = ref(null);
+// Every plot, asked for as the Plots tab opens and after every command.
+const plots = ref(null);
 const factionId = ref(null);
 const faction = ref(null);
 const found = ref([]);
@@ -143,6 +146,7 @@ function load(id) {
   if (id === "dice") searchRolls(rollFilter);
   if (id === "gambling") searchGames(gameFilter);
   if (id === "factions") readFactions();
+  if (id === "plots") props.bridge.ask(PARTS.plots, "");
 }
 
 function pick(id) {
@@ -178,6 +182,7 @@ function onPart(kind, data) {
   else if (kind === PARTS.rolls) rolls.value = data.appended && rolls.value ? { ...data, rolls: [...rolls.value.rolls, ...data.rolls] } : data;
   else if (kind === PARTS.gambling) games.value = data;
   else if (kind === PARTS.factions) factions.value = data;
+  else if (kind === PARTS.plots) plots.value = data;
   else if (kind === PARTS.faction) onFaction(data);
 }
 
@@ -199,6 +204,7 @@ function onAnswer(text, done) {
   if (tab.value === "audit") searchAudit(auditFilter);
   if (tab.value === "factions") readFactions();
   if (tab.value === "gambling") searchGames(gameFilter);
+  if (tab.value === "plots") props.bridge.ask(PARTS.plots, "");
 }
 
 function reset() {
@@ -214,6 +220,7 @@ function reset() {
   games.value = null;
   gameFilter = {};
   factions.value = null;
+  plots.value = null;
   factionId.value = null;
   faction.value = null;
   found.value = [];
@@ -313,6 +320,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
             @select="selectFaction"
             @act="act"
           />
+          <PlotsTab v-else-if="tab === 'plots'" :plots="plots" :t="t" :locale="locale" :may="may" :can="can" @act="act" />
           <WorldTab v-else :view="view" :notices="notices" :t="t" :locale="locale" :may="may" :can="can" @act="act" />
         </div>
       </div>

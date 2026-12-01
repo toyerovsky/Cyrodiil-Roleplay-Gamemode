@@ -62,6 +62,10 @@ public sealed class CyrodiilContext(DbContextOptions<CyrodiilContext> options) :
 
     public DbSet<PlotObject> PlotObjects => Set<PlotObject>();
 
+    public DbSet<PlotBuilder> PlotBuilders => Set<PlotBuilder>();
+
+    public DbSet<StrayReference> StrayReferences => Set<StrayReference>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Account>(entity =>
@@ -383,6 +387,22 @@ public sealed class CyrodiilContext(DbContextOptions<CyrodiilContext> options) :
             entity.Property(x => x.PlacedByRef).HasMaxLength(ColumnLengths.Reference);
             entity.HasIndex(x => x.PlotId);
             entity.HasOne<Plot>().WithMany().HasForeignKey(x => x.PlotId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PlotBuilder>(entity =>
+        {
+            entity.ToTable("plot_builders");
+            entity.HasKey(x => new { x.PlotId, x.CharacterId });
+            entity.HasIndex(x => x.CharacterId);
+            entity.HasOne<Plot>().WithMany().HasForeignKey(x => x.PlotId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Character>().WithMany().HasForeignKey(x => x.CharacterId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<StrayReference>(entity =>
+        {
+            entity.ToTable("stray_references");
+            entity.HasKey(x => x.RefId);
+            entity.Property(x => x.RefId).ValueGeneratedNever();
         });
 
         SnakeCase.Apply(modelBuilder);

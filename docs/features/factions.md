@@ -19,7 +19,8 @@ code, the commands and the texts.
 - A new faction has two ranks, named in the founder's language: the leader's rank on top, with every permission, and the
   entry rank at the bottom, which a new member gets. Neither can be deleted or moved.
 - A faction makes ranks of its own between the two, up to 10 ranks in all. A rank's name has 2 to 24 characters.
-- Permissions a rank may hold: `Invite`, `Kick`, `Ranks`.
+- Permissions a rank may hold: `Invite`, `Kick`, `Ranks`, `Build`. `Build` lets the member build on the plots members
+  share with the faction (see `docs/features/building.md`).
 - Who may do what goes by the rank's place:
   - a member is removed, or given a rank, only by one of a higher rank who holds the permission;
   - a rank is changed, moved, deleted or given only if it stands below the actor's own;

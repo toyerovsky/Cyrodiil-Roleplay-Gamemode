@@ -53,6 +53,9 @@ internal sealed partial class Factions(
 
     public FactionRecord? FindOf(OnlinePlayer player) => player.Character is { } character ? _registry.FindOf(character.Id) : null;
 
+    // The faction a character is in now, online or not.
+    public FactionRecord? FindOf(long characterId) => _registry.FindOf(characterId);
+
     public FactionMembership? FindMembership(OnlinePlayer player) =>
         player.Character is { } character && _registry.FindOf(character.Id) is { } faction && faction.FindMember(character.Id) is { } member
             ? new FactionMembership(faction, member)

@@ -44,6 +44,19 @@ export const ACTIONS = {
   cap: { command: "acap", line: "/acap {number} {stat} {cap}", fields: ["cap"] },
   capClear: { command: "acap", line: "/acap {number} {stat} clear" },
   statValue: { command: "astat", line: "/astat {number} {stat} {value}", fields: ["value"] },
+  plotGo: { command: "aplot", line: "/aplot go #{id}" },
+  plotRemove: { command: "aplot", line: "/aplot remove #{id}", fields: ["plotNumber"] },
+  plotOwner: { command: "aplot", line: "/aplot owner #{id} {character}", fields: ["character"] },
+  plotOwnerNone: { command: "aplot", line: "/aplot owner #{id} none" },
+  plotSaleOn: { command: "aplot", line: "/aplot sale #{id} on" },
+  plotSaleOff: { command: "aplot", line: "/aplot sale #{id} off" },
+  plotTerms: { command: "aplot", line: "/aplot terms #{id} {price} {tax}", fields: ["price", "tax"] },
+  plotHeight: { command: "aplot", line: "/aplot height #{id} {metres}", fields: ["metres"] },
+  plotKind: { command: "aplot", line: "/aplot kind #{id} {kind}" },
+  plotBuilderAdd: { command: "aplot", line: "/aplot builder #{id} add {character}", fields: ["character"] },
+  plotBuilderRemove: { command: "aplot", line: "/aplot builder #{id} remove #{builder}" },
+  plotShareOn: { command: "aplot", line: "/aplot share #{id} on" },
+  plotShareOff: { command: "aplot", line: "/aplot share #{id} off" },
 };
 
 // The card's buttons in their order. A pair shows the one that fits: a frozen player gets Unfreeze, not Freeze.

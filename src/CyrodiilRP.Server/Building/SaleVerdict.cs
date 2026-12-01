@@ -16,4 +16,7 @@ internal enum SaleVerdict
 
     // The buyer carries less gold than its price.
     TooPoor,
+
+    // The staff keep it off sale.
+    NotForSale,
 }

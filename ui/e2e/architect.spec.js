@@ -182,6 +182,34 @@ test("the staff pick a piece, turn it with the keys, take it away and let go wit
   await expect(page.locator(".architect")).toHaveCount(0);
 });
 
+test("a player on their own plot sees no staff tools, lets a builder go, lets another build and shares with their faction", async ({ page }, testInfo) => {
+  await page.goto("/architect/index.html#own");
+  await expect(page.locator("[data-catalogue]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-catalogue]")).toHaveCount(0);
+
+  await expect(page.locator('[data-action="remove-plot"]')).toHaveCount(0);
+  await expect(page.locator('[data-action="turn-front"]')).toHaveCount(0);
+  await expect(page.locator("[data-facts]")).toContainText(t("pieces_of_most").replace("{pieces}", "4").replace("{most}", "100"));
+
+  await page.locator('[data-action="builders"]').click();
+  const panel = page.locator("[data-builders]");
+  await expect(panel.locator('[data-builder="41"]')).toContainText("Marcus Varro");
+  await screenshot(page, testInfo, "architect-builders");
+
+  await panel.locator('[data-remove-builder="41"]').click();
+  await expect(panel.locator("[data-builders-empty]")).toHaveText(t("builders_none"));
+  await panel.locator('[data-field="invite-number"]').fill("12");
+  await panel.locator('[data-action="invite-builder"]').click();
+  await expect(panel.locator('[data-builder]')).toContainText("Player 12");
+  await panel.locator('[data-action="share-faction"]').click();
+  await expect(panel.locator('[data-action="share-faction"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-status]")).toContainText(server("shared_on"));
+  await expectNoHorizontalOverflow(page, "[data-builders]");
+  await screenshot(page, testInfo, "architect-builders-shared");
+  expect(await readSent(page, "ArchitectInviteBuilder")).toEqual([[12]]);
+});
+
 test("T swaps the gizmo's arrows for rings that turn the picked piece, and back", async ({ page }, testInfo) => {
   await page.goto("/architect/index.html");
   await expect(page.locator("[data-catalogue]")).toBeVisible();

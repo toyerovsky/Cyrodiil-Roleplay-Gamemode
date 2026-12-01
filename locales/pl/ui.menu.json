@@ -114,5 +114,6 @@
   "ui.menu.faction.leaving": "Odejście",
   "ui.menu.faction.leave": "Opuść frakcję",
   "ui.menu.faction.sole_leader": "Jesteś jedynym liderem. Zanim odejdziesz, nadaj rangę lidera innemu członkowi.",
-  "ui.menu.faction.last_member": "Nie ma tu nikogo poza tobą: twoje odejście rozwiąże frakcję."
+  "ui.menu.faction.last_member": "Nie ma tu nikogo poza tobą: twoje odejście rozwiąże frakcję.",
+  "ui.menu.faction.perm.Build": "Budowanie na udostępnionych działkach"
 }

@@ -12,7 +12,7 @@
   "faction.use.create": "/faction create <name> founds a faction for {fee} gold.",
   "faction.use.kick": "/faction kick <player number or member's name>",
   "faction.use.rank": "/faction rank <player number or member's name> <rank>",
-  "faction.use.perm": "/faction perm <rank> <invite|kick|ranks> [on|off]",
+  "faction.use.perm": "/faction perm <rank> <invite|kick|ranks|build> [on|off]",
   "faction.use.rank_add": "/faction rankadd <name>",
   "faction.use.rank_delete": "/faction rankdel <rank>",
   "faction.use.rank_name": "/faction rankname <rank> <new name>",
@@ -91,5 +91,6 @@
   "faction.staff.use.dissolve": "/afaction dissolve <faction> <reason>",
   "faction.staff.use.rename": "/afaction rename <faction> <new name>",
   "faction.staff.use.lead": "/afaction lead <faction> <player number or member's name>",
-  "faction.staff.use.remove": "/afaction remove <faction> <player number or member's name>"
+  "faction.staff.use.remove": "/afaction remove <faction> <player number or member's name>",
+  "faction.perm.build": "building on shared plots"
 }

@@ -12,6 +12,8 @@ internal sealed class PlotObjectRegistry
 
     public IReadOnlyList<PlotObjectRecord> ListOn(long plotId) => _objects.Values.Where(o => o.PlotId == plotId).OrderBy(o => o.Id).ToList();
 
+    public int Count => _objects.Count;
+
     public int CountOn(long plotId) => _objects.Values.Count(o => o.PlotId == plotId);
 
     // What was read at start, of the plots that are here. A piece placed while the read was on its way is here already.

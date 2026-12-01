@@ -12,6 +12,7 @@ internal static class PlotSaleRules
 
     public static PlotStanding StandingOf(PlotRecord plot, long characterId) => plot.OwnerCharacterId switch
     {
+        null when !plot.ForSale => PlotStanding.NotForSale,
         null => PlotStanding.ForSale,
         var owner when owner == characterId => PlotStanding.Yours,
         _ => PlotStanding.Taken,
@@ -22,6 +23,7 @@ internal static class PlotSaleRules
     {
         PlotStanding.Taken => SaleVerdict.Taken,
         PlotStanding.Yours => SaleVerdict.Yours,
+        PlotStanding.NotForSale => SaleVerdict.NotForSale,
         PlotStanding.ForSale when owned >= most => SaleVerdict.TooMany,
         PlotStanding.ForSale when gold < plot.Price => SaleVerdict.TooPoor,
         PlotStanding.ForSale => SaleVerdict.Accepted,

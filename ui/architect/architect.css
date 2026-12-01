@@ -427,6 +427,33 @@
   list-style: none;
 }
 
+/* The owner's builders: a name and its Stop, then the number to let another build and the faction share. */
+.architect__builder {
+  align-items: center;
+}
+
+.architect__invite {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.architect__invite > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.architect__invite .rp-field__input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.architect__invite > :last-child {
+  flex: none;
+  white-space: nowrap;
+}
+
 .architect__list-row {
   display: flex;
   justify-content: space-between;

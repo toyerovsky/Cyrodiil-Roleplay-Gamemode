@@ -4,8 +4,9 @@
 
 Plots of land the staff mark out on a grid, and pieces of the game's own buildings, fences and furniture placed on them
 from architect mode: a page over the game with a catalogue of pieces, each drawn by the game, dragged into the world
-under the mouse, seen from a camera of the mode's own over the plot. For now only the staff on duty build, and
-everything they place stands finished at once. A player buys a plot for sale at its sign.
+under the mouse, seen from a camera of the mode's own over the plot. The staff on duty build on every plot and mark
+them. A player buys a plot for sale at its sign and builds on it, with the characters they let build there and, when
+they share it, their faction's ranks that hold Build. Everything placed stands finished at once, for no cost yet.
 
 ## 2. Rules (as the staff see them)
 
@@ -19,6 +20,14 @@ everything they place stands finished at once. A player buys a plot for sale at 
   so it shows well while it is made. Only the
   sides across the plot from the view are shaded, as if each showed only its inner face, so the near ones never hide
   what is built behind them; from over the plot all four are. They follow the view as it moves.
+- **Looking after the plots**: the admin panel's Plots tab (`/admin`, for a role with `aplot`) lists every plot with its
+  owner, size and pieces, found by its number, owner or builder. A plot picked shows its place, owner, terms and
+  builders, and buttons that run `/aplot`: Go there (to its sign), Give to a character (by full name or `#id`, offline
+  too) or Take from the owner, Put up for sale or Keep off sale (for a plot nobody owns), Price and tax, Height, the
+  kind, Let a character build or Stop one, Share with the owner's faction or stop, and Remove the plot (the admin types
+  its number first). A change of owner ends the sharing, which was the old owner's.
+- **An event plot**: nobody owns it, kept off sale, and only the characters the staff let build there build on it. Its
+  sign says it is not for sale and offers no Buy.
 - **Removing a plot**: Remove the plot in the panel while building on it, or Remove beside it in the list while
   choosing, asks first (Esc or Keep it leaves it). Removed, it goes with every piece on it as `/aplot remove` takes it,
   and whoever built on it goes back to the list.
@@ -192,14 +201,38 @@ everything they place stands finished at once. A player buys a plot for sale at 
   `building` in `server/config.json`, 1 by default), or the plot is another's or theirs already.
 - **The page closes** when the player walks more than 5 m off, the plot goes, or the player leaves the world. It follows
   the purse and the plot while open: a plot bought by someone else meanwhile shows as taken.
-- Building on one's own plot is not here yet: see Not built yet.
+
+## 2b. Building on a plot (as a player sees it)
+
+- **Who builds**: the owner of the plot; the characters the owner lets build there; and, when the owner shares it with
+  their faction, the members whose rank holds Build (the owner's faction as it is now: leaving it takes the plot from
+  it). The staff on duty build everywhere. Everyone who may build on a plot moves and removes every piece on it.
+- **Building**: `/build` on such a plot opens architect mode there, as the staff's `/abuild`, with every piece of the
+  drawer and the catalog, the gizmo, groups, undo and collision. Off one, it lists the plots within 100 m the player may
+  build on. Marking plots, turning a plot's front and removing a plot stay the staff's: a player's page offers none of
+  them, and the server refuses them.
+- **How much**: a player's plot holds at most 100 pieces (`mostPiecesOnPlayerPlot`), shown beside the plot's facts as
+  "4 of 100". The server holds at most 5,000 pieces on all its plots together (`mostPiecesOnServer`), the staff's too.
+  A house of the catalog is one piece, however many meshes it stands as. Both in `building` in `server/config.json`.
+- **Who builds with the owner**: Builders in the bar, the owner's alone, lists the characters let build there (Stop
+  lets one go), takes a player's number to let them build (Let build, 20 at most, `mostBuildersOnPlot`), and Share with
+  my faction. `/plot invite <number>`, `/plot remove <name or #id>`, `/plot builders` and `/plot share on|off` do the
+  same from the chat, on the plot of the owner's own stood on, or their only one. A player let build is told so.
+- **Losing it**: a builder let go, a faction left, a rank without Build or a plot no longer shared closes architect mode
+  for them within a second, and every change they send after is refused.
 
 ## 3. Ways in
 
 | Way in | What it does | Code |
 |---|---|---|
 | `/aplot new`, `remove`, `list` | Staff on duty: mark a plot, take the one stood on away, list them | `Building/BuildingCommands.cs` |
+| `/aplot sweep` | Staff on duty: takes away the building's furniture, containers and doors within 50 m that no plot holds | `BuildingReferences.SweepNear` |
+| `/aplot go`, `owner`, `sale`, `terms`, `height`, `kind`, `builder`, `share`, `remove` `#plot` | Staff on duty: a plot by its number, as the admin panel's Plots tab runs them | `Building/PlotAdministration.cs` |
+| `/admin`, tab Plots | Every plot and the buttons above | `ui/admin/PlotsTab.vue`, `AdminPanel.SendPlotsAsync` |
 | `/abuild` | Staff on duty: architect mode on the plot stood on, or the plots near to choose from | `Building/BuildingCommands.cs` |
+| `/build` | A player: architect mode on a plot they may build on, or such plots near to choose from | `BuildingCommands.RunPlayerBuild` |
+| `/plot invite`, `remove`, `builders`, `share` | The owner: who builds on their plot with them | `BuildingCommands.RunPlayerPlot`, `PlotSharing` |
+| Builders (architect mode) | The owner's panel of the same | `ui/architect/App.vue`, `Architects.OnInviteAsked` |
 | The architect page | Catalogue (C), picking, the plot's form, Leave | `ui/architect`, `Building/ArchitectOverlay.cs` (client) |
 | B, middle mouse, C | The player's own view and back; in it, pick the piece at the crosshair or open the pieces | `Building/ArchitectOverlay.cs` (client) |
 | H before a sign | Any player: the plot page, Buy | `Building/PlotSales.cs`, `ui/plot`, `Building/PlotSaleOverlay.cs` (client) |
@@ -287,9 +320,28 @@ Both commands are an administrator's. Reading a sign is everyone's.
   measured yet is judged by its origin.
 - **Checks**: the server checks every change again (`Architects`, `ArchitectRules`): the spot, the piece, the fit, the
   plot's form and that the sign stands at the plot's edge.
+- **Who may build**: `PlotAccessRules.Decide` (owner, invited, faction or none, unit tested) and `PlotAccess`, which adds
+  the staff on duty with `abuild` and looks up the owner's faction and the builder's rank (`FactionPermission.Build`,
+  which leaders hold as every permission). `Architects.CheckSession` asks it before every change a game sends
+  (`TryFindBuilding`), so losing the right stops the next change at once, and the watch closes the mode within a second.
+- **Builders**: `plot_builders` (plot and character, both cascading) and `plots.shared_with_faction`, read at start with
+  the plots (`PlotBook.LoadBuildersAsync`, the character's name joined in) and kept in `PlotBuilderRegistry`.
+  `PlotSharing` is the one place that changes them, for `/plot` and the page alike, with the audit `plot.builder_add`,
+  `plot.builder_remove` and `plot.share`.
+- **The staff's changes**: `PlotAdministration` reads a character by name or id from the database
+  (`CharacterBook.FindByNameAsync`, by the name key), writes the owner (`PlotBook.SetOwnerAsync`) or the terms
+  (`PlotBook.SetTermsAsync`: kind, price, tax, height and `plots.for_sale`) and lets `PlotSharing` change the builders
+  and sharing past the owner's limits, with the audit `plot.owner` and `plot.terms`. `PlotSaleRules` reads a plot nobody
+  owns that is off sale as `NotForSale`, and `PlotAccessRules` lets the builders the staff let build on such a plot.
+- **The limits**: `Architects.RefuseMore` before a piece is placed, a piece taken apart into more and a removal undone.
 - **Buying**: `PlotSales` judges the buyer (`PlotSaleRules.Judge`), takes the gold, then writes the owner with
   `PlotBook.BuyAsync`, a single update that holds only while the plot has no owner, so of two buyers at once one gets it
   and the other has the gold back. A failed write gives the gold back too. Audit `economy.plot_buy`.
+- **Strays**: the server holds a cell's objects only while a player is near it, so a piece of furniture, a container or a
+  door whose piece goes while its cell is not loaded (a plot removed from the admin panel far away) cannot be deleted
+  then. `BuildingReferences.Delete` keeps its ref id in `stray_references` and tries again every second; it goes once
+  its cell loads, and one waited for 30 days is dropped. A ref id a piece holds again is never taken. Objects left before
+  this (no row names them) go with `/aplot sweep` near them: server-made, of a form a piece stands as, held by no piece.
 - **Doors taken away**: removing a door piece deletes the server's `Door` with it. A door made before deletion knew doors
   stayed in its cell's save: at load, every door the server made of a catalogue door that no piece holds is deleted
   (`BuildingReferences.SweepDoors`, by the SDK's `ServerRefIds.IsServerMade`).
@@ -301,7 +353,7 @@ Both commands are an administrator's. Reading a sign is everyone's.
 
 ## 5. Not built yet
 
-- Players: building on their own plot, moving only their own pieces, selling a plot back.
+- Players: selling a plot back; a plot owned by a faction itself rather than shared by its owner.
 - Materials for each piece, the plot's storage in a window, blueprints built when the storage holds the materials.
 - The weekly tax and what happens when it is not paid.
 - Removing the flora on a plot (trees, bushes and rocks are the SDK's `IFoliage`, plants are `Flora` entities).

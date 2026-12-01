@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref, useId, watch } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref, useId, useTemplateRef, watch } from "vue";
 import character from "../rp/art/icons/character.webp";
 import items from "../rp/art/icons/items.webp";
 import keys from "../rp/art/icons/keys.webp";
@@ -108,9 +108,35 @@ const pickedIds = ref([]);
 const box = ref(null);
 // The list of the plot's pieces (P), and the words that narrow it.
 const listOpen = ref(false);
+// The owner's panel of who builds on the plot with them, and the player number typed to let one build.
+const buildersOpen = ref(false);
+const inviteNumber = ref("");
 const listFilter = ref("");
 // The row last clicked in the list, where a Shift+click picks from.
 let listAnchor = null;
+// The bar's height follows how its texts wrap: the panel at the left stands in the middle of the screen, or under the
+// bar where the middle would reach into it, and scrolls where the screen is too short for it.
+const PANEL_GAP = 12;
+const barElement = useTemplateRef("bar");
+const panelElement = useTemplateRef("side");
+const panelPlace = reactive({ top: 0, height: 0, barBottom: 0 });
+let panelWatch = null;
+const measurePanel = () => {
+  panelPlace.barBottom = barElement.value?.getBoundingClientRect().bottom ?? 0;
+  panelPlace.height = panelElement.value?.scrollHeight ?? 0;
+};
+const panelStyle = computed(() => {
+  const top = Math.max(panelPlace.barBottom + PANEL_GAP, (screen.height - panelPlace.height) / 2);
+  return { top: `${top}px`, transform: "none", maxHeight: `${screen.height - top - PANEL_GAP}px`, overflowY: "auto" };
+});
+watch([barElement, panelElement], ([bar, side]) => {
+  panelWatch?.disconnect();
+  panelWatch = new ResizeObserver(measurePanel);
+  if (bar) panelWatch.observe(bar);
+  if (side) panelWatch.observe(side);
+  measurePanel();
+});
+
 // The picked piece's gizmo where the game shows it: {origin, x, y, z, rings}, each point [x, y] in shares of the screen,
 // a tip null behind the view or while turning. Rings: one an axis while turning, its points' numbers one after another,
 // empty for one not shown. Null for none.
@@ -141,6 +167,10 @@ const removing = ref(null);
 const removeId = useId();
 
 const building = computed(() => view.value?.tool === "Build");
+// The staff on duty mark plots, move their fronts and remove them. A player's page offers none of it.
+const staff = computed(() => !!view.value?.staff);
+const owner = computed(() => !!view.value?.plot?.owner);
+const invitable = computed(() => /^\d{1,5}$/.test(inviteNumber.value.trim()));
 
 function distanceToSegment(point, from, to) {
   const along = [to[0] - from[0], to[1] - from[1]];
@@ -339,7 +369,7 @@ const facts = computed(() => {
     width: plot.width,
     depth: plot.depth,
     height: plot.heightMetres,
-    pieces: plot.pieces,
+    pieces: plot.mostPieces ? fill(t.value.pieces_of_most, { pieces: plot.pieces, most: plot.mostPieces }) : plot.pieces,
   });
 });
 
@@ -608,6 +638,19 @@ function pickGizmoSpace(space) {
 function toggleList() {
   hidden.value = false;
   listOpen.value = !listOpen.value;
+  if (listOpen.value) buildersOpen.value = false;
+}
+
+function toggleBuilders() {
+  hidden.value = false;
+  buildersOpen.value = !buildersOpen.value;
+  if (buildersOpen.value) listOpen.value = false;
+}
+
+function inviteBuilder() {
+  if (!invitable.value) return;
+  props.bridge.inviteBuilder(Number(inviteNumber.value.trim()));
+  inviteNumber.value = "";
 }
 
 function copy() {
@@ -817,7 +860,7 @@ const KEYS = {
   KeyQ: (event) => turn(-1, event.shiftKey),
   KeyE: (event) => turn(1, event.shiftKey),
   KeyF: () => snapToFloor(),
-  KeyR: () => turnFront(),
+  KeyR: () => staff.value && turnFront(),
   KeyX: () => deselect(),
   KeyG: () => props.bridge.step(),
   ArrowUp: (event) => (event.shiftKey ? raise(1, false) : nudge(1, 0)),
@@ -996,6 +1039,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  panelWatch?.disconnect();
   window.removeEventListener("resize", onResize);
   window.removeEventListener("keydown", onKeydown);
   window.removeEventListener("keyup", onKeyup);
@@ -1034,7 +1078,7 @@ onUnmounted(() => {
 
     <div v-if="boxStyle" class="architect__box" :style="boxStyle" data-box aria-hidden="true" />
 
-    <header class="architect__bar">
+    <header ref="bar" class="architect__bar">
       <div class="architect__heading">
         <h1 class="architect__title">{{ t.title }}: {{ heading }}</h1>
         <p v-if="facts" class="architect__facts" data-facts>{{ facts }}</p>
@@ -1042,19 +1086,20 @@ onUnmounted(() => {
       <div class="architect__tools">
         <RpButton v-if="building" data-action="catalogue" :aria-expanded="catalogue" @click="toggleCatalogue">{{ t.pieces }}</RpButton>
         <RpButton v-if="building" data-action="plot-list" :aria-expanded="listOpen" @click="toggleList">{{ t.on_plot }}</RpButton>
+        <RpButton v-if="building && owner" data-action="builders" :aria-expanded="buildersOpen" @click="toggleBuilders">{{ t.builders }}</RpButton>
         <RpButton v-if="building && !playerView" data-action="look-around" :aria-pressed="lookingAround" @click="toggleLookAround">{{ t.look_around }}</RpButton>
-        <RpButton v-if="choosing" data-action="new-plot" @click="newPlot">{{ t.new_plot_button }}</RpButton>
+        <RpButton v-if="choosing && staff" data-action="new-plot" @click="newPlot">{{ t.new_plot_button }}</RpButton>
         <RpButton v-else data-action="plots" @click="choose(0)">{{ t.plots }}</RpButton>
         <RpButton data-action="leave" @click="leave">{{ t.close }}</RpButton>
       </div>
       <p class="architect__status" :class="status.tone && `architect__status--${status.tone}`" role="status" data-status>{{ status.text }}</p>
       <p class="architect__keys" data-keys>{{ editing ? t.edit_keys : playerView ? t.player_keys : lookingAround ? t.look_keys : t.view_keys }}</p>
-      <p v-if="building && !editing" class="architect__keys">{{ t.keys }}</p>
+      <p v-if="building && !editing" class="architect__keys">{{ staff ? t.keys : t.keys_player }}</p>
     </header>
 
     <span v-if="playing" class="architect__crosshair" aria-hidden="true" data-crosshair />
 
-    <aside v-if="choosing && !playing" class="architect__panel architect__choices-panel" :aria-label="t.choose_title" data-choices>
+    <aside v-if="choosing && !playing" ref="side" :style="panelStyle" class="architect__panel architect__choices-panel" :aria-label="t.choose_title" data-choices>
       <p class="architect__setting-name">{{ t.plots_near }}</p>
       <ul v-if="choices.length" class="architect__plot-list">
         <li v-for="choice in choices" :key="choice.id" class="architect__plot-choice">
@@ -1064,7 +1109,7 @@ onUnmounted(() => {
           </div>
           <div class="architect__choice-acts">
             <RpButton :data-choose="choice.id" :aria-label="fill(t.build_on, { plot: choice.name })" @click="choose(choice.id)">{{ t.build }}</RpButton>
-            <RpButton :data-remove="choice.id" :aria-label="fill(t.remove_named, { plot: choice.name })" @click="askRemove(choice)">
+            <RpButton v-if="staff" :data-remove="choice.id" :aria-label="fill(t.remove_named, { plot: choice.name })" @click="askRemove(choice)">
               {{ t.remove }}
             </RpButton>
           </div>
@@ -1073,7 +1118,7 @@ onUnmounted(() => {
       <p v-else class="architect__plot-facts" data-no-plots>{{ t.no_plots }}</p>
     </aside>
 
-    <aside v-if="building && !playing" class="architect__panel" :aria-label="t.panel" data-panel>
+    <aside v-if="building && !playing" ref="side" :style="panelStyle" class="architect__panel" :aria-label="t.panel" data-panel>
         <div class="architect__setting" role="group" :aria-label="t.grid_label">
           <p class="architect__setting-name">{{ t.grid_label }}</p>
           <div class="architect__choices">
@@ -1102,8 +1147,8 @@ onUnmounted(() => {
           <p class="architect__setting-name">{{ t.plot_label }}</p>
           <div class="architect__choices">
             <RpButton data-action="undo" @click="undo">{{ t.undo }}</RpButton>
-            <RpButton data-action="turn-front" :disabled="!!selected" @click="turnFront">{{ t.turn_front }}</RpButton>
-            <RpButton data-action="remove-plot" @click="askRemove(view.plot)">{{ t.remove_plot }}</RpButton>
+            <RpButton v-if="staff" data-action="turn-front" :disabled="!!selected" @click="turnFront">{{ t.turn_front }}</RpButton>
+            <RpButton v-if="staff" data-action="remove-plot" @click="askRemove(view.plot)">{{ t.remove_plot }}</RpButton>
           </div>
         </div>
         <div class="architect__setting" role="group" :aria-label="t.gizmo_tool_label">
@@ -1152,6 +1197,36 @@ onUnmounted(() => {
       <p v-else class="architect__plot-facts" data-list-empty>{{ plotPieces.length ? t.list_nothing : t.list_empty }}</p>
       <p class="architect__list-hint">{{ t.list_hint }}</p>
       <RpButton v-if="listRows.length > 1" data-action="pick-all" @click="pickAllRows">{{ fill(t.pick_all, { count: listRows.length }) }}</RpButton>
+    </aside>
+
+    <aside v-if="building && owner && buildersOpen && !playing" class="architect__list-panel" :aria-label="t.builders_title" data-builders>
+      <p class="architect__setting-name">{{ t.builders_title }}</p>
+      <ul v-if="view.plot.builders.length" class="architect__list" :aria-label="t.builders_title">
+        <li v-for="builder in view.plot.builders" :key="builder.character" class="architect__list-row architect__builder" :data-builder="builder.character">
+          <span class="architect__list-name">{{ builder.name }}</span>
+          <RpButton
+            :data-remove-builder="builder.character"
+            :aria-label="fill(t.builder_remove_named, { name: builder.name })"
+            @click="props.bridge.removeBuilder(builder.character)"
+          >
+            {{ t.builder_remove }}
+          </RpButton>
+        </li>
+      </ul>
+      <p v-else class="architect__plot-facts" data-builders-empty>{{ t.builders_none }}</p>
+      <form class="architect__invite" novalidate @submit.prevent="inviteBuilder">
+        <RpField v-model="inviteNumber" :label="t.invite_number" inputmode="numeric" data-field="invite-number" />
+        <RpButton type="submit" data-action="invite-builder" :disabled="!invitable">{{ t.invite }}</RpButton>
+      </form>
+      <RpChip
+        :pressed="view.plot.sharedWithFaction"
+        :disabled="!view.plot.hasFaction && !view.plot.sharedWithFaction"
+        data-action="share-faction"
+        @click="props.bridge.shareWithFaction(!view.plot.sharedWithFaction)"
+      >
+        {{ t.share }}
+      </RpChip>
+      <p class="architect__list-hint">{{ view.plot.hasFaction || view.plot.sharedWithFaction ? t.share_hint : t.share_no_faction }}</p>
     </aside>
 
     <section v-if="building && group" class="architect__picked" :aria-label="fill(t.picked_many, { count: pickedIds.length })" data-picked data-group>

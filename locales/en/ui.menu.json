@@ -114,5 +114,6 @@
   "ui.menu.faction.leaving": "Leaving",
   "ui.menu.faction.leave": "Leave the faction",
   "ui.menu.faction.sole_leader": "You are the only leader. Give the leader's rank to another member before you leave.",
-  "ui.menu.faction.last_member": "You are the last member: leaving dissolves the faction."
+  "ui.menu.faction.last_member": "You are the last member: leaving dissolves the faction.",
+  "ui.menu.faction.perm.Build": "Build on shared plots"
 }

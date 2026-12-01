@@ -5,6 +5,7 @@ import noticeTexts from "../../locales/en/notices.json";
 import sanctionTexts from "../../locales/en/sanctions.json";
 import spawnTexts from "../../locales/en/spawn.json";
 import staff from "../../locales/en/staff.json";
+import buildingTexts from "../../locales/en/building.json";
 import { fill } from "../shared/locale.js";
 
 const ANSWER_MS = 50;
@@ -21,7 +22,7 @@ const SPAWN_HERE = { x: 26002, y: -90418, z: 1198 };
 const ALL_COMMANDS = [
   "duty", "aheal", "afeed", "ahp", "arevive", "agoto", "abring", "aback", "atp", "afreeze", "aunfreeze", "amute", "aunmute", "awarn", "akick",
   "aban", "aunban", "agold", "aitem", "aroles", "atime", "aweather", "aspawn", "amsg", "alore", "afaction",
-  "anotice", "aspec", "acap", "astat", "agamble",
+  "anotice", "aspec", "acap", "astat", "agamble", "aplot",
 ];
 const ADMIN_COMMANDS = ["agold", "aitem", "aroles", "atime", "aweather", "aban", "aunban", "aspawn", "afaction", "aspec", "acap", "astat"];
 
@@ -83,6 +84,67 @@ const ITEMS = [
   ["Arrow1Iron", "Iron Arrow", "AMMO"], ["SoulGem5GrandEmpty", "Grand Soul Gem", "SLGM"],
 ].map(([id, name, type]) => ({ id, name, type, count: 0, worn: false }));
 const SEARCH_FROM = 2;
+
+// The plots the staff look after: one a player owns, building with a friend and sharing with their faction, one for
+// sale, and one kept off sale for an event, built on by two builders. /aplot changes them as the server would.
+function pretendPlots() {
+  let all = [
+    { id: 3, area: "L_Tamriel", tileX: 140, tileY: -775, kind: "Residential", width: 12, depth: 8, heightMetres: 15, price: 5000, weeklyTax: 100,
+      owner: 21, ownerName: "Marius Varro", forSale: true, pieces: 64, builders: [{ character: 41, name: "Lucia Gallus" }], sharedWithFaction: true },
+    { id: 4, area: "L_Tamriel", tileX: 158, tileY: -775, kind: "Residential", width: 10, depth: 10, heightMetres: 15, price: 4000, weeklyTax: 80,
+      owner: null, ownerName: null, forSale: true, pieces: 0, builders: [], sharedWithFaction: false },
+    { id: 5, area: "L_Tamriel", tileX: 120, tileY: -760, kind: "Industrial", width: 24, depth: 16, heightMetres: 25, price: 0, weeklyTax: 0,
+      owner: null, ownerName: null, forSale: false, pieces: 12, builders: [{ character: 52, name: "Elsia Ramaryn" }, { character: 53, name: "Brannoc" }],
+      sharedWithFaction: false },
+  ];
+  const say = (key, values) => fill(buildingTexts[`building.${key}`], values);
+  const change = (id, values) => (all = all.map((plot) => (plot.id === id ? { ...plot, ...values } : plot)));
+  return {
+    list: () => all,
+    run(line) {
+      const [, verb, mark, ...rest] = line.split(" ");
+      const id = Number(mark.slice(1));
+      const plot = all.find((each) => each.id === id);
+      if (verb === "go") return say("staff_at_plot", { plot: id });
+      if (verb === "remove") {
+        all = all.filter((each) => each.id !== id);
+        return `Plot #${id} is gone with everything on it.`;
+      }
+      if (verb === "owner" && rest[0] === "none") {
+        change(id, { owner: null, ownerName: null, sharedWithFaction: false });
+        return say("staff_owner_none", { plot: id });
+      }
+      if (verb === "owner") {
+        const name = rest.join(" ");
+        change(id, { owner: 60, ownerName: name, sharedWithFaction: false });
+        return say("staff_owner_set", { plot: id, name });
+      }
+      if (verb === "sale") {
+        change(id, { forSale: rest[0] === "on" });
+        return say(rest[0] === "on" ? "staff_for_sale" : "staff_not_for_sale", { plot: id });
+      }
+      if (verb === "terms") change(id, { price: Number(rest[0]), weeklyTax: Number(rest[1]) });
+      if (verb === "height") change(id, { heightMetres: Number(rest[0]) });
+      if (verb === "kind") change(id, { kind: rest[0] === "industrial" ? "Industrial" : "Residential" });
+      if (["terms", "height", "kind"].includes(verb)) {
+        const now = all.find((each) => each.id === id);
+        return say("staff_terms", { plot: id, kind: now.kind, price: now.price, tax: now.weeklyTax, metres: now.heightMetres });
+      }
+      if (verb === "builder" && rest[0] === "add") {
+        const name = rest.slice(1).join(" ");
+        change(id, { builders: [...plot.builders, { character: 70 + plot.builders.length, name }] });
+        return say("staff_builder_added", { name, plot: id });
+      }
+      if (verb === "builder") {
+        const gone = plot.builders.find((builder) => `#${builder.character}` === rest[1]);
+        change(id, { builders: plot.builders.filter((builder) => builder !== gone) });
+        return say("staff_builder_removed", { name: gone?.name ?? "", plot: id });
+      }
+      change(id, { sharedWithFaction: rest[0] === "on" });
+      return say(rest[0] === "on" ? "staff_shared_on" : "staff_shared_off", { plot: id });
+    },
+  };
+}
 
 // The factions the staff read: the Fighters Guild with its ranks and a long roll, the Mages Guild, and one whose only
 // member is its leader. /afaction changes them as the server would.
@@ -184,7 +246,7 @@ const INVENTORY = [
 
 // The owner on duty with every tab, and the players online. #card opens on Brannoc, frozen in a dungeon with a long name.
 // #offduty is a moderator off duty: the buttons wait for the duty. #sanctions, #audit, #world and #items open on their
-// tab, #dice on the roll log, #factions on the factions. The staff member stands outside, where the trader is.
+// tab, #dice on the roll log, #factions on the factions, #plots on the plots. The staff member stands outside, where the trader is.
 export function pretendGame(readym) {
   const scenario = location.hash.slice(1);
   const now = Date.now();
@@ -195,9 +257,10 @@ export function pretendGame(readym) {
   let lore = LORE;
   const emitLater = (name, ...args) => setTimeout(() => readym.emit(name, ...args), ANSWER_MS);
   const guilds = pretendFactions(now);
+  const lots = pretendPlots();
 
   const state = (focus = null) => ({
-    tab: ["sanctions", "audit", "world", "items", "dice", "gambling", "factions"].includes(scenario) ? scenario : scenario === "nospawn" ? "world" : "players",
+    tab: ["sanctions", "audit", "world", "items", "dice", "gambling", "factions", "plots"].includes(scenario) ? scenario : scenario === "nospawn" ? "world" : "players",
     focus,
     self: SELF,
     area: "L_Tamriel",
@@ -205,7 +268,7 @@ export function pretendGame(readym) {
     onDuty,
     tabs: moderator
       ? ["players", "sanctions", "audit", "world", "dice", "gambling", "factions"]
-      : ["players", "items", "sanctions", "audit", "world", "dice", "gambling", "factions"],
+      : ["players", "items", "sanctions", "audit", "world", "dice", "gambling", "factions", "plots"],
     allowed: moderator ? MODERATOR_COMMANDS : ALL_COMMANDS,
     players: PLAYERS,
     places: PLACES,
@@ -317,6 +380,7 @@ export function pretendGame(readym) {
       if (kind === "sanctions") emitLater("Part", kind, JSON.stringify(sanctions));
       if (kind === "notices") emitLater("Part", kind, JSON.stringify(notices));
       if (kind === "factions") emitLater("Part", kind, JSON.stringify(guilds.list()));
+      if (kind === "plots") emitLater("Part", kind, JSON.stringify(lots.list()));
       if (kind === "faction") emitLater("Part", kind, JSON.stringify(guilds.read(Number(argument))));
       if (kind === "lore") {
         const number = Number(argument);
@@ -371,6 +435,8 @@ export function pretendGame(readym) {
       const text =
         command === "afaction"
           ? guilds.run(line)
+          : command === "aplot"
+          ? lots.run(line)
           : (answers[command]?.(["atp", "aspawn"].includes(command) ? line.split(" ")[1] : who) ?? `${line}: done`);
       emitLater("Answer", text, true);
       emitLater("State", JSON.stringify(state()));

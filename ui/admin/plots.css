@@ -1,0 +1,117 @@
+/* The list of plots beside the one picked, each scrolling on its own, as the factions tab. */
+.admin-plots {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.75fr) minmax(0, 1.5fr);
+  gap: 22px;
+  height: 100%;
+}
+
+.admin-plots__list {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+}
+
+.admin-plots__rows {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 6px 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.admin-plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 10px;
+  width: 100%;
+  padding: 8px 12px;
+  font-family: var(--font-body);
+  font-size: 16px;
+  text-align: left;
+  color: var(--ink);
+  background: var(--ink-wash);
+  border: 1px solid var(--parchment-edge);
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+
+.admin-plot:hover:not(.admin-plot--on) {
+  background: var(--row-hover);
+}
+
+.admin-plot:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.admin-plot--on {
+  border-image: url("../rp/art/game/entry.webp") 8 24 fill / 4px 12px stretch;
+}
+
+.admin-plot__number {
+  grid-row: span 2;
+  font-weight: 700;
+  color: var(--gold-dark);
+}
+
+.admin-plot__owner {
+  font-weight: 700;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.admin-plot__meta {
+  font-size: 15px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.admin-plots__card {
+  min-height: 0;
+  padding-right: 8px;
+  overflow-y: auto;
+}
+
+.admin-plots__title {
+  margin: 0;
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 24px;
+}
+
+.admin-plots__where {
+  margin: 2px 0;
+  color: var(--ink-soft);
+}
+
+.admin-plots__line {
+  margin: 0 0 6px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.admin-plots__builders {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-plots__builder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 4px 8px;
+  border-radius: var(--radius-small);
+}
+
+.admin-plots__builder:nth-child(odd) {
+  background: var(--ink-wash);
+}

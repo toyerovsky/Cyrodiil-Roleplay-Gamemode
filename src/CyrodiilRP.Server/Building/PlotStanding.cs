@@ -12,4 +12,7 @@ internal enum PlotStanding
 
     // Another character's.
     Taken,
+
+    // Nobody's, and the staff keep it off sale: a plot for an event.
+    NotForSale,
 }

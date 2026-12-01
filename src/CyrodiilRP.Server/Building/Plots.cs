@@ -39,10 +39,16 @@ internal sealed partial class Plots(
     private const string PlotRemovedEvent = "plots.plot_removed";
     private const string LoadedEvent = "plots.loaded";
     private const string BuyJob = "plots.buy";
+    private const string AddBuilderJob = "plots.add_builder";
+    private const string RemoveBuilderJob = "plots.remove_builder";
+    private const string ShareJob = "plots.share";
+    private const string OwnerJob = "plots.set_owner";
+    private const string TermsJob = "plots.set_terms";
 
 
     private readonly PlotRegistry _plots = new();
     private readonly PlotObjectRegistry _objects = new();
+    private readonly PlotBuilderRegistry _builders = new();
     private PieceRegistry? _pieces;
 
     // The asset catalog's props, read off the update thread as the mod starts: null until then, or when they could not be.
@@ -77,6 +83,83 @@ internal sealed partial class Plots(
     public IReadOnlyList<PlotObjectRecord> ListOn(long plotId) => _objects.ListOn(plotId);
 
     public int CountOn(long plotId) => _objects.CountOn(plotId);
+
+    // Every piece on every plot of the server.
+    public int CountAll => _objects.Count;
+
+    // The game's objects the pieces are, by ref id.
+    public IReadOnlySet<uint> ListRefIds() => _objects.ListRefIds();
+
+    public bool IsBuilder(long plotId, long characterId) => _builders.IsBuilder(plotId, characterId);
+
+    public IReadOnlyList<PlotBuilderRecord> ListBuilders(long plotId) => _builders.ListOn(plotId);
+
+    // False when the character builds there already.
+    public async Task<bool> AddBuilderAsync(PlotRecord plot, long characterId, string name)
+    {
+        if (_builders.IsBuilder(plot.Id, characterId))
+            return false;
+
+        var added = await persistence.Writer.EnqueueAsync(AddBuilderJob, (db, ct) => PlotBook.AddBuilderAsync(db, plot.Id, characterId, clock.UtcNow, ct));
+        if (added && _plots.TryFind(plot.Id, out _))
+            _builders.Put(new PlotBuilderRecord(plot.Id, characterId, name));
+        return added;
+    }
+
+    // False when the character did not build there.
+    public async Task<bool> RemoveBuilderAsync(PlotRecord plot, long characterId)
+    {
+        var removed = await persistence.Writer.EnqueueAsync(RemoveBuilderJob, (db, ct) => PlotBook.RemoveBuilderAsync(db, plot.Id, characterId, ct));
+        _builders.Remove(plot.Id, characterId);
+        return removed;
+    }
+
+    // Null: nobody owns it. Sharing with a faction was the owner's, so it ends with them. Null back when the plot was gone.
+    public async Task<PlotRecord?> SetOwnerAsync(PlotRecord plot, long? characterId)
+    {
+        var written = await persistence.Writer.EnqueueAsync(OwnerJob, (db, ct) => PlotBook.SetOwnerAsync(db, plot.Id, characterId, ct));
+        var newOwner = characterId != plot.OwnerCharacterId;
+        if (written && newOwner)
+            await persistence.Writer.EnqueueAsync(ShareJob, (db, ct) => PlotBook.SetSharedWithFactionAsync(db, plot.Id, false, ct));
+        if (!written || !_plots.TryFind(plot.Id, out var current))
+            return null;
+
+        var now = current with { OwnerCharacterId = characterId, SharedWithFaction = !newOwner && current.SharedWithFaction };
+        _plots.Replace(now);
+        callbacks.Raise(PlotsChangedEvent, PlotsChanged, now.AreaId);
+        return now;
+    }
+
+    // Null when the plot was gone already.
+    public async Task<PlotRecord?> SetTermsAsync(PlotRecord plot, PlotTerms terms)
+    {
+        if (!await persistence.Writer.EnqueueAsync(TermsJob, (db, ct) => PlotBook.SetTermsAsync(db, plot.Id, terms, ct)) || !_plots.TryFind(plot.Id, out var current))
+            return null;
+
+        var now = current with
+        {
+            Kind = terms.Kind,
+            Price = terms.Price,
+            WeeklyTax = terms.WeeklyTax,
+            Box = current.Box with { Height = terms.Height },
+            ForSale = terms.ForSale,
+        };
+        _plots.Replace(now);
+        callbacks.Raise(PlotsChangedEvent, PlotsChanged, now.AreaId);
+        return now;
+    }
+
+    // Null when the plot was gone already.
+    public async Task<PlotRecord?> ShareWithFactionAsync(PlotRecord plot, bool shared)
+    {
+        var written = await persistence.Writer.EnqueueAsync(ShareJob, (db, ct) => PlotBook.SetSharedWithFactionAsync(db, plot.Id, shared, ct));
+        if (!written || !_plots.TryFind(plot.Id, out var current))
+            return null;
+
+        var now = current with { SharedWithFaction = shared };
+        _plots.Replace(now);
+        return now;
+    }
 
     public PlotRecord? FindAt(AreaId area, Vector3 position) => _plots.FindAt(area, position.X, position.Y);
 
@@ -113,10 +196,12 @@ internal sealed partial class Plots(
     {
         List<Plot> plots;
         List<PlotObject> objects;
+        List<PlotBuilderName> builders;
         try
         {
             plots = await persistence.Reader.RunAsync(PlotBook.LoadPlotsAsync);
             objects = await persistence.Reader.RunAsync(PlotBook.LoadObjectsAsync);
+            builders = await persistence.Reader.RunAsync(PlotBook.LoadBuildersAsync);
         }
         catch (Exception exception) when (DatabaseFailures.Is(exception))
         {
@@ -129,6 +214,7 @@ internal sealed partial class Plots(
         await AddCatalogAsync();
         _plots.Load(plots.Select(ToRecord));
         _objects.Load(objects.Select(ToRecord), id => _plots.TryFind(id, out _));
+        _builders.Load(builders.Select(row => new PlotBuilderRecord(row.PlotId, row.CharacterId, row.Name)));
 
         // Players who came while the database was not up see the plots of their area now.
         foreach (var area in plots.Select(p => new AreaId(p.Area)).Distinct())
@@ -237,6 +323,7 @@ internal sealed partial class Plots(
         var removed = await persistence.Writer.EnqueueAsync(RemovePlotJob, (db, ct) => PlotBook.RemovePlotAsync(db, plot.Id, ct));
         _plots.Remove(plot.Id);
         _objects.RemovePlot(plot.Id);
+        _builders.RemovePlot(plot.Id);
         callbacks.Raise(PlotsChangedEvent, PlotsChanged, plot.AreaId);
         callbacks.Raise(PlotRemovedEvent, PlotRemoved, plot);
         return removed;
@@ -357,7 +444,9 @@ internal sealed partial class Plots(
         row.WeeklyTax,
         row.OwnerCharacterId,
         new Vector3(row.SignX, row.SignY, row.SignZ),
-        row.SignYaw);
+        row.SignYaw,
+        row.SharedWithFaction,
+        row.ForSale);
 
     private static PlotObjectRecord ToRecord(PlotObject row) =>
         new(row.Id, row.PlotId, row.Piece, new Vector3(row.X, row.Y, row.Z), new Vector3(row.Pitch, row.Yaw, row.Roll), row.State,

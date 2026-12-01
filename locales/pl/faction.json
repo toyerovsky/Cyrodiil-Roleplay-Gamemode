@@ -12,7 +12,7 @@
   "faction.use.create": "/faction create <nazwa> zakłada frakcję za {fee} szt. złota.",
   "faction.use.kick": "/faction kick <numer gracza albo imię i nazwisko członka>",
   "faction.use.rank": "/faction rank <numer gracza albo imię i nazwisko członka> <ranga>",
-  "faction.use.perm": "/faction perm <ranga> <invite|kick|ranks> [on|off]",
+  "faction.use.perm": "/faction perm <ranga> <invite|kick|ranks|build> [on|off]",
   "faction.use.rank_add": "/faction rankadd <nazwa>",
   "faction.use.rank_delete": "/faction rankdel <ranga>",
   "faction.use.rank_name": "/faction rankname <ranga> <nowa nazwa>",
@@ -91,5 +91,6 @@
   "faction.staff.use.dissolve": "/afaction dissolve <frakcja> <powód>",
   "faction.staff.use.rename": "/afaction rename <frakcja> <nowa nazwa>",
   "faction.staff.use.lead": "/afaction lead <frakcja> <numer gracza albo imię i nazwisko członka>",
-  "faction.staff.use.remove": "/afaction remove <frakcja> <numer gracza albo imię i nazwisko członka>"
+  "faction.staff.use.remove": "/afaction remove <frakcja> <numer gracza albo imię i nazwisko członka>",
+  "faction.perm.build": "budowanie na udostępnionych działkach"
 }

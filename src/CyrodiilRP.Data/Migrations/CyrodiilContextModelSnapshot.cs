@@ -1221,6 +1221,10 @@ namespace CyrodiilRP.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("first_tile_y");
 
+                    b.Property<bool>("ForSale")
+                        .HasColumnType("boolean")
+                        .HasColumnName("for_sale");
+
                     b.Property<float>("GroundZ")
                         .HasColumnType("real")
                         .HasColumnName("ground_z");
@@ -1252,6 +1256,10 @@ namespace CyrodiilRP.Data.Migrations
                     b.Property<int>("Price")
                         .HasColumnType("integer")
                         .HasColumnName("price");
+
+                    b.Property<bool>("SharedWithFaction")
+                        .HasColumnType("boolean")
+                        .HasColumnName("shared_with_faction");
 
                     b.Property<float>("SignX")
                         .HasColumnType("real")
@@ -1292,6 +1300,29 @@ namespace CyrodiilRP.Data.Migrations
 
                             t.HasCheckConstraint("ck_plots_size", "width > 0 AND depth > 0 AND height > 0");
                         });
+                });
+
+            modelBuilder.Entity("CyrodiilRP.Data.PlotBuilder", b =>
+                {
+                    b.Property<long>("PlotId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("plot_id");
+
+                    b.Property<long>("CharacterId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("character_id");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.HasKey("PlotId", "CharacterId")
+                        .HasName("pk_plot_builders");
+
+                    b.HasIndex("CharacterId")
+                        .HasDatabaseName("ix_plot_builders_character_id");
+
+                    b.ToTable("plot_builders", (string)null);
                 });
 
             modelBuilder.Entity("CyrodiilRP.Data.PlotObject", b =>
@@ -1469,6 +1500,22 @@ namespace CyrodiilRP.Data.Migrations
                             Label = "Moderator",
                             Permissions = new[] { "a", "duty", "admin", "aheal", "agoto", "abring", "apos", "atp", "aback", "arevive", "akick", "amute", "aunmute", "afreeze", "aunfreeze", "awarn", "awhy", "amsg", "ahp", "alore", "astep", "afly", "afeed", "anotice", "agamble" }
                         });
+                });
+
+            modelBuilder.Entity("CyrodiilRP.Data.StrayReference", b =>
+                {
+                    b.Property<long>("RefId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("ref_id");
+
+                    b.Property<DateTimeOffset>("Since")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("since");
+
+                    b.HasKey("RefId")
+                        .HasName("pk_stray_references");
+
+                    b.ToTable("stray_references", (string)null);
                 });
 
             modelBuilder.Entity("CyrodiilRP.Data.TraderSpot", b =>
@@ -1794,6 +1841,23 @@ namespace CyrodiilRP.Data.Migrations
                         .HasForeignKey("OwnerCharacterId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_plots_characters_owner_character_id");
+                });
+
+            modelBuilder.Entity("CyrodiilRP.Data.PlotBuilder", b =>
+                {
+                    b.HasOne("CyrodiilRP.Data.Character", null)
+                        .WithMany()
+                        .HasForeignKey("CharacterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_plot_builders_characters_character_id");
+
+                    b.HasOne("CyrodiilRP.Data.Plot", null)
+                        .WithMany()
+                        .HasForeignKey("PlotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_plot_builders_plots_plot_id");
                 });
 
             modelBuilder.Entity("CyrodiilRP.Data.PlotObject", b =>

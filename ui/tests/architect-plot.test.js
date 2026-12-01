@@ -1,5 +1,5 @@
 import { flushPromises } from "@vue/test-utils";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../architect/App.vue";
 import { createBridge } from "../architect/bridge.js";
 import { mountPage } from "./readym.js";
@@ -23,6 +23,7 @@ describe("the architect's pieces on the plot", () => {
   let page;
 
   beforeEach(async () => {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     ({ game, page } = await mountPage(App, createBridge));
     await game.emit("Pieces", JSON.stringify(PIECES), true);
     await game.emit("State", JSON.stringify({ tool: "Build", plot: PLOT, plots: [], kits: [], categories: ["Furniture", "Lights", "Props"], form: FORM }));
@@ -30,7 +31,10 @@ describe("the architect's pieces on the plot", () => {
     await page.find('[data-action="close-catalogue"]').trigger("click");
   });
 
-  afterEach(() => page.unmount());
+  afterEach(() => {
+    page.unmount();
+    vi.unstubAllGlobals();
+  });
 
   const openList = async () => {
     await page.find('[data-action="plot-list"]').trigger("click");

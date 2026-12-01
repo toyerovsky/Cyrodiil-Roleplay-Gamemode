@@ -20,5 +20,6 @@
   "ui.plot.most_note": "Postać może mieć najwyżej tyle działek: {most}, i tyle już masz.",
   "ui.plot.waiting": "Akt własności jest spisywany...",
   "ui.plot.hint": "Esc wychodzi.",
-  "ui.plot.close": "Wyjdź"
+  "ui.plot.close": "Wyjdź",
+  "ui.plot.lead.NotForSale": "Ta działka nie jest na sprzedaż."
 }

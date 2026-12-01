@@ -720,6 +720,18 @@ public static partial class RpContracts
     [ClientToServer]
     public static partial void ArchitectSetCollision(long[] pieces, bool collides);
 
+    // The owner of the plot built on lets the player of this number build on it with them.
+    [ClientToServer]
+    public static partial void ArchitectInviteBuilder(int player);
+
+    // The owner of the plot built on stops a builder, by the builder's character id.
+    [ClientToServer]
+    public static partial void ArchitectRemoveBuilder(long character);
+
+    // The owner of the plot built on shares it with their faction's ranks that hold Build, or stops.
+    [ClientToServer]
+    public static partial void ArchitectShareWithFaction(bool shared);
+
     // A piece's box as the game measured its mesh at its scale: min x, y, z, then max x, y, z, in centimetres.
     [ClientToServer]
     public static partial void ArchitectMeasured(string piece, float[] bounds);

@@ -36,8 +36,9 @@ internal sealed partial class PlotRemovals(Plots plots, BuildingReferences refer
             if (removed)
                 audit.Log(RemoveAction, by.Ref, null, new PlotDetails(plot.Id, plot.Area, pieces));
 
-            foreach (var refId in objects.Where(refId => !references.Delete(refId)))
-                logger.LogWarning("[CyrodiilRP] Plot #{Plot} is gone, but its game object {RefId:X} was not in the world to take away.", plot.Id, refId);
+            // One whose cell is not loaded goes once it is
+            foreach (var refId in objects)
+                references.Delete(refId);
 
             if (by.IsLive)
                 answer(BuildingText.PlotRemoved(plot.Id, pieces), true);
