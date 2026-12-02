@@ -15,6 +15,8 @@ internal sealed class ZoneSettings
     // The server learns a leveled list only when a client reports it from a loaded cell. True makes the mode create
     // the lists its zones roll (game-lists.json and ownLists) itself.
     public bool RegisterLists { get; set; } = true;
+    // True gives every creature a spawner rolls a twin of the same form beside it, in a zone or outside one.
+    public bool Twins { get; set; } = true;
     public ZoneFixedStrength FixedStrength { get; set; } = new();
     public List<ZonePatrol> Patrols { get; set; } = [];
     public List<ZoneDefinition> Entries { get; set; } = [];
