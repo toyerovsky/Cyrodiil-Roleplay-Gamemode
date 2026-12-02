@@ -17,6 +17,10 @@ internal sealed class ZoneSettings
     public bool RegisterLists { get; set; } = true;
     // True gives every creature a spawner rolls a twin of the same form beside it, in a zone or outside one.
     public bool Twins { get; set; } = true;
+
+    // A spawner whose creatures all lie dead rolls again this many seconds later, and the dead go then. 0 leaves it
+    // to the cell's reset.
+    public int RespawnSeconds { get; set; } = 240;
     public ZoneFixedStrength FixedStrength { get; set; } = new();
     public List<ZonePatrol> Patrols { get; set; } = [];
     public List<ZoneDefinition> Entries { get; set; } = [];
@@ -37,6 +41,8 @@ internal sealed class ZoneSettings
     {
         if (KeepLists.FirstOrDefault(kept => !ZoneMap.TryParseFormId(kept, out _)) is { } badKept)
             throw new InvalidOperationException($"Zone kept list '{badKept}' needs a form id in hex.");
+        if (RespawnSeconds < 0)
+            throw new InvalidOperationException("Zone respawn seconds cannot be negative.");
         if (!Refill.IsValid())
             throw new InvalidOperationException($"Zone refill needs a list form id in hex and up to {ZoneRefill.MostTries} tries, or no tries.");
         if (OwnLists.FirstOrDefault(own => !own.IsValid()) is { } badOwn)

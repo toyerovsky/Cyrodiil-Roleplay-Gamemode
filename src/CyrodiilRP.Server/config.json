@@ -111,6 +111,11 @@
   // reaches is used (docs/features/zones.md).
   "zones": {
     "enabled": true,
+    // Every creature a spawner rolls gets a twin of the same form beside it, in a zone or outside one.
+    "twins": true,
+    // A spawner whose creatures all lie dead rolls again this many seconds later, and the dead go then (with what
+    // they carried). 0 leaves it to the cell's reset, 72 game hours.
+    "respawnSeconds": 240,
     "groupHealthPerPlayer": 0.6,
     "lists": [
       { "note": "Valley -> Mythic enemy", "from": "000343E1", "to": "000340B1", "minLevel": 11, "share": 1.0 },
