@@ -2,10 +2,13 @@ import { HISTORY } from "../gambling/pretend.js";
 import admin from "../../locales/en/admin.json";
 import factionTexts from "../../locales/en/faction.json";
 import noticeTexts from "../../locales/en/notices.json";
+import permitTexts from "../../locales/en/permit.json";
 import sanctionTexts from "../../locales/en/sanctions.json";
 import spawnTexts from "../../locales/en/spawn.json";
 import staff from "../../locales/en/staff.json";
 import buildingTexts from "../../locales/en/building.json";
+import { cityKey } from "../shared/cities.js";
+import { CATEGORIES } from "../shared/factions.js";
 import { fill } from "../shared/locale.js";
 
 const ANSWER_MS = 50;
@@ -160,7 +163,7 @@ function pretendFactions(now) {
   ];
   let all = [
     {
-      id: 7, name: "Fighters Guild", foundedAt: now - 21 * DAY_MS, ranks: ranks(),
+      id: 7, name: "Fighters Guild", foundedAt: now - 21 * DAY_MS, category: "Merchants", merchantCity: "Chorrol", ranks: ranks(),
       members: [
         member(1, "Marcus Varro", 1, 1), member(2, "Modryn Oreyn", 3, null, 1), member(3, "Burz gro-Khash", 4, null, 2),
         member(4, "Brannoc the Unlucky Wanderer of the Gold Coast", 4, 4), member(5, "Lum gro-Baroth", 2, null, 1),
@@ -168,11 +171,11 @@ function pretendFactions(now) {
       ],
     },
     {
-      id: 9, name: "Mages Guild of the Arcane University", foundedAt: now - 12 * DAY_MS, ranks: ranks().filter((rank) => rank.kind !== "Custom"),
+      id: 9, name: "Mages Guild of the Arcane University", foundedAt: now - 12 * DAY_MS, category: "Wizards", merchantCity: "None", ranks: ranks().filter((rank) => rank.kind !== "Custom"),
       members: [member(21, "Raminus Polus", 1, null, 3), member(22, "Lucia Gallus", 2, 3)],
     },
     {
-      id: 12, name: "Thieves", foundedAt: now - 2 * DAY_MS, ranks: ranks().filter((rank) => rank.kind !== "Custom"),
+      id: 12, name: "Thieves", foundedAt: now - 2 * DAY_MS, category: "Society", merchantCity: "None", ranks: ranks().filter((rank) => rank.kind !== "Custom"),
       members: [member(31, "J'zargo", 1, 7)],
     },
   ];
@@ -187,6 +190,7 @@ function pretendFactions(now) {
         online: faction.members.filter((each) => each.online !== null).length,
         leaders: faction.members.filter((each) => each.leader).map((each) => each.name),
         foundedAt: faction.foundedAt,
+        category: faction.category,
       })),
     read(id) {
       const faction = find(id);
@@ -204,6 +208,18 @@ function pretendFactions(now) {
         const old = faction.name;
         faction.name = rest.join(" ");
         return say("renamed", { old, name: faction.name });
+      }
+      if (verb === "category") {
+        faction.category = CATEGORIES.find((each) => each.toLowerCase() === rest[0]);
+        return say("category_set", { faction: faction.name, kind: factionTexts[`faction.category.${rest[0]}`] });
+      }
+      if (verb === "charter") {
+        if (rest[0].toLowerCase() === "none") {
+          faction.merchantCity = "None";
+          return say("unchartered", { faction: faction.name });
+        }
+        faction.merchantCity = rest[0];
+        return say("chartered", { faction: faction.name, city: permitTexts[`permit.city.${cityKey(rest[0])}`] });
       }
       if (verb === "lead") {
         chosen.rank = 1;

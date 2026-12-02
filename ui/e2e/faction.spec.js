@@ -3,6 +3,7 @@ import { test, expect, readTexts, screenshot, readSent, expectNoHorizontalOverfl
 const menu = readTexts("ui.menu");
 const admin = readTexts("ui.admin");
 const asks = readTexts("ui.asks");
+const fill = (text, args) => text.replace(/\{(\w+)\}/g, (_, name) => String(args[name]));
 
 const factionTab = (page) => page.getByRole("tab", { name: menu("tab.faction") });
 const answer = (page) => page.locator(".menu__faction-answer");
@@ -20,6 +21,16 @@ test("a player in no faction founds one: a short name refused at its field, a ta
   await screenshot(page, testInfo, "faction-none");
 
   const name = panel.getByLabel(menu("faction.name"));
+  await name.fill("Blackwood Company");
+  await name.press("Enter");
+  await expect(panel.getByRole("alert")).toHaveText(menu("faction.pick_category"));
+  expect(await ran(page)).toEqual([]);
+  const kinds = panel.getByRole("group", { name: menu("faction.category") });
+  await kinds.getByRole("button", { name: menu("faction.category.Merchants") }).click();
+  await expect(panel.locator("[data-about]")).toHaveText(menu("faction.category_about.Merchants"));
+  await expectNoHorizontalOverflow(page, ".menu__content");
+  await screenshot(page, testInfo, "faction-kind");
+
   await name.fill("ab");
   await name.press("Enter");
   await expect(panel.getByRole("alert")).toHaveText("The name has 3 to 32 characters.");
@@ -39,11 +50,12 @@ test("a player in no faction founds one: a short name refused at its field, a ta
 
   await name.fill("Blackwood Company");
   await name.press("Enter");
-  await expect(answer(page)).toHaveText("You founded Blackwood Company for 500 gold. You are its leader.");
+  await expect(answer(page)).toHaveText("You founded Blackwood Company, a merchants' guild, for 500 gold. You are its leader.");
+  await expect(panel.locator('[data-fact="category"] dd')).toHaveText(menu("faction.category.Merchants"));
   await expect(panel.locator(".menu__faction-member")).toHaveCount(1);
   await expect(member(page, "Marcus Varro")).toContainText("Leader");
   await expect(panel).toContainText(menu("faction.last_member"));
-  expect((await ran(page)).at(-1)).toBe("/faction create Blackwood Company");
+  expect((await ran(page)).at(-1)).toBe("/faction create merchants Blackwood Company");
   await screenshot(page, testInfo, "faction-founded");
 });
 
@@ -79,8 +91,9 @@ test("a leader gives ranks and removes members, the removal on the second click"
   await expectNoHorizontalOverflow(page, ".menu__content");
   await screenshot(page, testInfo, "faction-leader");
 
-  // The leader's own row has no buttons: a sole leader keeps the rank.
-  await expect(member(page, "Marcus Varro").getByRole("button")).toHaveCount(0);
+  // The leader's own row has no rank or removal: a sole leader keeps the rank. A chartered guild's permit they may give
+  // themselves.
+  await expect(member(page, "Marcus Varro").getByRole("button")).toHaveText([menu("faction.give_permit")]);
 
   const burz = member(page, "Burz gro-Khash");
   await burz.getByRole("button", { name: menu("faction.change_rank") }).click();
@@ -226,6 +239,50 @@ test("the staff read every faction, rename one, make a leader, remove a member a
     "/afaction dissolve #7 Griefing the market, after two warnings",
   ]);
   await screenshot(page, testInfo, "admin-faction-dissolved");
+});
+
+test("the staff make a faction a merchants' guild, charter it in a city and take the charter back", async ({ page }, testInfo) => {
+  await page.goto("/admin/index.html#factions");
+  await expect(page.locator('[data-faction="9"] [data-kind]')).toHaveText(admin("factions.category.Wizards"));
+  await page.locator('[data-faction="9"]').click();
+  const card = page.locator('[data-card="9"]');
+  await expect(card.locator("[data-charter]")).toHaveText(admin("factions.no_charter"));
+  await expect(card.locator("[data-charter-note]")).toHaveText(admin("factions.charter_merchants"));
+  await screenshot(page, testInfo, "admin-faction-kind");
+  const kinds = card.getByRole("group", { name: admin("factions.category") });
+  await kinds.getByRole("button", { name: admin("factions.category.Merchants") }).click();
+  await expect(page.locator(".admin__status")).toHaveText("Mages Guild of the Arcane University is now a merchants' guild.");
+  await expect(card.locator("[data-charter-note]")).toHaveCount(0);
+
+  const charter = card.getByRole("group", { name: admin("factions.charter") });
+  await expect(charter.getByRole("button")).toHaveCount(9);
+  await charter.getByRole("button", { name: admin("factions.city.Leyawiin") }).click();
+  await expect(page.locator(".admin__status")).toHaveText("Mages Guild of the Arcane University is now a merchant guild of Leyawiin.");
+  await expect(card.locator("[data-charter]")).toHaveText("A merchant guild chartered in Leyawiin.");
+  await expect(card.locator("[data-charter] .rp-seal")).toHaveAttribute("data-city", "Leyawiin");
+  await expect(kinds.getByRole("button", { name: admin("factions.category.Society") })).toBeDisabled();
+  await expectNoHorizontalOverflow(page, ".admin-factions__card");
+  await screenshot(page, testInfo, "admin-faction-charter");
+
+  await charter.getByRole("button", { name: admin("factions.city.None") }).click();
+  await expect(card.locator("[data-charter]")).toHaveText(admin("factions.no_charter"));
+  expect((await readSent(page, "AdminRun")).map(([line]) => line)).toEqual([
+    "/afaction category #9 merchants",
+    "/afaction charter #9 Leyawiin",
+    "/afaction charter #9 none",
+  ]);
+});
+
+test("a chartered guild's leader hands a member its trade permit from the roll", async ({ page }, testInfo) => {
+  await page.goto("/menu/index.html#faction");
+  await expect(page.locator('[data-fact="charter"] dd')).toHaveText(fill(menu("faction.charter_city"), { city: menu("faction.city.Chorrol") }));
+  await member(page, "Modryn Oreyn").getByRole("button", { name: menu("faction.give_permit") }).click();
+  await expect(answer(page)).toHaveText("You gave Modryn Oreyn the trade permit of Fighters Guild.");
+  await member(page, "Burz gro-Khash").getByRole("button", { name: menu("faction.give_permit") }).click();
+  await expect(answer(page)).toHaveText("Burz gro-Khash is not in the world, so the permit cannot reach them.");
+  await expectNoHorizontalOverflow(page, ".menu__content");
+  await screenshot(page, testInfo, "faction-permit");
+  expect(await ran(page)).toEqual(["/faction permit #2", "/faction permit #3"]);
 });
 
 test("a moderator off duty reads a faction, its buttons waiting for the duty", async ({ page }, testInfo) => {

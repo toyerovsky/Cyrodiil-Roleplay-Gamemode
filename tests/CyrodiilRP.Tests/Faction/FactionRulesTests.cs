@@ -196,6 +196,36 @@ public sealed class FactionRulesTests
         Assert.Equal(labels.Count, labels.Distinct().Count());
     }
 
+    [Fact]
+    public void Only_a_chartered_merchants_guild_hands_out_permits_and_only_by_a_rank_that_may()
+    {
+        AssertRefused(FactionText.ErrNotMerchants(Guild.Name), FactionRules.CheckPermit(Faction, _guild.Leader));
+
+        var merchants = new Guild(FactionCategory.Merchants);
+        AssertRefused(PermitText.NotChartered(Guild.Name), FactionRules.CheckPermit(merchants.Faction, merchants.Leader));
+
+        merchants.Faction.Charter(MerchantCity.Chorrol);
+
+        Assert.Null(FactionRules.CheckPermit(merchants.Faction, merchants.Leader));
+        AssertRefused(FactionText.ErrMayNotPermit, FactionRules.CheckPermit(merchants.Faction, merchants.Officer));
+        AssertRefused(FactionText.ErrMayNotPermit, FactionRules.CheckPermit(merchants.Faction, merchants.Member));
+
+        var broker = merchants.AddRank("Broker", FactionPermission.Permits);
+        merchants.Faction.PutMember(merchants.Member with { RankNumber = broker.Number });
+        Assert.Null(FactionRules.CheckPermit(merchants.Faction, merchants.Member));
+    }
+
+    [Fact]
+    public void A_rank_holds_the_permits_permission_only_in_a_merchants_guild()
+    {
+        AssertRefused(FactionText.ErrPermissionUnoffered(Guild.Name),
+            FactionRules.CheckGrant(Faction, _guild.Leader, _guild.Warder, FactionPermission.Permits));
+        Assert.Null(FactionRules.CheckGrant(Faction, _guild.Leader, _guild.Warder, FactionPermission.Invite));
+
+        var merchants = new Guild(FactionCategory.Merchants);
+        Assert.Null(FactionRules.CheckGrant(merchants.Faction, merchants.Leader, merchants.Warder, FactionPermission.Permits));
+    }
+
     private static void AssertRefused(Phrase expected, Phrase? actual)
     {
         Assert.NotNull(actual);

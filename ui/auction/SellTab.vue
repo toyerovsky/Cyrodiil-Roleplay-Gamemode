@@ -1,8 +1,8 @@
 <script setup>
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
-import { RpButton, RpChip, RpField } from "../rp/index.js";
+import { RpButton, RpChip, RpField, RpSeal } from "../rp/index.js";
 import { fill } from "../shared/locale.js";
-import { findFee, readSum } from "./lots.js";
+import { describeSeal, findFee, readSum } from "./lots.js";
 
 const props = defineProps({
   view: { type: Object, required: true },
@@ -29,6 +29,9 @@ const fields = {
 };
 
 const terms = computed(() => props.view.terms);
+const standing = computed(() =>
+  fill(props.t.standing, { seal: describeSeal(props.t, terms.value.tier, terms.value.city), lots: terms.value.maxLots, cut: terms.value.cutPercent }),
+);
 const full = computed(() => props.view.selling.length >= terms.value.maxLots);
 const shown = computed(() => {
   const wanted = query.value.trim().toLowerCase();
@@ -89,6 +92,13 @@ function post() {
 <template>
   <div class="auction-sell">
     <section class="auction-sell__carried" :aria-label="t.carried">
+      <div class="auction-sell__standing" :class="`auction-sell__standing--${terms.tier.toLowerCase()}`" data-standing>
+        <RpSeal v-if="terms.tier !== 'Free'" class="auction-sell__seal" :tier="terms.tier" :city="terms.city" />
+        <p class="auction-sell__terms">
+          {{ standing }}
+          <span v-if="terms.tier === 'Free'" class="auction-sell__hint">{{ t.standing_free }}</span>
+        </p>
+      </div>
       <h2 class="auction__heading">{{ t.carried }}</h2>
       <RpField v-model="query" :label="t.filter" autocomplete="off" />
       <ul v-if="shown.length" class="auction__list">

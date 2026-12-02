@@ -36,6 +36,13 @@ public sealed class AuctionLot
 
     public int Fee { get; set; }
 
+    // The seller's permit as the lot was put up, and the house's cut of the sale it set: a lot keeps its terms.
+    public MerchantTier SellerTier { get; set; }
+
+    public MerchantCity SellerCity { get; set; }
+
+    public int CutPercent { get; set; }
+
     public int? TopBid { get; set; }
 
     public long? TopBidderCharacterId { get; set; }

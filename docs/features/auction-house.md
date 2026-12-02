@@ -13,15 +13,27 @@ collects it at any auctioneer. Sellers stay unnamed to the players.
     clothing, potions, ingredients, books, other). A lot shows its item and count, a "used" mark for a worn down one,
     its top bid or starting price, its buy now price and the time left. Picking one shows a bid field filled with the
     least bid it takes, and Buy now.
-  - **Sell:** what the character carries (not what they wear, nor what players made), how many to put up, a starting
-    price, a buy now price, how long (12, 24 or 48 hours), the fee and the house's cut.
+  - **Sell:** the trade permit the character carries with its terms, then what they carry (not what they wear, nor
+    what players made, nor a permit), how many to put up, a starting price, a buy now price, how long (12, 24 or 48
+    hours), the fee and the house's cut.
   - **My lots:** the character's open lots, Take back on those nobody bid on, and the bids of theirs that lead.
   - **Collect:** what waits for them, one by one or everything at once.
 - A lot asks a starting price, a buy now price or both, whole gold from 1 to `economy.maxPayment`. The buy now price is
   above the starting price. A lot with only a buy now price is not bid on, one with only a starting price is not
   bought now.
 - Putting a lot up costs `auction.listingFeePercent` (2) of its highest price, rounded up, at least 1 gold, from the
-  purse and kept whatever becomes of the lot. A character has at most `auction.maxLots` (10) open lots.
+  purse and kept whatever becomes of the lot.
+- **Trade permits** set a seller's terms (see `docs/features/trade-permits.md`). The best permit carried as the lot is
+  put up counts, and the lot keeps its terms until it closes:
+
+  | Seller | Open lots | The house's cut | Config |
+  |---|---|---|---|
+  | No permit | 3 | 5% | `auction.maxLots`, `auction.cutPercent` |
+  | The Imperial office's freelance permit | 10 | 3% | `auction.freelance` |
+  | A chartered merchant guild's permit | 20 | 2% | `auction.guild` |
+
+  A lot shows its seller's seal: none, a white wax seal with a double gold line for the freelance permit, the seal in
+  the guild's city colour with the game's flourish for a guild's. The seller's name stays hidden.
 - The first bid is at least the starting price, each next one at least `auction.bidStepPercent` (5) over the top bid,
   and at least 1 gold more. A bid at the buy now price or above buys it now instead. A bid leaves the purse at once and
   waits at the house: when someone outbids it, it waits for its bidder to collect. The leader cannot bid again, nor the
@@ -29,7 +41,7 @@ collects it at any auctioneer. Sellers stay unnamed to the players.
 - A bid in the last `auction.extendMinutes` (5) moves the end to that long after it.
 - Buying now pays the buy now price from the purse and ends the lot. A top bid it ends waits for its bidder.
 - When the time runs out, the top bid wins: the item waits for the winner, the price less the house's cut
-  (`auction.cutPercent`, 5, rounded down) for the seller. A lot nobody bid on goes back to its seller.
+  the lot was put up at, rounded down, for the seller. A lot nobody bid on goes back to its seller.
 - The seller takes back a lot nobody bid on. The fee is not returned.
 - A notice in the corner tells a character who is in the game that they were outbid, sold, won or got nothing.
 - The window closes when the player walks more than 5 m from the auctioneer, leaves the world, or the auctioneer is
@@ -54,9 +66,11 @@ collects it at any auctioneer. Sellers stay unnamed to the players.
 - **Database**: `auction_lots` (the item as the game keeps it: form, count, durability and charge, or for a custom
   item a mod defined form 0 and its key, `custom_item`, as its form lasts one run only; its name and record type for
   the search, the seller's name as it was for the staff, the prices, the fee, the top bid and
-  its bidder, the status `Open`, `Sold`, `Expired`, `Withdrawn` or `Removed`, the buyer, the price and the cut) and
+  its bidder, the status `Open`, `Sold`, `Expired`, `Withdrawn` or `Removed`, the buyer, the price, the cut, and the
+  seller's permit as it was put up: `seller_tier`, `seller_city` and `cut_percent`) and
   `auction_parcels` (what waits for a character: the lot's item, or gold for a sale, an outbid and a refund).
-  Constraints keep a lot's prices, bids and status consistent, a lot either a game item or a custom one, and a gold
+  Constraints keep a lot's prices, bids and status consistent, a lot either a game item or a custom one, a guild lot
+  alone naming a city, a cut of at most half, and a gold
   parcel above 0. A custom item no mod defines when its parcel is collected or handed back waits in Collect, logged as
   an error, until one defines it again.
 - **Every change on the writer** (`AuctionBook`): a post counts the seller's open lots, a bid, a purchase, a take back,

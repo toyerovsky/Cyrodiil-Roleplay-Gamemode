@@ -84,7 +84,9 @@
     "listingFeePercent": 2,
     "cutPercent": 5,
     "durationHours": [12, 24, 48],
-    "maxLots": 10,
+    "maxLots": 3,
+    "freelance": { "cutPercent": 3, "maxLots": 10 },
+    "guild": { "cutPercent": 2, "maxLots": 20 },
     "bidStepPercent": 5,
     "extendMinutes": 5
   },
@@ -370,5 +372,12 @@
         "areas": []
       }
     ]
+  },
+
+  // The freelance trade permit, sold by the Imperial Registrar from this Mercantile on, taken back below it.
+  "permits": {
+    "freelanceMercantile": 50,
+    "freelancePrice": 500,
+    "checkSeconds": 60
   }
 }

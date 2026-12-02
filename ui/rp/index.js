@@ -10,4 +10,5 @@ export { default as RpIcon } from "./RpIcon.vue";
 export { default as RpIlluminated } from "./RpIlluminated.vue";
 export { default as RpPanel } from "./RpPanel.vue";
 export { default as RpRadial } from "./RpRadial.vue";
+export { default as RpSeal } from "./RpSeal.vue";
 export { default as RpTabs, makeTabId } from "./RpTabs.vue";

@@ -1,4 +1,7 @@
 import texts from "../../locales/en/faction.json";
+import permitTexts from "../../locales/en/permit.json";
+import { CATEGORIES } from "../shared/factions.js";
+import { PERMISSIONS } from "./faction.js";
 import { fill } from "../shared/locale.js";
 
 const MINUTE_MS = 60_000;
@@ -11,13 +14,16 @@ const say = (key, args) => fill(texts[`faction.${key}`], args);
 const done = (key, args) => ({ text: say(key, args), done: true });
 const refuse = (key, args) => ({ text: say(key, args), done: false });
 
-// The Fighters Guild of Chorrol, as its Master (#faction) or as an Associate who only reads its roll (#factionmember).
+// The Fighters Guild of Chorrol, a chartered merchant guild of Chorrol, as its Master (#faction) or as an Associate who
+// only reads its roll (#factionmember).
 function buildGuild(now, self) {
   const member = (id, name, rank, online, daysAway = 0) => ({ id, name, rank, online, lastSeenAt: now - daysAway * DAY_MS });
   return {
     id: 7,
     name: TAKEN,
     foundedAt: now - 21 * DAY_MS,
+    category: "Merchants",
+    merchantCity: "Chorrol",
     self,
     ranks: [
       { number: 1, name: "Master", kind: "Leader", permissions: [] },
@@ -71,11 +77,14 @@ export function pretendFaction(scenario, now) {
       id: faction.id,
       name: faction.name,
       foundedAt: faction.foundedAt,
+      category: faction.category,
+      merchantCity: faction.merchantCity,
       rank: me().rank,
       canInvite: allows(mine(), "Invite"),
       canAddRank: allows(mine(), "Ranks") && mine().kind !== "Entry",
       canLeave: mayLeave(),
-      grantable: allows(mine(), "Ranks") ? ["Invite", "Kick", "Ranks"].filter((permission) => allows(mine(), permission)) : [],
+      offered: offered(),
+      grantable: allows(mine(), "Ranks") ? offered().filter((permission) => allows(mine(), permission)) : [],
       ranks: faction.ranks.map((rank) => ({
         number: rank.number,
         name: rank.name,
@@ -98,18 +107,26 @@ export function pretendFaction(scenario, now) {
         self: member.id === me().id,
         canKick: allows(mine(), "Kick") && member.id !== me().id && place(me().rank) < place(member.rank),
         canRank: faction.ranks.some((rank) => mayAssign(member, rank)),
+        canPermit: faction.category === "Merchants" && faction.merchantCity !== "None" && allows(mine(), "Permits"),
       })),
     };
   }
 
   const readNumber = (word) => Number(word.slice(1));
+  // As FactionCategories.Offers: the permits permission is a merchants' guild's alone.
+  const offered = () => PERMISSIONS.filter((permission) => permission !== "Permits" || faction.category === "Merchants");
 
-  function found(name) {
+  function found(line) {
+    const [kind, ...words] = line.split(" ");
+    const category = CATEGORIES.find((each) => each.toLowerCase() === kind);
+    const name = words.join(" ");
     if (name.toLowerCase() === TAKEN.toLowerCase()) return refuse("err.name_taken", { name });
     faction = {
       id: 8,
       name,
       foundedAt: now,
+      category,
+      merchantCity: "None",
       self: ME,
       ranks: [
         { number: 1, name: say("rank.leader"), kind: "Leader", permissions: [] },
@@ -118,7 +135,7 @@ export function pretendFaction(scenario, now) {
       members: [{ id: ME, name: "Marcus Varro", rank: 1, online: true, lastSeenAt: now }],
     };
     invite = null;
-    return done("founded", { name, fee: FEE });
+    return done("founded", { name, kind: say(`category.${kind}`), fee: FEE });
   }
 
   function join() {
@@ -144,6 +161,9 @@ export function pretendFaction(scenario, now) {
     const rank = verb === "rank" ? findRank(readNumber(words[1])) : findRank(readNumber(words[0] ?? "#0"));
     const member = faction.members.find((each) => each.id === readNumber(words[0] ?? "#0"));
     switch (verb) {
+      case "permit":
+        if (!member.online) return { text: fill(permitTexts["permit.not_in_world"], { name: member.name }), done: false };
+        return { text: fill(permitTexts["permit.given"], { name: member.name, faction: faction.name }), done: true };
       case "kick":
         faction.members = faction.members.filter((each) => each !== member);
         return done("you_kicked", { name: member.name });
@@ -151,7 +171,7 @@ export function pretendFaction(scenario, now) {
         member.rank = rank.number;
         return done("rank_set", { name: member.name, rank: rank.name });
       case "perm": {
-        const permission = ["Invite", "Kick", "Ranks"].find((each) => each.toLowerCase() === words[1]);
+        const permission = PERMISSIONS.find((each) => each.toLowerCase() === words[1]);
         const grant = words[2] === "on";
         rank.permissions = rank.permissions.filter((each) => each !== permission).concat(grant ? [permission] : []);
         return done(grant ? "perm.granted" : "perm.taken", { rank: rank.name, permission: say(`perm.${words[1]}`) });

@@ -8,7 +8,10 @@ public sealed class FactionRecordTests
 {
     private const int WarderNumber = 3;
 
-    private static readonly Data.Faction Row = new() { Id = 7, Name = Guild.Name, NameKey = Data.Faction.MakeNameKey(Guild.Name), FoundedAt = Guild.Founded };
+    private static readonly Data.Faction Row = new()
+    {
+        Id = 7, Name = Guild.Name, NameKey = Data.Faction.MakeNameKey(Guild.Name), FoundedAt = Guild.Founded, Category = FactionCategory.Wizards,
+    };
 
     [Fact]
     public void A_stored_faction_comes_back_with_its_ranks_from_the_top_and_its_members_by_name()

@@ -77,6 +77,8 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
 
     public event Action<PlayerId, string>? MentorChosen;
 
+    public event Action<PlayerId>? MentorPermitBought;
+
     public event Action<PlayerId>? MentorLeft;
 
     public event Action<PlayerId>? MenuAsked;
@@ -192,6 +194,8 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
         callbacks.Raise("rpc.mentor_choose", MentorChosen, context.Sender, specialization);
 
     partial void OnMentorClose(RpcContext context) => callbacks.Raise("rpc.mentor_close", MentorLeft, context.Sender);
+
+    partial void OnMentorBuyPermit(RpcContext context) => callbacks.Raise("rpc.mentor_buy_permit", MentorPermitBought, context.Sender);
 
     partial void OnOpenMenu(RpcContext context) => callbacks.Raise("rpc.open_menu", MenuAsked, context.Sender);
 

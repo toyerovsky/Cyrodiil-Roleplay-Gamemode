@@ -59,7 +59,7 @@ public static class AuctionBook
     }
 
     // Price: what the buyer saw and pays.
-    public static async Task<AuctionBuyResult> BuyAsync(CyrodiilContext db, long lotId, long buyerId, int price, int cutPercent, DateTimeOffset now, CancellationToken ct)
+    public static async Task<AuctionBuyResult> BuyAsync(CyrodiilContext db, long lotId, long buyerId, int price, DateTimeOffset now, CancellationToken ct)
     {
         var lot = await FindOpenAsync(db, lotId, now, ct);
         if (lot is null)
@@ -77,7 +77,7 @@ public static class AuctionBook
         if (outbid is { } previous)
             Owe(db, previous, lot, previous == buyerId ? AuctionParcelReason.Refund : AuctionParcelReason.Outbid, outbidGold, now);
 
-        Sell(db, lot, buyerId, price, cutPercent, AuctionParcelReason.Bought, now);
+        Sell(db, lot, buyerId, price, AuctionParcelReason.Bought, now);
         await db.SaveChangesAsync(ct);
         return new AuctionBuyResult(AuctionBuyOutcome.Bought, lot, outbid, outbidGold);
     }
@@ -133,6 +133,9 @@ public static class AuctionBook
             StartPrice = unposted.StartPrice,
             BuyoutPrice = unposted.BuyoutPrice,
             Fee = unposted.Fee,
+            SellerTier = unposted.SellerTier,
+            SellerCity = unposted.SellerCity,
+            CutPercent = unposted.CutPercent,
             CreatedAt = unposted.CreatedAt,
             EndsAt = unposted.EndsAt,
         };
@@ -146,13 +149,13 @@ public static class AuctionBook
     }
 
     // Every open lot whose time ran out: sold to its top bid, or back to its seller. The lots it closed.
-    public static async Task<List<AuctionLot>> CloseDueAsync(CyrodiilContext db, int cutPercent, DateTimeOffset now, CancellationToken ct)
+    public static async Task<List<AuctionLot>> CloseDueAsync(CyrodiilContext db, DateTimeOffset now, CancellationToken ct)
     {
         var due = await db.AuctionLots.Where(l => l.Status == AuctionLotStatus.Open && l.EndsAt <= now).OrderBy(l => l.Id).ToListAsync(ct);
         foreach (var lot in due)
         {
             if (lot.TopBidderCharacterId is { } winner)
-                Sell(db, lot, winner, lot.TopBid!.Value, cutPercent, AuctionParcelReason.Won, now);
+                Sell(db, lot, winner, lot.TopBid!.Value, AuctionParcelReason.Won, now);
             else
             {
                 Close(lot, AuctionLotStatus.Expired, now);
@@ -231,12 +234,13 @@ public static class AuctionBook
             .Select(both => new PendingParcel(both.Parcel.Id, both.Parcel.Reason, both.Parcel.Gold, both.Lot.Id, both.Lot.ItemName,
                 both.Lot.Form, both.Lot.CustomItem, both.Lot.Count, both.Lot.Health, both.Lot.Charge));
 
-    private static void Sell(CyrodiilContext db, AuctionLot lot, long buyerId, int price, int cutPercent, AuctionParcelReason reason, DateTimeOffset now)
+    // At the cut the lot was put up at, whatever the seller carries now.
+    private static void Sell(CyrodiilContext db, AuctionLot lot, long buyerId, int price, AuctionParcelReason reason, DateTimeOffset now)
     {
         Close(lot, AuctionLotStatus.Sold, now);
         lot.BuyerCharacterId = buyerId;
         lot.Price = price;
-        lot.Cut = AuctionRules.Cut(price, cutPercent);
+        lot.Cut = AuctionRules.Cut(price, lot.CutPercent);
         Owe(db, buyerId, lot, reason, 0, now);
         if (price - lot.Cut > 0)
             Owe(db, lot.SellerCharacterId, lot, AuctionParcelReason.Sale, price - lot.Cut, now);

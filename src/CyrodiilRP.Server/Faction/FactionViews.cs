@@ -13,6 +13,7 @@ internal static class FactionViews
         FactionPermission.Kick => FactionText.PermKick,
         FactionPermission.Ranks => FactionText.PermRanks,
         FactionPermission.Build => FactionText.PermBuild,
+        FactionPermission.Permits => FactionText.PermPermits,
     };
 
     // "Officer (inviting, removing members)". The leader's rank by its name alone: it holds them all.
@@ -29,7 +30,7 @@ internal static class FactionViews
                 rank.Number,
                 rank.Name,
                 rank.Kind,
-                rank.Permissions,
+                rank.Permissions.Where(permission => FactionCategories.Offers(faction.Category, permission)).ToList(),
                 faction.CountHolders(rank),
                 FactionRules.CheckMayRename(faction, reader, rank) is null,
                 FactionRules.CheckRankChange(faction, reader, rank) is null,
@@ -47,19 +48,23 @@ internal static class FactionViews
                 ToMilliseconds(member.LastSeenAt),
                 member.CharacterId == reader.CharacterId,
                 FactionRules.CheckKick(faction, reader, member) is null,
-                faction.Ranks.Any(rank => FactionRules.CheckAssign(faction, reader, member, rank) is null)))
+                faction.Ranks.Any(rank => FactionRules.CheckAssign(faction, reader, member, rank) is null),
+                FactionRules.CheckPermit(faction, reader) is null))
             .ToList();
         IReadOnlyList<FactionPermission> grantable =
-            own.Allows(FactionPermission.Ranks) ? Enum.GetValues<FactionPermission>().Where(own.Allows).ToList() : [];
+            own.Allows(FactionPermission.Ranks) ? FactionCategories.ListPermissions(faction.Category).Where(own.Allows).ToList() : [];
 
         return new FactionCardView(
             faction.Id,
             faction.Name,
             ToMilliseconds(faction.FoundedAt),
+            faction.Category,
+            faction.MerchantCity,
             reader.RankNumber,
             FactionRules.CheckInvite(faction, reader) is null,
             FactionRules.CheckMayAddRank(faction, reader) is null,
             FactionRules.CheckLeave(faction, reader) is null,
+            FactionCategories.ListPermissions(faction.Category),
             grantable,
             ranks,
             members);
@@ -73,7 +78,8 @@ internal static class FactionViews
                 faction.Members.Count,
                 faction.Members.Count(member => online.ContainsKey(member.CharacterId)),
                 ListLeaders(faction),
-                ToMilliseconds(faction.FoundedAt)))
+                ToMilliseconds(faction.FoundedAt),
+                faction.Category))
             .ToList();
 
     public static StaffFactionCardView BuildStaffCard(FactionRecord faction, IReadOnlyDictionary<long, OnlinePlayer> online) =>
@@ -81,7 +87,10 @@ internal static class FactionViews
             faction.Id,
             faction.Name,
             ToMilliseconds(faction.FoundedAt),
-            faction.Ranks.Select(rank => new StaffFactionRankView(rank.Number, rank.Name, rank.Kind, rank.Permissions, faction.CountHolders(rank))).ToList(),
+            faction.Category,
+            faction.MerchantCity,
+            faction.Ranks.Select(rank => new StaffFactionRankView(rank.Number, rank.Name, rank.Kind,
+                rank.Permissions.Where(permission => FactionCategories.Offers(faction.Category, permission)).ToList(), faction.CountHolders(rank))).ToList(),
             ListByRank(faction)
                 .Select(member => new StaffFactionMemberView(
                     member.CharacterId,

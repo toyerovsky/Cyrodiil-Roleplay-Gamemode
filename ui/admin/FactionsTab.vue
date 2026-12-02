@@ -1,6 +1,8 @@
 <script setup>
 import { computed, ref } from "vue";
-import { RpButton, RpField } from "../rp/index.js";
+import { RpButton, RpChip, RpField, RpSeal } from "../rp/index.js";
+import { MERCHANT_CITIES } from "../shared/cities.js";
+import { CATEGORIES } from "../shared/factions.js";
 import { fill } from "../shared/locale.js";
 import { formatDate } from "./format.js";
 
@@ -62,6 +64,7 @@ const act = (action, values, name) => emit("act", action, { id: props.card.id, .
           >
             <span class="admin-faction__number">#{{ faction.id }}</span>
             <span class="admin-faction__name">{{ faction.name }}</span>
+            <span class="admin-faction__meta" data-kind>{{ t[`factions.category.${faction.category}`] }}</span>
             <span class="admin-faction__meta">{{ fill(t["factions.count"], { members: faction.members, online: faction.online }) }}</span>
             <span class="admin-faction__meta">
               {{ faction.leaders.length ? fill(t["factions.leaders"], { names: faction.leaders.join(", ") }) : t["factions.no_leader"] }}
@@ -77,6 +80,38 @@ const act = (action, values, name) => emit("act", action, { id: props.card.id, .
     <section v-else class="admin-factions__card" :aria-label="card.name" :data-card="card.id">
       <h3 class="admin-factions__title">{{ card.name }}<span class="admin-factions__id">#{{ card.id }}</span></h3>
       <p class="admin-factions__founded">{{ fill(t["factions.founded"], { date: formatDate(card.foundedAt, locale) }) }}</p>
+      <div v-if="may('factionCategory')" class="admin-chips" role="group" :aria-label="t['factions.category']">
+        <span class="admin-factions__chips-label">{{ t["factions.category"] }}</span>
+        <RpChip
+          v-for="each in CATEGORIES"
+          :key="each"
+          :pressed="card.category === each"
+          :disabled="!can('factionCategory') || card.category === each || (card.merchantCity !== 'None' && each !== 'Merchants')"
+          :data-category="each"
+          @click="act('factionCategory', { category: each.toLowerCase() }, card.name)"
+        >
+          {{ t[`factions.category.${each}`] }}
+        </RpChip>
+      </div>
+      <p v-else class="admin-factions__kind" data-kind>{{ t[`factions.category.${card.category}`] }}</p>
+      <p class="admin-factions__charter" data-charter>
+        <RpSeal v-if="card.merchantCity !== 'None'" tier="Guild" :city="card.merchantCity" class="admin-factions__seal" />
+        {{ card.merchantCity === "None" ? t["factions.no_charter"] : fill(t["factions.chartered"], { city: t[`factions.city.${card.merchantCity}`] }) }}
+      </p>
+      <p v-if="card.category !== 'Merchants'" class="admin__note" data-charter-note>{{ t["factions.charter_merchants"] }}</p>
+      <div v-else-if="may('factionCharter')" class="admin-chips" role="group" :aria-label="t['factions.charter']">
+        <span class="admin-factions__chips-label">{{ t["factions.charter"] }}</span>
+        <RpChip
+          v-for="city in ['None', ...MERCHANT_CITIES]"
+          :key="city"
+          :pressed="card.merchantCity === city"
+          :disabled="!can('factionCharter') || card.merchantCity === city"
+          :data-city="city"
+          @click="act('factionCharter', { city: city === 'None' ? 'none' : city }, card.name)"
+        >
+          {{ t[`factions.city.${city}`] }}
+        </RpChip>
+      </div>
       <div v-if="MANAGING.some(may)" class="admin-chips">
         <template v-for="action in MANAGING" :key="action">
           <RpButton v-if="may(action)" :disabled="!can(action)" :data-action="action" @click="act(action, {}, card.name)">

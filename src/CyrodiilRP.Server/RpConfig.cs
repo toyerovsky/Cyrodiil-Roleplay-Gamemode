@@ -36,4 +36,6 @@ internal sealed partial class RpConfig
     public BuildingSettings Building { get; set; } = new();
 
     public ZoneSettings Zones { get; set; } = new();
+
+    public PermitSettings Permits { get; set; } = new();
 }

@@ -265,6 +265,10 @@ public static partial class RpContracts
     [ClientToServer]
     public static partial void MentorChoose(string specialization);
 
+    // The registrar's freelance trade permit, bought for the price the window showed.
+    [ClientToServer]
+    public static partial void MentorBuyPermit();
+
     [ClientToServer]
     public static partial void MentorClose();
 

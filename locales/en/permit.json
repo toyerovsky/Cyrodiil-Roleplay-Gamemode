@@ -1,0 +1,22 @@
+{
+  "permit.need_mercantile": "The Imperial office grants a freelance trade permit from Mercantile {needed}. Yours is {have}.",
+  "permit.have_one": "You already carry a freelance trade permit.",
+  "permit.poor": "The permit costs {price} gold. You carry {gold} gold.",
+  "permit.bought": "The Imperial office grants you a freelance trade permit for {price} gold. It is void the day you forget your craft.",
+  "permit.revoked": "The Imperial office checked your craft: your Mercantile is below {needed}, so your freelance trade permit is void and was taken back.",
+  "permit.not_ready": "The permits are still being written. Try again in a moment.",
+  "permit.not_chartered": "{faction} holds no merchant charter.",
+  "permit.not_member": "{name} is not a member of {faction}.",
+  "permit.not_in_world": "{name} is not in the world, so the permit cannot reach them.",
+  "permit.has_one": "{name} already carries the trade permit of {faction}.",
+  "permit.given": "You gave {name} the trade permit of {faction}.",
+  "permit.received": "{faction} gave you its trade permit: sell at the auction house on the guild's terms.",
+  "permit.city.imperial_city": "the Imperial City",
+  "permit.city.anvil": "Anvil",
+  "permit.city.bravil": "Bravil",
+  "permit.city.bruma": "Bruma",
+  "permit.city.cheydinhal": "Cheydinhal",
+  "permit.city.chorrol": "Chorrol",
+  "permit.city.leyawiin": "Leyawiin",
+  "permit.city.skingrad": "Skingrad"
+}

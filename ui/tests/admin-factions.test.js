@@ -27,14 +27,16 @@ const state = (changes = {}) =>
   });
 
 const LIST = [
-  { id: 7, name: "Fighters Guild", members: 3, online: 1, leaders: ["Vilena Donton"], foundedAt: FOUNDED },
-  { id: 9, name: "Mages Guild", members: 1, online: 0, leaders: [], foundedAt: FOUNDED },
+  { id: 7, name: "Fighters Guild", members: 3, online: 1, leaders: ["Vilena Donton"], foundedAt: FOUNDED, category: "Merchants" },
+  { id: 9, name: "Mages Guild", members: 1, online: 0, leaders: [], foundedAt: FOUNDED, category: "Wizards" },
 ];
 
 const guild = (changes = {}) => ({
   id: 7,
   name: "Fighters Guild",
   foundedAt: FOUNDED,
+  category: "Merchants",
+  merchantCity: "None",
   ranks: [
     { number: 1, name: "Master", kind: "Leader", permissions: [], members: 1 },
     { number: 3, name: "Warder", kind: "Custom", permissions: ["Invite", "Kick"], members: 1 },
@@ -68,6 +70,34 @@ describe("the panel's factions", () => {
     page.find(".admin-dialog__box").element.dispatchEvent(new Event("submit", { cancelable: true }));
     await flushPromises();
   };
+
+  it("changes a faction's kind, holding a chartered merchants' guild to its kind and a charter to merchants", async () => {
+    await openGuild(guild({ category: "Wizards" }));
+    expect(page.find('[data-faction="7"] [data-kind]').text()).toBe("Merchants' guild");
+    expect(page.find('[data-category="Wizards"]').attributes("aria-pressed")).toBe("true");
+    expect(page.find("[data-charter-note]").text()).toBe("Only a merchants' guild holds a merchant charter.");
+    expect(page.find('[data-city="Bruma"]').exists()).toBe(false);
+    await click('[data-category="Merchants"]');
+    expect(ran()).toEqual(["/afaction category #7 merchants"]);
+
+    await game.emit("Part", "faction", lookup(7, guild({ category: "Merchants", merchantCity: "Bruma" })));
+    expect(page.find('[data-category="Society"]').element.disabled).toBe(true);
+    expect(page.find('[data-city="None"]').element.disabled).toBe(false);
+  });
+
+  it("charters a faction as a merchant guild of a city, and takes the charter back", async () => {
+    await openGuild();
+    expect(page.find("[data-charter]").text()).toBe("No merchant charter.");
+    expect(page.find('[data-city="None"]').element.disabled).toBe(true);
+    await click('[data-city="Bruma"]');
+    expect(ran()).toEqual(["/afaction charter #7 Bruma"]);
+
+    await game.emit("Part", "faction", lookup(7, guild({ merchantCity: "Bruma" })));
+    expect(page.find("[data-charter]").text()).toBe("A merchant guild chartered in Bruma.");
+    expect(page.find("[data-charter] .rp-seal--guild").attributes("data-city")).toBe("Bruma");
+    await click('[data-city="None"]');
+    expect(ran().at(-1)).toBe("/afaction charter #7 none");
+  });
 
   it("asks for every faction as the tab opens and lists them, each with its members and leaders", async () => {
     await game.emit("State", state());

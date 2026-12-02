@@ -54,7 +54,7 @@
 }
 
 .admin-faction__number {
-  grid-row: span 3;
+  grid-row: span 4;
   font-weight: 700;
   color: var(--gold-dark);
 }
@@ -94,6 +94,31 @@
 
 .admin-factions__founded {
   margin: 2px 0 10px;
+  color: var(--ink-soft);
+}
+
+.admin-factions__kind {
+  margin: 0 0 6px;
+  font-weight: 700;
+}
+
+.admin-factions__charter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-weight: 700;
+}
+
+.admin-factions__seal.rp-seal {
+  width: 32px;
+  height: 32px;
+}
+
+.admin-factions__chips-label {
+  align-self: center;
+  margin-right: 4px;
+  font-weight: 700;
   color: var(--ink-soft);
 }
 
