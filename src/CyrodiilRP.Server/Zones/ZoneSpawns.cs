@@ -1,21 +1,26 @@
 using CyrodiilRP.Server.Infrastructure;
 using Microsoft.Extensions.Logging;
 using OblivionMP.SDK.Common.Archetypes;
+using OblivionMP.SDK.Common.Archetypes.Mixins;
 using OblivionMP.SDK.Serverside;
 using OblivionMP.SDK.Serverside.Archetypes;
 using ReadyM.Relay.Common.Oblivion;
 using ReadyM.Relay.Common.Oblivion.ECS.Values;
+using ReadyM.SDK.Archetypes.Core;
 using ReadyM.SDK.Attributes;
+using ReadyM.SDK.Entities;
 using ReadyM.SDK.Server.Entities;
 
 namespace CyrodiilRP.Server.Zones;
 
 [Service]
-internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolver, SessionScaling scaling, Watchdog watchdog, RpConfig config, ILogger logger)
+internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolver, SessionScaling scaling, ServerRefIds refIds, Watchdog watchdog, RpConfig config, ILogger logger)
 {
     private readonly Dictionary<SpawnOrigin, uint> _originals = [];
     private readonly HashSet<SpawnOrigin> _unspawned = [];
     private readonly Dictionary<SpawnOrigin, int> _refills = [];
+    private uint _firstNewRefId;
+    private bool _refIdsResumed;
 
     private ZoneSettings Settings => config.Zones;
 
@@ -28,6 +33,7 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
     private void SetOffsets()
     {
         _unspawned.Clear();
+        MarkNewRefIds();
         var sessionLevel = scaling.CurrentLevel();
         var levels = new Dictionary<ZoneCell, ZoneResolution?>();
         foreach (var spawner in entities.Query<Spawner>())
@@ -79,6 +85,52 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
             spawner.BaseId = new FormId(list);
     }
 
+    // The ref id the server gives next, read before the respawn pass. The SDK reads its saved mark on the first id it
+    // gives after a start, so one id is taken then to have the mark right.
+    private void MarkNewRefIds()
+    {
+        if (!_refIdsResumed)
+        {
+            refIds.Next();
+            _refIdsResumed = true;
+        }
+        _firstNewRefId = entities.World.As<ServerRefIdMark>().NextServerRefId;
+    }
+
+    // The twin is its spawner's creature too: a cell reset takes both away, and the spawner counts as filled by either.
+    private bool Twin(Npc npc)
+    {
+        if (!entities.TryGetScope(EntityHandle.Of(npc), out Cell cell))
+            return false;
+
+        // Read before the twin is made: making an entity can move the one it is copied from.
+        var spawner = npc.SpawnerRefId;
+        var form = npc.BaseId;
+        var position = npc.Position;
+        var rotation = npc.Rotation;
+        var level = npc.Level;
+        var worn = EntityHandle.Of(npc).As<Equipment>();
+        var seeded = worn.IsServerSeeded;
+        var items = new List<InventoryEntry>(worn.ItemsCount);
+        for (var i = 0; i < worn.ItemsCount; i++)
+            items.Add(worn.GetItems(i));
+
+        var twin = entities.Create<Npc>(cell, cell.MasterClient);
+        twin.RefId = refIds.Next();
+        twin.SpawnerRefId = spawner;
+        twin.BaseId = form;
+        twin.Position = ZoneTwins.Beside(position, spawner);
+        twin.Rotation = ZoneTwins.Facing(rotation);
+        twin.Level = level;
+
+        var outfit = EntityHandle.Of(twin).As<Equipment>();
+        foreach (var item in items)
+            outfit.AddItems(item);
+        if (seeded)
+            outfit.IsServerSeeded = true;
+        return true;
+    }
+
     public void CorrectLevels() => watchdog.Run("zones.npc_levels", CorrectSpawnLevels);
 
     private void CorrectSpawnLevels()
@@ -105,23 +157,30 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
 
         // A creature still in its spawner's cell is one the spawner just rolled: a weak one in a strong zone goes at once.
         var weak = new List<Npc>();
+        var fresh = new List<Npc>();
         var filled = new HashSet<SpawnOrigin>();
         foreach (var npc in entities.Query<Npc>())
         {
-            if (!resolver.TryLocate(npc, out var cell))
+            if (npc.SpawnerRefId == 0 || !resolver.TryLocate(npc, out var cell))
                 continue;
             var origin = new SpawnOrigin(cell, npc.SpawnerRefId);
-            if (!spawns.TryGetValue(origin, out var spawn))
-                continue;
-            if (ZoneLevels.Removes(spawn.Zone.Zone, npc.BaseId.FormId.Value, spawn.Original, spawn.Zone.Level, Settings))
+            if (spawns.TryGetValue(origin, out var spawn))
             {
-                weak.Add(npc.Keep());
-                continue;
+                if (ZoneLevels.Removes(spawn.Zone.Zone, npc.BaseId.FormId.Value, spawn.Original, spawn.Zone.Level, Settings))
+                {
+                    weak.Add(npc.Keep());
+                    continue;
+                }
+
+                filled.Add(origin);
+                if (npc.Level != spawn.Level)
+                    npc.Level = spawn.Level;
             }
 
-            filled.Add(origin);
-            if (npc.Level != spawn.Level)
-                npc.Level = spawn.Level;
+            // The server gives its ref ids in rising order: one from this tick's mark up was made after the first pass.
+            // A mark outside the server's own ids (the SDK's counter ran out) tells nothing, so no twin is made then.
+            if (Settings.Twins && ServerRefIds.IsServerMade(_firstNewRefId) && npc.RefId >= _firstNewRefId)
+                fresh.Add(npc.Keep());
         }
 
         foreach (var npc in weak)
@@ -129,6 +188,22 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
             var shape = npc;
             entities.Delete(in shape);
         }
+
+        // Other services make creatures of their own with a spawner ref id that is no spawner's (traders, guards).
+        var twins = 0;
+        var spawners = new HashSet<uint>();
+        if (fresh.Count > 0)
+        {
+            foreach (var spawner in entities.Query<Spawner>())
+                spawners.Add(spawner.RefId);
+        }
+        foreach (var npc in fresh)
+        {
+            if (spawners.Contains(npc.SpawnerRefId) && Twin(npc))
+                twins++;
+        }
+        if (twins > 0)
+            logger.LogInformation("[CyrodiilRP] zones.twins gave {Twins} of {Rolled} newly rolled creatures a twin.", twins, fresh.Count);
 
         // Unspawned before the respawn pass and spawned after it: the spawner rolled in this tick.
         foreach (var origin in _unspawned)
