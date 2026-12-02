@@ -1,8 +1,11 @@
 using CyrodiilRP.Server.Infrastructure;
+using Microsoft.Extensions.Logging;
 using OblivionMP.SDK.Common.Archetypes;
 using OblivionMP.SDK.Common.Archetypes.Mixins;
 using OblivionMP.SDK.Serverside;
 using OblivionMP.SDK.Serverside.Archetypes;
+using ReadyM.Relay.Common.Oblivion;
+using ReadyM.Relay.Common.Oblivion.ECS.Values;
 using ReadyM.SDK.Archetypes.Core;
 using ReadyM.SDK.Attributes;
 using ReadyM.SDK.Entities;
@@ -11,8 +14,18 @@ using ReadyM.SDK.Server.Entities;
 namespace CyrodiilRP.Server.Zones;
 
 [Service]
-internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolver, SessionScaling scaling, Watchdog watchdog)
+internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolver, SessionScaling scaling, ServerRefIds refIds, SystemClock clock, Watchdog watchdog, RpConfig config, ILogger logger)
 {
+    private readonly ZoneRespawnTimers _respawns = new();
+    private readonly Dictionary<SpawnOrigin, uint> _originals = [];
+    private readonly HashSet<SpawnOrigin> _unspawned = [];
+    private readonly HashSet<SpawnOrigin> _closed = [];
+    private uint _firstNewRefId;
+    private bool _refIdsResumed;
+    private readonly Dictionary<SpawnOrigin, int> _refills = [];
+
+    private ZoneSettings Settings => config.Zones;
+
     public const int BeforeRespawn = 99;
     public const int AfterRespawn = 101;
 
@@ -21,6 +34,10 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
 
     private void SetOffsets()
     {
+        _unspawned.Clear();
+        _closed.Clear();
+        MarkNewRefIds();
+        var respawn = ReadRespawn();
         var sessionLevel = scaling.CurrentLevel();
         var levels = new Dictionary<ZoneCell, ZoneResolution?>();
         foreach (var spawner in entities.Query<Spawner>())
@@ -36,34 +53,261 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
             var offset = resolution is null ? 0 : ZoneLevels.Offset(resolution.Level, sessionLevel);
             if (spawner.LevelOffset != offset)
                 spawner.LevelOffset = offset;
+            PickList(spawner, cell, resolution, respawn);
         }
+    }
+
+    // A spawner rolls only while unspawned, so its list is set before the SDK's respawn pass reads it. A safe zone's
+    // spawner is marked spawned with nothing in it, so the pass never rolls it.
+    private void PickList(Spawner spawner, ZoneCell cell, ZoneResolution? resolution, Respawn respawn)
+    {
+        if (respawn.Spawned.Contains(spawner.RefId))
+            return;
+
+        var origin = new SpawnOrigin(cell, spawner.RefId);
+        if (!_originals.TryGetValue(origin, out var original))
+        {
+            original = spawner.BaseId.FormId.Value;
+            _originals.Add(origin, original);
+        }
+
+        if (resolution is { Zone.Spawns: false })
+        {
+            _closed.Add(origin);
+            respawn.MarkSpawned(cell, spawner.RefId);
+            return;
+        }
+
+        var list = original;
+        if (resolution is not null)
+        {
+            _unspawned.Add(origin);
+            list = _refills.ContainsKey(origin)
+                ? ZoneLevels.RefillIn(resolution.Zone, original, Settings)
+                : ZoneLevels.ListIn(resolution.Zone, original, spawner.RefId, resolution.Level, Settings);
+        }
+        if (spawner.BaseId.FormId.Value != list)
+            spawner.BaseId = new FormId(list);
     }
 
     public void CorrectLevels() => watchdog.Run("zones.npc_levels", CorrectSpawnLevels);
 
     private void CorrectSpawnLevels()
     {
-        var levels = new Dictionary<SpawnOrigin, ushort>();
-        var spawned = SpawnedSpawners();
+        var spawns = new Dictionary<SpawnOrigin, SpawnedList>();
+        var resolutions = new Dictionary<ZoneCell, ZoneResolution?>();
+        var respawn = ReadRespawn();
         foreach (var spawner in entities.Query<Spawner>())
         {
+            if (!respawn.Spawned.Contains(spawner.RefId))
+                continue;
             var cell = CellOf(spawner);
-            if (spawned.Contains(spawner.RefId) && resolver.Find(cell) is not null)
-                levels[new SpawnOrigin(cell, spawner.RefId)] = (ushort)Math.Max(ZoneLevels.Minimum, (int)spawner.Level);
+            if (!resolutions.TryGetValue(cell, out var resolution))
+            {
+                resolution = resolver.Resolve(cell);
+                resolutions.Add(cell, resolution);
+            }
+            if (resolution is null)
+                continue;
+            var origin = new SpawnOrigin(cell, spawner.RefId);
+            // A spawner never seen unspawned came spawned from the save, with the list it holds.
+            var original = _originals.GetValueOrDefault(origin, spawner.BaseId.FormId.Value);
+            // The SDK no longer keeps the level a spawner rolled at, so it is written here in the tick of the roll.
+            if (_unspawned.Contains(origin) || spawner.Level == 0)
+            {
+                var rolled = (ushort)Math.Clamp(resolution.Level, ZoneLevels.Minimum, ushort.MaxValue);
+                if (spawner.Level != rolled)
+                    spawner.Level = rolled;
+            }
+            spawns[origin] =new SpawnedList(spawner.Keep(), (ushort)Math.Max(ZoneLevels.Minimum, (int)spawner.Level), resolution, original);
         }
 
+        // A creature still in its spawner's cell is one the spawner just rolled: a weak one in a strong zone goes at once.
+        var weak = new List<Npc>();
+        var fresh = new List<Npc>();
+        var filled = new HashSet<SpawnOrigin>();
+        var living = new HashSet<uint>();
+        var dead = new HashSet<uint>();
         foreach (var npc in entities.Query<Npc>())
         {
-            if (resolver.TryLocate(npc, out var cell)
-                && levels.TryGetValue(new SpawnOrigin(cell, npc.SpawnerRefId), out var level) && npc.Level != level)
-                npc.Level = level;
+            if (npc.SpawnerRefId == 0)
+                continue;
+            if (Settings.RespawnSeconds > 0)
+                (IsDead(npc) ? dead : living).Add(npc.SpawnerRefId);
+            if (!resolver.TryLocate(npc, out var cell))
+                continue;
+            var origin = new SpawnOrigin(cell, npc.SpawnerRefId);
+            if (spawns.TryGetValue(origin, out var spawn))
+            {
+                // A cell that loads after this tick's first pass can roll a safe zone's spawner before it is marked.
+                if (_closed.Contains(origin)
+                    || ZoneLevels.Removes(spawn.Zone.Zone, npc.BaseId.FormId.Value, spawn.Original, spawn.Zone.Level, Settings))
+                {
+                    weak.Add(npc.Keep());
+                    continue;
+                }
+
+                filled.Add(origin);
+                if (npc.Level != spawn.Level)
+                    npc.Level = spawn.Level;
+            }
+
+            // The server gives its ref ids in rising order: one from this tick's mark up was made after the first pass.
+            // A mark outside the server's own ids (the SDK's counter ran out) tells nothing, so no twin is made then.
+            if (Settings.Twins && ServerRefIds.IsServerMade(_firstNewRefId) && npc.RefId >= _firstNewRefId)
+                fresh.Add(npc.Keep());
+        }
+
+        foreach (var npc in weak)
+        {
+            var shape = npc;
+            entities.Delete(in shape);
+        }
+
+        // Other services make creatures of their own with a spawner ref id that is no spawner's (traders, guards).
+        var twins = 0;
+        var spawners = new HashSet<uint>();
+        if (fresh.Count > 0)
+        {
+            foreach (var spawner in entities.Query<Spawner>())
+                spawners.Add(spawner.RefId);
+        }
+        foreach (var npc in fresh)
+        {
+            if (spawners.Contains(npc.SpawnerRefId) && Twin(npc))
+                twins++;
+        }
+        if (twins > 0)
+            logger.LogInformation("[CyrodiilRP] zones.twins gave {Twins} of {Rolled} newly rolled creatures a twin.", twins, fresh.Count);
+
+        if (Settings.RespawnSeconds > 0)
+            RespawnTheDead(living, dead, respawn);
+
+        // Unspawned before the respawn pass and spawned after it: the spawner rolled in this tick.
+        foreach (var origin in _unspawned)
+        {
+            if (spawns.TryGetValue(origin, out var spawn))
+                Refill(origin, spawn, filled.Contains(origin), respawn);
         }
     }
 
-    // The spawners whose creatures are out, by ref id: each cell keeps the ones it spawned.
-    private HashSet<uint> SpawnedSpawners()
+    private static bool IsDead(Npc npc) => EntityHandle.Of(npc).TryAs<Vitals>(out var vitals) && vitals.IsDead;
+
+    // A spawner with only dead creatures in sight rolls again once they have lain the set time: the dead are taken
+    // away and the spawner is unspawned, so the SDK's next pass fills it. A creature made by another service has a
+    // spawner ref id that is no spawner's and is left alone.
+    private void RespawnTheDead(HashSet<uint> living, HashSet<uint> dead, Respawn respawn)
+    {
+        dead.ExceptWith(living);
+        var due = _respawns.FindDue(dead, clock.MonotonicMs, Settings.RespawnSeconds).ToHashSet();
+        if (due.Count == 0)
+            return;
+
+        var rolling = new HashSet<uint>();
+        var marked = new List<SpawnOrigin>();
+        foreach (var spawner in entities.Query<Spawner>())
+        {
+            if (due.Contains(spawner.RefId) && respawn.Spawned.Contains(spawner.RefId))
+                marked.Add(new SpawnOrigin(CellOf(spawner), spawner.RefId));
+        }
+        foreach (var origin in marked)
+        {
+            respawn.MarkUnspawned(origin.Cell, origin.RefId);
+            rolling.Add(origin.RefId);
+        }
+        foreach (var spawner in due)
+            _respawns.Forget(spawner);
+        if (rolling.Count == 0)
+            return;
+
+        var gone = new List<Npc>();
+        foreach (var npc in entities.Query<Npc>())
+        {
+            if (rolling.Contains(npc.SpawnerRefId) && IsDead(npc))
+                gone.Add(npc.Keep());
+        }
+        foreach (var npc in gone)
+        {
+            var shape = npc;
+            entities.Delete(in shape);
+        }
+        logger.LogInformation("[CyrodiilRP] zones.respawn set {Spawners} spawners to roll again and took {Dead} dead creatures away.", rolling.Count, gone.Count);
+    }
+
+    // The ref id the server gives next, read before the respawn pass. The SDK reads its saved mark on the first id it
+    // gives after a start, so one id is taken then to have the mark right.
+    private void MarkNewRefIds()
+    {
+        if (!_refIdsResumed)
+        {
+            refIds.Next();
+            _refIdsResumed = true;
+        }
+        _firstNewRefId = entities.World.As<ServerRefIdMark>().NextServerRefId;
+    }
+
+    // The twin is its spawner's creature too: a cell reset takes both away, and the spawner counts as filled by either.
+    private bool Twin(Npc npc)
+    {
+        if (!entities.TryGetScope(EntityHandle.Of(npc), out Cell cell))
+            return false;
+
+        // Read before the twin is made: making an entity can move the one it is copied from.
+        var spawner = npc.SpawnerRefId;
+        var form = npc.BaseId;
+        var position = npc.Position;
+        var rotation = npc.Rotation;
+        var level = npc.Level;
+        var worn = EntityHandle.Of(npc).As<Equipment>();
+        var seeded = worn.IsServerSeeded;
+        var items = new List<InventoryEntry>(worn.ItemsCount);
+        for (var i = 0; i < worn.ItemsCount; i++)
+            items.Add(worn.GetItems(i));
+
+        var twin = entities.Create<Npc>(cell, cell.MasterClient);
+        twin.RefId = refIds.Next();
+        twin.SpawnerRefId = spawner;
+        twin.BaseId = form;
+        twin.Position = ZoneTwins.Beside(position, spawner);
+        twin.Rotation = ZoneTwins.Facing(rotation);
+        twin.Level = level;
+
+        var outfit = EntityHandle.Of(twin).As<Equipment>();
+        foreach (var item in items)
+            outfit.AddItems(item);
+        if (seeded)
+            outfit.IsServerSeeded = true;
+        return true;
+    }
+
+    // Only a roll of this tick is looked at, so a spawner whose creature a player killed stays empty until its cell resets.
+    private void Refill(SpawnOrigin origin, SpawnedList spawn, bool filled, Respawn respawn)
+    {
+        var spawner = spawn.Spawner;
+        var tries = _refills.GetValueOrDefault(origin);
+        if (!filled && Settings.Refill.Allows(tries))
+        {
+            _refills[origin] = tries + 1;
+            respawn.MarkUnspawned(origin.Cell, spawner.RefId);
+            return;
+        }
+
+        if (!filled && tries > 0)
+            logger.LogWarning("[CyrodiilRP] Spawner {Spawner:X8} in {Cell} is empty after {Tries} more rolls and stays so until its cell resets.",
+                spawner.RefId, origin.Cell, tries);
+        if (!_refills.Remove(origin))
+            return;
+
+        var list = ZoneLevels.ListIn(spawn.Zone.Zone, spawn.Original, spawner.RefId, spawn.Zone.Level, Settings);
+        if (spawner.BaseId.FormId.Value != list)
+            spawner.BaseId = new FormId(list);
+    }
+
+    // The spawners whose creatures are out, by ref id: each loaded copy of a cell keeps the ones it spawned.
+    private Respawn ReadRespawn()
     {
         var spawned = new HashSet<uint>();
+        var cells = new Dictionary<ZoneCell, List<CellRespawnState>>();
         foreach (var cell in entities.Query<Cell>())
         {
             if (!EntityHandle.Of(cell).TryAs<CellRespawnState>(out var state))
@@ -71,13 +315,58 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
 
             for (var i = 0; i < state.SpawnedSpawnersCount; i++)
                 spawned.Add(state.GetSpawnedSpawners(i));
+
+            var key = ZoneCell.From(cell.FullCellId);
+            if (!cells.TryGetValue(key, out var states))
+            {
+                states = [];
+                cells.Add(key, states);
+            }
+            states.Add(state.Keep());
         }
 
-        return spawned;
+        return new Respawn(spawned, cells);
     }
+
+    public bool IsSpawned(Spawner spawner) => ReadRespawn().Spawned.Contains(spawner.RefId);
 
     public static ZoneCell CellOf(Spawner spawner) =>
         new(spawner.Area, spawner.ParentCellKind, spawner.ParentCellX, spawner.ParentCellY);
 
     private readonly record struct SpawnOrigin(ZoneCell Cell, uint RefId);
+
+    private sealed record SpawnedList(Spawner Spawner, ushort Level, ZoneResolution Zone, uint Original);
+
+    // A cell not loaded has no state to mark: nothing rolls there until it loads.
+    private sealed record Respawn(HashSet<uint> Spawned, Dictionary<ZoneCell, List<CellRespawnState>> Cells)
+    {
+        public void MarkSpawned(ZoneCell cell, uint refId)
+        {
+            if (!Cells.TryGetValue(cell, out var states))
+                return;
+
+            foreach (var state in states)
+            {
+                if (!state.ContainsSpawnedSpawners(in refId))
+                    state.AddSpawnedSpawners(in refId);
+            }
+            Spawned.Add(refId);
+        }
+
+        public void MarkUnspawned(ZoneCell cell, uint refId)
+        {
+            if (!Cells.TryGetValue(cell, out var states))
+                return;
+
+            foreach (var state in states)
+            {
+                for (var i = state.SpawnedSpawnersCount - 1; i >= 0; i--)
+                {
+                    if (state.GetSpawnedSpawners(i) == refId)
+                        state.RemoveAtSpawnedSpawners(i);
+                }
+            }
+            Spawned.Remove(refId);
+        }
+    }
 }
