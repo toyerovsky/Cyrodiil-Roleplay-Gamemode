@@ -14,11 +14,12 @@ using ReadyM.SDK.Server.Entities;
 namespace CyrodiilRP.Server.Zones;
 
 [Service]
-internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolver, SessionScaling scaling, ServerRefIds refIds, Watchdog watchdog, RpConfig config, ILogger logger)
+internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolver, SessionScaling scaling, ServerRefIds refIds, SystemClock clock, Watchdog watchdog, RpConfig config, ILogger logger)
 {
     private readonly Dictionary<SpawnOrigin, uint> _originals = [];
     private readonly HashSet<SpawnOrigin> _unspawned = [];
     private readonly Dictionary<SpawnOrigin, int> _refills = [];
+    private readonly ZoneRespawnTimers _respawns = new();
     private uint _firstNewRefId;
     private bool _refIdsResumed;
 
@@ -83,6 +84,46 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
         }
         if (spawner.BaseId.FormId.Value != list)
             spawner.BaseId = new FormId(list);
+    }
+
+    private static bool IsDead(Npc npc) => EntityHandle.Of(npc).TryAs<Vitals>(out var vitals) && vitals.IsDead;
+
+    // A spawner with only dead creatures in sight rolls again once they have lain the set time: the dead are taken
+    // away and the spawner is unspawned, so the SDK's next pass fills it. A creature made by another service has a
+    // spawner ref id that is no spawner's and is left alone.
+    private void RespawnTheDead(HashSet<uint> living, HashSet<uint> dead)
+    {
+        dead.ExceptWith(living);
+        var due = _respawns.FindDue(dead, clock.MonotonicMs, Settings.RespawnSeconds).ToHashSet();
+        if (due.Count == 0)
+            return;
+
+        var rolling = new HashSet<uint>();
+        foreach (var spawner in entities.Query<Spawner>())
+        {
+            if (!due.Contains(spawner.RefId) || spawner.State != SpawnState.Spawned)
+                continue;
+            var shape = spawner;
+            shape.State = SpawnState.Unspawned;
+            rolling.Add(spawner.RefId);
+        }
+        foreach (var spawner in due)
+            _respawns.Forget(spawner);
+        if (rolling.Count == 0)
+            return;
+
+        var gone = new List<Npc>();
+        foreach (var npc in entities.Query<Npc>())
+        {
+            if (rolling.Contains(npc.SpawnerRefId) && IsDead(npc))
+                gone.Add(npc.Keep());
+        }
+        foreach (var npc in gone)
+        {
+            var shape = npc;
+            entities.Delete(in shape);
+        }
+        logger.LogInformation("[CyrodiilRP] zones.respawn set {Spawners} spawners to roll again and took {Dead} dead creatures away.", rolling.Count, gone.Count);
     }
 
     // The ref id the server gives next, read before the respawn pass. The SDK reads its saved mark on the first id it
@@ -159,9 +200,15 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
         var weak = new List<Npc>();
         var fresh = new List<Npc>();
         var filled = new HashSet<SpawnOrigin>();
+        var living = new HashSet<uint>();
+        var dead = new HashSet<uint>();
         foreach (var npc in entities.Query<Npc>())
         {
-            if (npc.SpawnerRefId == 0 || !resolver.TryLocate(npc, out var cell))
+            if (npc.SpawnerRefId == 0)
+                continue;
+            if (Settings.RespawnSeconds > 0)
+                (IsDead(npc) ? dead : living).Add(npc.SpawnerRefId);
+            if (!resolver.TryLocate(npc, out var cell))
                 continue;
             var origin = new SpawnOrigin(cell, npc.SpawnerRefId);
             if (spawns.TryGetValue(origin, out var spawn))
@@ -204,6 +251,9 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
         }
         if (twins > 0)
             logger.LogInformation("[CyrodiilRP] zones.twins gave {Twins} of {Rolled} newly rolled creatures a twin.", twins, fresh.Count);
+
+        if (Settings.RespawnSeconds > 0)
+            RespawnTheDead(living, dead);
 
         // Unspawned before the respawn pass and spawned after it: the spawner rolled in this tick.
         foreach (var origin in _unspawned)
