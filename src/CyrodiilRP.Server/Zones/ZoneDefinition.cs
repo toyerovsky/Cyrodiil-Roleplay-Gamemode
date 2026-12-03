@@ -23,6 +23,9 @@ internal sealed class ZoneDefinition
     // False makes the zone safe: its spawners never roll and what they left there goes.
     public bool Spawns { get; set; } = true;
 
+    // The game a safe zone still rolls (deer on the road), or null for none.
+    public ZoneFauna? Fauna { get; set; }
+
     // False keeps every creature the game rolls and the game's own lists (no swaps), for a dungeon made harder by its multipliers instead.
     public bool RemoveWeak { get; set; } = true;
 

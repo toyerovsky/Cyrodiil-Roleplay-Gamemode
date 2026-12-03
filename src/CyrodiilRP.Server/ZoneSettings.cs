@@ -75,6 +75,8 @@ internal sealed class ZoneSettings
                 || (zone.Interiors.Count > 0 && zone.Mode == ZoneMode.Gradient)
                 || zone.Shapes.Any(shape => shape.Length < ZoneMap.FewestPoints || shape.Any(point => point.Length != ZoneMap.Coordinates)))
                 throw new InvalidOperationException($"Zone '{zone.Id}' has an invalid id, name, mode, level range or shape.");
+            if (zone.Fauna is { } fauna && (zone.Spawns || !fauna.IsValid()))
+                throw new InvalidOperationException($"Zone '{zone.Id}' has fauna, which needs \"spawns\": false, a list and source lists as form ids in hex and a share in (0, 1].");
             if (zone.List.Length > 0 && !(OwnLists.FirstOrDefault(own => own.FormId() == zone.ListForm()) is { } list && list.LowestLevel() <= LowestLevel(zone)))
                 throw new InvalidOperationException($"Zone '{zone.Id}' names the list '{zone.List}', which must be one of zones.ownLists with an entry at or below the zone's lowest level.");
         }

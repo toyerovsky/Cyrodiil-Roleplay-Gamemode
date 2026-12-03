@@ -28,6 +28,7 @@ internal static class ZoneCreatureLists
         var known = lists.ToDictionary(list => list.FormId());
         var open = new Stack<uint>(settings.Lists.Select(swap => swap.ToForm())
             .Concat(settings.Entries.Select(zone => zone.ListForm()))
+            .Concat(settings.Entries.Select(zone => zone.Fauna?.ListForm() ?? 0))
             .Append(settings.Refill.Tries > 0 ? settings.Refill.ListForm() : 0)
             .Where(list => list != 0));
         var seen = new HashSet<uint>();
