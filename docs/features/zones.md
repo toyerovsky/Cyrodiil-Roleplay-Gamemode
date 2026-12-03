@@ -10,12 +10,18 @@ Borders come from the game's regions in the CC0 [OB:MP asset catalog](https://ca
 the Imperial City to Cheydinhal keeps its hand-drawn corridor. Creature data comes from the game's own leveled lists
 and placed references (`Oblivion.esm` of Oblivion Remastered), read through the catalog.
 
-`/zone` names the current zone and its level range, or that it is a safe road. Entering a different zone shows the
-same text for five seconds in the centre of the screen, in the player's language. The server checks once a second.
+`/zone` names the current zone and its level range, or that it is a safe road.
+
+The zone's name with its levels is always on screen, in the player's language (`ui/zone`, `ZoneOverlay`). On entering
+a zone, on joining and on walking out of a house it stands low in the middle for ten seconds, twice the size of the
+game's own message and in the zone's colour on the map (`color` of the zone, `#rrggbb`; a zone without one stays
+plain). Then it glides to the bottom right corner, where it stays at three quarters of the size of the game's own message, in the plain colour.
+The face is Kingthings Petrock, which stands in for the game's own. The server checks once a second.
 Outside, a character's zone is that of the cell it stands in by its position, not of the cell its client last
 reported, which stays behind when the server moves a character far.
-Leaving all zones shows nothing, and the last zone shown is kept. `/azone` requires the staff permission `azone` and
-duty. It reports the area, cell, zone, cell level, session level and, per spawner, its reference, level offset, the
+Where no zone is (a house) the name goes, and it comes back as on entering.
+
+`/azone` requires the staff permission `azone` and duty. It reports the area, cell, zone, cell level, session level and, per spawner, its reference, level offset, the
 leveled list it rolls now and its state. The LevelZones migration grants `azone` to administrators.
 
 ## Zones

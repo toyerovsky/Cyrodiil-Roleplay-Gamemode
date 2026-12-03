@@ -23,6 +23,7 @@ using CyrodiilRP.Client.Specializations;
 using CyrodiilRP.Client.Stable;
 using CyrodiilRP.Client.Traders;
 using CyrodiilRP.Client.Welcome;
+using CyrodiilRP.Client.Zones;
 using Microsoft.Extensions.Logging;
 using ReadyM.Api.DI;
 using ReadyM.Cef.Rpc;
@@ -62,6 +63,7 @@ internal sealed partial class Mod(IDependencyContainer services, ILogger logger)
         services.RegisterSingleton<ICefRpcHandler>(services.Resolve<WelcomeOverlay>());
         services.RegisterSingleton<ICefRpcHandler>(services.Resolve<GuideOverlay>());
         services.RegisterSingleton<ICefRpcHandler>(services.Resolve<AwayOverlay>());
+        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<ZoneOverlay>());
         services.RegisterSingleton<ICefRpcHandler>(services.Resolve<FishingOverlay>());
         services.RegisterSingleton<ICefRpcHandler>(services.Resolve<PresenceReports>());
 

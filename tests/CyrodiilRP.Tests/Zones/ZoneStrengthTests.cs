@@ -171,6 +171,40 @@ public sealed class ZoneStrengthTests
     private readonly record struct RoadSpawner(uint RefId, uint List);
 
     [Fact]
+    public void A_zone_colour_is_a_hex_colour_or_left_out()
+    {
+        static ZoneSettings With(string color) => new()
+        {
+            Entries = [new() { Id = "forest", Name = new() { ["en"] = "Forest", ["pl"] = "Las" }, Color = color }],
+        };
+        With(string.Empty).RequireValid();
+        With("#f7b457").RequireValid();
+        Assert.Throws<InvalidOperationException>(() => With("f7b457").RequireValid());
+        Assert.Throws<InvalidOperationException>(() => With("#f7b").RequireValid());
+        Assert.Throws<InvalidOperationException>(() => With("orange").RequireValid());
+    }
+
+    [Fact]
+    public void The_shipped_zones_of_the_map_carry_its_colours_and_a_fallback_its_zones()
+    {
+        var zones = ZoneTests.Shipped().Entries.ToDictionary(zone => zone.Id);
+        var onMap = new Dictionary<string, string>
+        {
+            ["imperial-city"] = "#9fcf8f", ["blue-road"] = "#a8cde6", ["heartlands"] = "#bcd97f", ["cheydinhal"] = "#dde27d",
+            ["nibenay"] = "#f6d860", ["imperial-sewers"] = "#79cdbd", ["blackwood"] = "#f7b457", ["jerall"] = "#f7b457",
+            ["great-forest"] = "#f7b457", ["colovian-highlands"] = "#f08a5d", ["west-weald"] = "#f08a5d", ["kvatch"] = "#f08a5d",
+            ["gold-coast"] = "#cf7fb6",
+        };
+        Assert.All(onMap, zone => Assert.Equal(zone.Value, zones[zone.Key].Color));
+        const string Fallback = "-fallback";
+        Assert.All(zones.Values.Where(zone => zone.Id.EndsWith(Fallback, StringComparison.Ordinal)),
+            zone => Assert.Equal(zones[zone.Id[..^Fallback.Length]].Color, zone.Color));
+        // Not on the map, so their names stay plain.
+        Assert.Empty(zones["shivering-isles"].Color);
+        Assert.Empty(zones["oblivion"].Color);
+    }
+
+    [Fact]
     public void A_kept_list_keeps_its_creatures_and_its_list_in_every_zone()
     {
         var settings = new ZoneSettings

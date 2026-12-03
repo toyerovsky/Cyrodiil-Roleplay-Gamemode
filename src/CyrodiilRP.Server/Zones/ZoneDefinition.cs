@@ -1,13 +1,17 @@
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace CyrodiilRP.Server.Zones;
 
-internal sealed class ZoneDefinition
+internal sealed partial class ZoneDefinition
 {
     public string Id { get; set; } = string.Empty;
     public Dictionary<string, string> Name { get; set; } = [];
     public int MinLevel { get; set; } = 1;
     public int MaxLevel { get; set; } = 1;
+
+    // The zone's colour on the map (#rrggbb), which its name takes on entering. Empty leaves the name plain.
+    public string Color { get; set; } = string.Empty;
 
     [JsonConverter(typeof(JsonStringEnumConverter<ZoneMode>))]
     public ZoneMode Mode { get; set; } = ZoneMode.Fixed;
@@ -40,6 +44,11 @@ internal sealed class ZoneDefinition
     public double NpcHealth { get => _npcHealth ?? BandStrength; set => _npcHealth = value; }
     public double NpcDamage { get => _npcDamage ?? BandStrength; set => _npcDamage = value; }
     private double BandStrength => MinLevel >= 18 ? 1.6 : MinLevel >= 14 ? 1.4 : MinLevel >= 11 ? 1.25 : MinLevel >= 8 ? 1.1 : 1;
+
+    public bool HasValidColor() => Color.Length == 0 || HexColor().IsMatch(Color);
+
+    [GeneratedRegex("^#[0-9A-Fa-f]{6}$")]
+    private static partial Regex HexColor();
 
     public string Named(string locale) => Name.TryGetValue(locale, out var name) ? name : Name[Localization.Localizer.BaseLocale];
 }

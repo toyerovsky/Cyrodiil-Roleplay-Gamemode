@@ -155,7 +155,13 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     partial void OnNotify(string text) => ShowNotice(text);
 
-    partial void OnZoneEntered(string text) => ui.ShowMessage(text, MessagePosition.Center, NoticeSeconds);
+    public event Action<string, string>? ZoneEntered;
+
+    public event Action? ZoneLeft;
+
+    partial void OnZoneEntered(string text, string color) => ZoneEntered?.Invoke(text, color);
+
+    partial void OnZoneLeft() => ZoneLeft?.Invoke();
 
     partial void OnLocale(string locale) => LocaleChanged?.Invoke(locale);
 

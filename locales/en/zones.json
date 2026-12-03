@@ -4,6 +4,7 @@
   "zones.range": "{name}, levels {min}-{max}",
   "zones.above": "{name}, levels {min}+",
   "zones.safe": "{name}, a safe road: no creatures, guarded by the Legion",
+  "zones.safe_short": "{name}, a safe road",
   "zones.party": "{name}, lowest party level",
   "zones.none": "This cell has no level zone.",
   "zones.not_in_world": "You have to be in the world to check a level zone.",

@@ -33,6 +33,7 @@ description: How Cyrodiil RP shows anything to a player. Use before writing play
 | Held by the staff (frozen) | a plate at the top, `ui/frozen`, holding the input | `Freezes` sends `Frozen` |
 | What a window is for, the first time a player meets it | a guide's card over everything, `ui/guides`, the window waiting behind it | `guides.ShowFirst(player, GuideTopic.X, open)` in the window's service, texts and numbers in `GuideCatalogue` |
 | Away from the keyboard: asked, then marked | the AFK screen, `ui/away`, under every window, never holding the input | `AwayWatch` sends `AwayWarning`, `AwayMarked`, `AwayEnded` |
+| The level zone the character is in | the zone's name, `ui/zone`: large and in the zone's colour on entering, then small in the bottom right corner, never holding the input | `ZoneMessages` sends `ZoneEntered` and `ZoneLeft` |
 
 - No chat line as a fallback when a page does not show. A page that does not load is a bug to fix, not a second path.
 - Every line is written in its reader's language (`OnlinePlayer.Locale`).

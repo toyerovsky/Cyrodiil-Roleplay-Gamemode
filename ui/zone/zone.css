@@ -1,0 +1,47 @@
+/* Kingthings Petrock stands in for the game's own face. Its licence asks for the file as it is (fonts/kingthingsEULA.txt). */
+@font-face {
+  font-family: "Kingthings Petrock";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("./fonts/Kingthings Petrock.ttf") format("truetype");
+}
+
+/* One line, drawn at the large size and scaled down for the corner, so it glides from one place to the other and
+   shrinks on the way. The corner is where it rests: 0.375 of the large size, three quarters of the game's own message. */
+.zone {
+  --zone-plain: #e9dfc6;
+  --zone-move: calc(var(--duration-enter) * 2);
+
+  position: fixed;
+  right: 44px;
+  bottom: 38px;
+  margin: 0;
+  font-family: "Kingthings Petrock", var(--font-body);
+  font-weight: 400;
+  font-size: 56px;
+  line-height: 64px;
+  white-space: nowrap;
+  color: var(--zone-plain);
+  text-shadow: 0 2px 3px rgba(8, 6, 5, 0.95), 0 0 10px rgba(8, 6, 5, 0.9), 0 0 22px rgba(14, 11, 9, 0.75);
+  transform-origin: 100% 100%;
+  transform: scale(0.375);
+  transition:
+    right var(--zone-move) cubic-bezier(0.6, 0, 0.2, 1),
+    bottom var(--zone-move) cubic-bezier(0.6, 0, 0.2, 1),
+    transform var(--zone-move) cubic-bezier(0.6, 0, 0.2, 1),
+    color var(--zone-move) ease-in;
+  animation: zone-in var(--duration-enter) ease-out;
+}
+
+/* Low in the middle, where the game writes its own messages. */
+.zone--banner {
+  right: 50%;
+  bottom: 200px;
+  color: var(--zone-color, var(--zone-plain));
+  transform: translateX(50%);
+}
+
+@keyframes zone-in {
+  from { opacity: 0; }
+}

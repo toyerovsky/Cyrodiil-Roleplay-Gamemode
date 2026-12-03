@@ -20,7 +20,8 @@ internal sealed partial class ZoneMessages(
     private const string PlayerCommand = "zone";
     private const string WatchJob = "zones.enter";
     private static readonly TimeSpan WatchEvery = TimeSpan.FromSeconds(1);
-    private readonly Dictionary<OnlinePlayer, string> _shown = [];
+    // The zone each player reads on screen and the language it was written in.
+    private readonly Dictionary<OnlinePlayer, (string Zone, string Locale)> _shown = [];
 
     private void Start()
     {
@@ -34,17 +35,27 @@ internal sealed partial class ZoneMessages(
     {
         foreach (var player in online.All.Where(player => player.IsPlaying))
         {
-            // A house or a dungeon has no zone; the last one shown stays, so walking back out does not show it again.
-            var zone = resolver.TryLocate(player.Id, out var cell) ? resolver.Find(cell) : null;
-            if (zone is null)
-                continue;
-            if (_shown.TryGetValue(player, out var shown) && shown == zone.Id)
+            if (!resolver.TryLocate(player.Id, out var cell))
                 continue;
 
-            _shown[player] = zone.Id;
-            rpc.SendZoneEntered(player.Id, texts.Get(player.Locale, Describe(zone, player.Locale)));
+            // A house has no zone: its name goes, and comes back as on entering when the character walks out.
+            if (resolver.Find(cell) is not { } zone)
+            {
+                if (_shown.Remove(player))
+                    rpc.SendZoneLeft(player.Id);
+                continue;
+            }
+            if (_shown.TryGetValue(player, out var shown) && shown == (zone.Id, player.Locale))
+                continue;
+
+            _shown[player] = (zone.Id, player.Locale);
+            rpc.SendZoneEntered(player.Id, texts.Get(player.Locale, Name(zone, player.Locale)), zone.Color);
         }
     }
+
+    // On screen for good, so a safe road is named without what /zone says of it.
+    private static Phrase Name(ZoneDefinition zone, string locale) =>
+        zone.Spawns ? Describe(zone, locale) : ZonesText.SafeShort(zone.Named(locale));
 
     private static Phrase Describe(ZoneDefinition zone, string locale) => !zone.Spawns ? ZonesText.Safe(zone.Named(locale)) : zone.Mode switch
     {
