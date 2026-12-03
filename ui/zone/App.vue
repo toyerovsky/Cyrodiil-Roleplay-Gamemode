@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from "vue";
 
-// The zone's name, written by the server in the player's language: large on entering, then small in the corner.
+// The zone's name, written by the server in the player's language: large on entering, then small over the compass.
 const props = defineProps({ bridge: { type: Object, required: true } });
 
 const BANNER = "banner";

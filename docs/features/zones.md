@@ -15,7 +15,7 @@ and placed references (`Oblivion.esm` of Oblivion Remastered), read through the 
 The zone's name with its levels is always on screen, in the player's language (`ui/zone`, `ZoneOverlay`). On entering
 a zone, on joining and on walking out of a house it stands low in the middle for ten seconds, twice the size of the
 game's own message and in the zone's colour on the map (`color` of the zone, `#rrggbb`; a zone without one stays
-plain). Then it glides to the bottom right corner, where it stays at three quarters of the size of the game's own message, in the plain colour.
+plain). Then it glides to the top of the screen, right over the compass, where it stays at three quarters of the size of the game's own message, in the plain colour.
 The face is Kingthings Petrock, which stands in for the game's own. The server checks once a second.
 Outside, a character's zone is that of the cell it stands in by its position, not of the cell its client last
 reported, which stays behind when the server moves a character far.

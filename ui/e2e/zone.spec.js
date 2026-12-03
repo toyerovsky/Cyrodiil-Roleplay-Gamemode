@@ -5,6 +5,9 @@ const GAME_MESSAGE_PX = 28;
 const DRAWN_FOR_ROOT_PX = 16;
 const TOLERANCE_PX = 1;
 
+// Where the game's compass starts at 1080p: the small name ends above it.
+const COMPASS_TOP_PX = 46;
+
 // The size as drawn: the name is scaled down for the corner.
 const readBox = (page) => page.getByRole("status").evaluate((element) => {
   const { left, right, bottom } = element.getBoundingClientRect();
@@ -32,19 +35,18 @@ test("a zone just entered is named large, in its colour, low in the middle", asy
   await screenshot(page, testInfo, "zone-banner");
 });
 
-test("the name moves to the bottom right corner, small and plain, and stays", async ({ page }, testInfo) => {
+test("the name moves over the compass at the top, small and plain, and stays", async ({ page }, testInfo) => {
   await page.goto("/zone/index.html#move");
   const name = page.getByRole("status");
   await expect(name).toHaveAttribute("data-stage", "label");
   await expect(name).toHaveCSS("color", "rgb(233, 223, 198)");
 
-  const { width, height } = page.viewportSize();
+  const { width } = page.viewportSize();
   const scale = await readScale(page, DRAWN_FOR_ROOT_PX);
   await expect.poll(async () => Math.abs((await readBox(page)).size - GAME_MESSAGE_PX * 0.75 * scale)).toBeLessThanOrEqual(TOLERANCE_PX);
   const box = await readBox(page);
-  expect(width - box.right).toBeLessThan(60);
-  expect(height - box.bottom).toBeLessThan(60);
-  expect(box.left).toBeGreaterThan(width / 2);
+  expect(Math.abs((box.left + box.right) / 2 - width / 2)).toBeLessThanOrEqual(TOLERANCE_PX);
+  expect(box.bottom).toBeLessThanOrEqual(COMPASS_TOP_PX * scale);
   await screenshot(page, testInfo, "zone-label");
 });
 
