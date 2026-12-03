@@ -1,3 +1,4 @@
+using CyrodiilRP.Server.Dungeons;
 using System.Text.Json;
 using CyrodiilRP.Common.Chat;
 using CyrodiilRP.Server.Chat;
@@ -30,7 +31,8 @@ internal sealed partial class Parties(
     Asks asks,
     ShownNames names,
     Timers timers,
-    SystemClock clock)
+    SystemClock clock,
+    DungeonRunRegistry dungeons)
 {
     private const string InviteOption = "player.party_invite";
     private const string JoinOption = "player.party_join";
@@ -129,6 +131,10 @@ internal sealed partial class Parties(
     // The one asked answers from the wheel over the one who asked, so they are offered the join, not an invitation back.
     private bool Answers(OnlinePlayer actor, OnlinePlayer target) => _book.IsInvitedBy(actor, target) || _book.AreTogether(actor, target);
 
+    // Nobody joins a party while one of it, or the one asked, is counted in a dungeon's run.
+    private bool InDungeon(OnlinePlayer inviter, OnlinePlayer invitee) =>
+        MembersOf(inviter).Append(invitee).Any(player => dungeons.Holds(player.ReadyMId));
+
     private bool LeadsOver(OnlinePlayer actor, OnlinePlayer target) => _book.Leads(actor) && _book.AreTogether(actor, target);
 
     private Phrase? CheckInvite(OnlinePlayer actor, OnlinePlayer target)
@@ -136,7 +142,7 @@ internal sealed partial class Parties(
         if (_pacing.CountWaitSeconds(actor) is > 0 and var wait)
             return PartyText.Cooldown(wait);
 
-        return _book.CheckInvite(actor, target);
+        return InDungeon(actor, target) ? PartyText.ErrInDungeon : _book.CheckInvite(actor, target);
     }
 
     // Both see it on screen until it is answered, the one invited in the chat too.
@@ -181,7 +187,7 @@ internal sealed partial class Parties(
     private void Join(OnlinePlayer invitee, OnlinePlayer inviter)
     {
         var invite = _book.FindInvite(invitee)!;
-        if (_book.CheckJoin(invite) is { } refused)
+        if ((InDungeon(inviter, invitee) ? PartyText.ErrInDungeon : _book.CheckJoin(invite)) is { } refused)
         {
             Withdraw(invite);
             chat.Notify(invitee, refused);

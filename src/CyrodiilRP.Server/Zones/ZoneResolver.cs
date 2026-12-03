@@ -1,4 +1,5 @@
 using CyrodiilRP.Server.Admin;
+using CyrodiilRP.Server.Dungeons;
 using CyrodiilRP.Server.Party;
 using CyrodiilRP.Server.Players;
 using OblivionMP.SDK.Common.Archetypes;
@@ -11,7 +12,7 @@ using ReadyM.SDK.Server.Entities;
 namespace CyrodiilRP.Server.Zones;
 
 [Service]
-internal sealed partial class ZoneResolver(RpConfig config, OnlinePlayers online, Parties parties, IEntities entities)
+internal sealed partial class ZoneResolver(RpConfig config, OnlinePlayers online, Parties parties, DungeonRunRegistry dungeons, IEntities entities)
 {
     private readonly ZoneMap _map = new(config.Zones);
 
@@ -20,6 +21,10 @@ internal sealed partial class ZoneResolver(RpConfig config, OnlinePlayers online
     // All consumers read the cell's level here until the SDK supports a cell level component.
     public ZoneResolution? Resolve(ZoneCell cell)
     {
+        // A dungeon with a run going is at the run's level, whatever is around it.
+        if (dungeons.Find(cell.Area) is { } run)
+            return new ZoneResolution(DungeonRules.Zone, run.Level);
+
         if (Find(cell) is not { } zone)
             return null;
 

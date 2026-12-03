@@ -16,6 +16,7 @@
   "party.err.target_asked": "{name} has an invitation to answer.",
   "party.err.inviter_not_leader": "{name} no longer leads a party.",
   "party.err.already_in": "You are in a party already.",
+  "party.err.in_dungeon": "Nobody can join a party during a dungeon run.",
   "party.err.not_in_party": "You are not in a party.",
   "party.joined": "You joined the party. Its members are listed at the top left of your screen.",
   "party.member.joined": "{name} joins the party.",

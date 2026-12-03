@@ -1,3 +1,4 @@
+using CyrodiilRP.Server.Dungeons;
 using CyrodiilRP.Server.Infrastructure;
 using Microsoft.Extensions.Logging;
 using OblivionMP.SDK.Common.Archetypes;
@@ -14,7 +15,7 @@ using ReadyM.SDK.Server.Entities;
 namespace CyrodiilRP.Server.Zones;
 
 [Service]
-internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolver, SessionScaling scaling, ServerRefIds refIds, SystemClock clock, Watchdog watchdog, RpConfig config, ILogger logger)
+internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolver, DungeonRunRegistry dungeons, SessionScaling scaling, ServerRefIds refIds, SystemClock clock, Watchdog watchdog, RpConfig config, ILogger logger)
 {
     private readonly Dictionary<SpawnOrigin, uint> _originals = [];
     private readonly HashSet<SpawnOrigin> _unspawned = [];
@@ -206,7 +207,9 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
             var origin = new SpawnOrigin(cell, spawner.RefId);
             // A spawner never seen unspawned came spawned from the save, with the list it holds.
             var original = _originals.GetValueOrDefault(origin, spawner.BaseId.FormId.Value);
-            spawns[origin] = new SpawnedList(spawner.Keep(), (ushort)Math.Max(ZoneLevels.Minimum, (int)spawner.Level), resolution, original);
+            // A dungeon's run can rise after its creatures were rolled (a higher character walks in): they follow it.
+            var level = ReferenceEquals(resolution.Zone, DungeonRules.Zone) ? resolution.Level : spawner.Level;
+            spawns[origin] = new SpawnedList(spawner.Keep(), (ushort)Math.Clamp(level, ZoneLevels.Minimum, ushort.MaxValue), resolution, original);
         }
 
         // A creature still in its spawner's cell is one the spawner just rolled: a weak one in a strong zone goes at once.
@@ -219,9 +222,11 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
         {
             if (npc.SpawnerRefId == 0)
                 continue;
-            if (Settings.RespawnSeconds > 0)
+            var located = resolver.TryLocate(npc, out var cell);
+            // Nothing comes back in a dungeon while its run goes on.
+            if (Settings.RespawnSeconds > 0 && !(located && dungeons.Find(cell.Area) is not null))
                 (IsDead(npc) ? dead : living).Add(npc.SpawnerRefId);
-            if (!resolver.TryLocate(npc, out var cell))
+            if (!located)
                 continue;
             var origin = new SpawnOrigin(cell, npc.SpawnerRefId);
             var fauna = false;
@@ -274,7 +279,8 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
         foreach (var origin in _unspawned)
         {
             if (spawns.TryGetValue(origin, out var spawn))
-                Refill(origin, spawn, filled.Contains(origin));
+                // A dungeon keeps the game's own rolls: a spawner the game left empty stays empty.
+                Refill(origin, spawn, filled.Contains(origin) || ReferenceEquals(spawn.Zone.Zone, DungeonRules.Zone));
         }
     }
 

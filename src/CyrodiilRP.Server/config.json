@@ -103,6 +103,23 @@
     "signAsset": "/Game/Art/Environment/Architecture/chorrol/SM_signforsale01.SM_signforsale01"
   },
 
+  "dungeons": {
+    // A prototype without instances (docs/features/dungeons.md). Every interior with a spawner that no level zone
+    // claims is a dungeon. Creatures are at the level of the highest character of the party that starts the run;
+    // their health grows by healthPerPlayer and their damage by damagePerPlayer for each character, the damage
+    // never past mostDamage.
+    "enabled": true,
+    "healthPerPlayer": 1.5,
+    "damagePerPlayer": 1.5,
+    "mostDamage": 2.5,
+    // A character that dropped or died inside may come back to the same run this long.
+    "graceSeconds": 300,
+    // Interior cells by form id in hex that are no dungeon although they hold spawners.
+    "exclude": [],
+    // Writes every hit between a player and a creature to the log. For the prototype's tests.
+    "logHits": true
+  },
+
   // Level zones on the Tamriel cell grid, in Oblivion levels. The zone, not the player's level, decides what spawns:
   // spawners roll at the cell's level, and "lists" swaps a weak list for a stronger one from a zone level on
   // ("share" of the spawners, picked by their reference). Of a list's swaps the one with the highest level the zone

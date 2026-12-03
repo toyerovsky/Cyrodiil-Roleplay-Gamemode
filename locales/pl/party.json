@@ -16,6 +16,7 @@
   "party.err.target_asked": "{name} ma już zaproszenie, na które musi odpowiedzieć.",
   "party.err.inviter_not_leader": "{name} nie prowadzi już drużyny.",
   "party.err.already_in": "Jesteś już w drużynie.",
+  "party.err.in_dungeon": "Nikt nie dołącza do drużyny w trakcie lochu.",
   "party.err.not_in_party": "Nie jesteś w drużynie.",
   "party.joined": "Dołączasz do drużyny. Jej członkowie są wypisani w lewym górnym rogu ekranu.",
   "party.member.joined": "{name} dołącza do drużyny.",
