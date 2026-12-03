@@ -3,8 +3,8 @@
 A dungeon is every interior with a spawner in it that no level zone claims: caves, ruins, forts, mines. Oblivion
 gates are their own world spaces, not interiors, and are no dungeons here.
 
-The SDK this branch builds on has no instances, so there is one copy of each dungeon and everyone who walks in shares
-it. What a run does:
+This prototype makes no copies of a dungeon (SDK 1.3 has dimensions for that, not used here yet), so there is one copy
+of each dungeon, in the main dimension, and everyone who walks in shares it. What a run does:
 
 - **Run.** The first character in starts the run. The whole party of that character counts, in or out. Anyone else
   who walks in is counted too. The count and the level only grow.
@@ -14,7 +14,7 @@ it. What a run does:
   `healthPerPlayer` (1.5) times the count, its damage `damagePerPlayer` (1.5) times the count but never past
   `mostDamage` (2.5).
 - **Fresh start.** Every run starts with `SessionRespawn.RespawnNow` on the dungeon's cell: creatures, loot, plants,
-  doors. Nothing comes back while the run goes on (the zones' respawn timer skips a dungeon with a run).
+  doors. The zones' respawn timer skips a dungeon with a run; the SDK's own cell respawn (72 game hours) still applies.
 - **End.** The run is over when the last one is out. Walking out ends a character's part at once. A character that
   dropped or died is awaited for `graceSeconds` (300).
 - **Party.** Nobody joins a party while one of it, or the one asked, is counted in a run. Leaving is allowed.
