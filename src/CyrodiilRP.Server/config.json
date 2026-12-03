@@ -505,6 +505,11 @@
         "minLevel": 1,
         "maxLevel": 3,
         "spawns": false,
+        "fauna": {
+          "list": "000343C9",
+          "from": ["000343DC", "000343E1", "000343E0", "000343DD", "000A31A5", "000A31A2", "000A31A8", "000A31A4"],
+          "share": 0.5
+        },
         "mode": "Gradient",
         "npcHealth": 1,
         "npcDamage": 1,
@@ -3496,6 +3501,11 @@
         "minLevel": 1,
         "maxLevel": 3,
         "spawns": false,
+        "fauna": {
+          "list": "000343C9",
+          "from": ["000343DC", "000343E1", "000343E0", "000343DD", "000A31A5", "000A31A2", "000A31A8", "000A31A4"],
+          "share": 0.5
+        },
         "mode": "Gradient",
         "npcHealth": 1,
         "npcDamage": 1,

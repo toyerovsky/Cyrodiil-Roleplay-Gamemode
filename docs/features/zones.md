@@ -23,7 +23,7 @@ leveled list it rolls now and its state. The LevelZones migration grants `azone`
 | Id | Levels | Mode | Origin, radius | Health / damage | Spawns | Source |
 |---|---|---|---|---|---|---|
 | `imperial-city` | 1-2 | Fixed | | 1 / 1 | | City island and districts |
-| `blue-road` | 1-3 | Gradient | [27,22], 14 | 1 / 1 | none, 4 Legion guards | Corridor |
+| `blue-road` | 1-3 | Gradient | [27,22], 14 | 1 / 1 | deer only, 4 Legion guards | Corridor |
 | `imperial-sewers` | 8-10 | Fixed | | 3 / 3 | all kept | 21 interior cells |
 | `cheydinhal` | 1-7 | Gradient | [28,22], 16 | 1 / 1 | | Nibenay Basin 01-03, Jerall 04-06 |
 | `nibenay` | 8-10 | Gradient | [26,-4], 28 | 1.1 / 1.1 | | Nibenay Basin 04-06 |
@@ -90,7 +90,10 @@ All of it runs on the server before the SDK's respawn pass, from `ZoneSpawns`:
    Bear, Dread Zombie and Goblin Shaman from 14, Skeleton Champion from 15, Wraith from 16. An entry is picked from
    those at or below the cell's level and at most 8 below it, so the mythic entries sit at 9.
 7. **Safe zones.** A zone with `"spawns": false` never rolls: its spawners are marked spawned with nothing in them,
-   and creatures left there from before are deleted.
+   and creatures left there from before are deleted. Its `fauna` can still let harmless game through: `share` of the
+   spawners of the lists in `from`, picked by their reference, roll `list` instead, without a twin. Shipped on the
+   road: half of the land spawners (9 of 18) roll the game's deer list (`LL0Deer100`, one to three deer a roll). The
+   bandit and water spawners of the road stay empty.
 
 Spawned creatures keep the level their spawner rolled (`ZoneSpawnCorrections`), also after respawns.
 

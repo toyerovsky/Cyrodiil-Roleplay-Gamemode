@@ -53,12 +53,21 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
             var offset = resolution is null ? 0 : ZoneLevels.Offset(resolution.Level, sessionLevel);
             if (spawner.LevelOffset != offset)
                 spawner.LevelOffset = offset;
+            if (resolution is not null && WaitsForFauna(spawner, resolution.Zone, respawn))
+                respawn.MarkUnspawned(cell, spawner.RefId);
             PickList(spawner, cell, resolution, respawn);
         }
     }
 
+    // A safe zone's spawner the save holds as spawned with the game's own list was closed empty before the zone had
+    // fauna, so it is opened once to roll it.
+    private static bool WaitsForFauna(Spawner spawner, ZoneDefinition zone, Respawn respawn) =>
+        respawn.Spawned.Contains(spawner.RefId)
+        && ZoneLevels.FaunaIn(zone, spawner.BaseId.FormId.Value, spawner.RefId) is var fauna && fauna != 0
+        && spawner.BaseId.FormId.Value != fauna;
+
     // A spawner rolls only while unspawned, so its list is set before the SDK's respawn pass reads it. A safe zone's
-    // spawner is marked spawned with nothing in it, so the pass never rolls it.
+    // spawner is marked spawned with nothing in it, so the pass never rolls it, unless it rolls the zone's fauna.
     private void PickList(Spawner spawner, ZoneCell cell, ZoneResolution? resolution, Respawn respawn)
     {
         if (respawn.Spawned.Contains(spawner.RefId))
@@ -73,8 +82,16 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
 
         if (resolution is { Zone.Spawns: false })
         {
-            _closed.Add(origin);
-            respawn.MarkSpawned(cell, spawner.RefId);
+            var fauna = ZoneLevels.FaunaIn(resolution.Zone, original, spawner.RefId);
+            if (fauna == 0)
+            {
+                _closed.Add(origin);
+                respawn.MarkSpawned(cell, spawner.RefId);
+            }
+            else if (spawner.BaseId.FormId.Value != fauna)
+            {
+                spawner.BaseId = new FormId(fauna);
+            }
             return;
         }
 
@@ -119,7 +136,7 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
                 if (spawner.Level != rolled)
                     spawner.Level = rolled;
             }
-            spawns[origin] =new SpawnedList(spawner.Keep(), (ushort)Math.Max(ZoneLevels.Minimum, (int)spawner.Level), resolution, original);
+            spawns[origin] = new SpawnedList(spawner.Keep(), (ushort)Math.Max(ZoneLevels.Minimum, (int)spawner.Level), resolution, original);
         }
 
         // A creature still in its spawner's cell is one the spawner just rolled: a weak one in a strong zone goes at once.
@@ -137,11 +154,13 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
             if (!resolver.TryLocate(npc, out var cell))
                 continue;
             var origin = new SpawnOrigin(cell, npc.SpawnerRefId);
+            var fauna = false;
             if (spawns.TryGetValue(origin, out var spawn))
             {
+                fauna = ZoneLevels.FaunaIn(spawn.Zone.Zone, spawn.Original, npc.SpawnerRefId) != 0;
                 // A cell that loads after this tick's first pass can roll a safe zone's spawner before it is marked.
                 if (_closed.Contains(origin)
-                    || ZoneLevels.Removes(spawn.Zone.Zone, npc.BaseId.FormId.Value, spawn.Original, spawn.Zone.Level, Settings))
+                    || !fauna && ZoneLevels.Removes(spawn.Zone.Zone, npc.BaseId.FormId.Value, spawn.Original, spawn.Zone.Level, Settings))
                 {
                     weak.Add(npc.Keep());
                     continue;
@@ -154,7 +173,7 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
 
             // The server gives its ref ids in rising order: one from this tick's mark up was made after the first pass.
             // A mark outside the server's own ids (the SDK's counter ran out) tells nothing, so no twin is made then.
-            if (Settings.Twins && ServerRefIds.IsServerMade(_firstNewRefId) && npc.RefId >= _firstNewRefId)
+            if (!fauna && Settings.Twins && ServerRefIds.IsServerMade(_firstNewRefId) && npc.RefId >= _firstNewRefId)
                 fresh.Add(npc.Keep());
         }
 

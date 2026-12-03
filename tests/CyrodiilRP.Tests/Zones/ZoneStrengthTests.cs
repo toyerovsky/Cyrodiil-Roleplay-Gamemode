@@ -15,6 +15,8 @@ public sealed class ZoneStrengthTests
     private const uint Troll = 0x1E5E7;
     private const uint Shore = 0x343AF;
     private const uint MudCrab = 0xB7F;
+    private const uint Deer = 0x343C9;
+    private const uint RoadBandit = 0xA31A0;
 
     [Theory]
     [InlineData(0, 0, 1)]
@@ -108,6 +110,65 @@ public sealed class ZoneStrengthTests
         Assert.False(ZoneLevels.Removes(new ZoneDefinition { RemoveWeak = false }, Rat, Forest, 10, settings));
         Assert.True(ZoneLevels.Removes(new ZoneDefinition { Spawns = false }, Troll, Forest, 1, settings));
     }
+
+    [Fact]
+    public void A_safe_zones_fauna_rolls_its_list_for_its_share_of_the_named_lists_only()
+    {
+        var road = new ZoneDefinition { Spawns = false, Fauna = new() { List = "000343C9", From = ["000343DD"], Share = 0.5 } };
+        var rolling = Enumerable.Range(1, 2000).Count(reference => ZoneLevels.FaunaIn(road, Forest, (uint)reference) == Deer);
+        Assert.InRange(rolling, 900, 1100);
+        Assert.All(Enumerable.Range(1, 200), reference => Assert.Equal(0u, ZoneLevels.FaunaIn(road, Shore, (uint)reference)));
+        // A spawner the save hands over with the deer list is the same spawner as before the restart.
+        Assert.All(Enumerable.Range(1, 200), reference =>
+            Assert.Equal(ZoneLevels.FaunaIn(road, Forest, (uint)reference), ZoneLevels.FaunaIn(road, Deer, (uint)reference)));
+        Assert.Equal(0u, ZoneLevels.FaunaIn(new ZoneDefinition { Spawns = false }, Forest, 1));
+        Assert.Equal(0u, ZoneLevels.FaunaIn(new ZoneDefinition { Fauna = new() { List = "000343C9", From = ["000343DD"] } }, Forest, 1));
+    }
+
+    [Fact]
+    public void Fauna_needs_a_safe_zone_a_list_source_lists_and_a_share()
+    {
+        static ZoneSettings With(bool spawns, ZoneFauna fauna) => new()
+        {
+            Entries = [new() { Id = "road", Name = new() { ["en"] = "Road", ["pl"] = "Droga" }, Spawns = spawns, Fauna = fauna }],
+        };
+        With(false, new() { List = "000343C9", From = ["000343DD"], Share = 0.5 }).RequireValid();
+        Assert.Throws<InvalidOperationException>(() => With(true, new() { List = "000343C9", From = ["000343DD"] }).RequireValid());
+        Assert.Throws<InvalidOperationException>(() => With(false, new() { List = "deer", From = ["000343DD"] }).RequireValid());
+        Assert.Throws<InvalidOperationException>(() => With(false, new() { List = "000343C9" }).RequireValid());
+        Assert.Throws<InvalidOperationException>(() => With(false, new() { List = "000343C9", From = ["forest"] }).RequireValid());
+        Assert.Throws<InvalidOperationException>(() => With(false, new() { List = "000343C9", From = ["000343DD"], Share = 0 }).RequireValid());
+    }
+
+    [Fact]
+    public void The_shipped_road_rolls_deer_from_half_of_its_land_spawners_and_nothing_else()
+    {
+        var settings = ZoneTests.Shipped();
+        var roads = settings.Entries.Where(zone => zone.Id.StartsWith("blue-road", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, roads.Count);
+        Assert.All(roads, road =>
+        {
+            Assert.Equal(RoadDeerSpawners.Order(), RoadLandSpawners.Where(spawner => ZoneLevels.FaunaIn(road, spawner.List, spawner.RefId) == Deer)
+                .Select(spawner => spawner.RefId).Order());
+            // By the references the share picks, so only the list keeps these spawners empty.
+            Assert.All(RoadDeerSpawners, reference => Assert.Equal(0u, ZoneLevels.FaunaIn(road, RoadBandit, reference)));
+            Assert.All(RoadDeerSpawners, reference => Assert.All(WaterLists, list => Assert.Equal(0u, ZoneLevels.FaunaIn(road, list, reference))));
+        });
+        Assert.Empty(ZoneCreatureLists.Missing(settings, ZoneCreatureLists.For(settings, ZoneCreatureLists.Game)));
+    }
+
+    // The road's land spawners in Oblivion.esm by reference, with the list each rolls in the game.
+    private static readonly RoadSpawner[] RoadLandSpawners =
+    [
+        new(0x890DB, 0x343E0), new(0x6E3F9, 0x343DC), new(0x6E412, 0x343DC), new(0xA6FF7, 0xA31A2), new(0xA6FF8, 0xA31A8),
+        new(0x6E3EA, 0x343DC), new(0x6E426, 0x343DC), new(0xA6FFC, 0xA31A5), new(0x6E42A, 0x343DC), new(0x6E418, 0x343DC),
+        new(0x6E417, 0x343DC), new(0xA6FFE, 0xA31A5), new(0xA6FFD, 0xA31A5), new(0x64CE3, 0x343DD), new(0x65362, 0x343E1),
+        new(0x65360, 0x343E1), new(0xA7005, 0xA31A4), new(0x65361, 0x343E1),
+    ];
+
+    private static readonly uint[] RoadDeerSpawners = [0x890DB, 0x6E412, 0xA6FF8, 0x6E3EA, 0x6E418, 0xA6FFD, 0x64CE3, 0x65360, 0x65361];
+
+    private readonly record struct RoadSpawner(uint RefId, uint List);
 
     [Fact]
     public void A_kept_list_keeps_its_creatures_and_its_list_in_every_zone()

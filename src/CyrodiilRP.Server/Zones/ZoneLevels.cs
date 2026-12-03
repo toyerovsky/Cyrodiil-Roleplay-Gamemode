@@ -33,6 +33,10 @@ internal static class ZoneLevels
     private static uint OwnOr(ZoneDefinition zone, uint original, uint swapped, ZoneSettings settings) =>
         zone.ListForm() != 0 && (swapped != original || settings.PutsOn(original)) ? zone.ListForm() : swapped;
 
+    // The list a safe zone's spawner still rolls, or 0 where it rolls nothing.
+    public static uint FaunaIn(ZoneDefinition zone, uint original, uint spawnerRefId) =>
+        !zone.Spawns && zone.Fauna is { } fauna && fauna.Rolls(original, spawnerRefId) ? fauna.ListForm() : 0;
+
     // The list an empty spawner rolls again: the zone's own or else the refill list, or its own where the game's
     // creatures are kept.
     public static uint RefillIn(ZoneDefinition zone, uint original, ZoneSettings settings) =>
