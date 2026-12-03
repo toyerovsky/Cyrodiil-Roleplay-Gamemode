@@ -21,8 +21,13 @@ public static partial class RpContracts
     [ServerToClient]
     public static partial void Notify(string text);
 
+    // The zone the character is in now, as the player reads it, and its colour on the map (#rrggbb, or empty).
     [ServerToClient]
-    public static partial void ZoneEntered(string text);
+    public static partial void ZoneEntered(string text, string color);
+
+    // The character is where no zone is (a house).
+    [ServerToClient]
+    public static partial void ZoneLeft();
 
     // An action (/me) over the head of the player who did it, by their number (the raw value of their PlayerId), for this
     // long.

@@ -24,6 +24,7 @@ export const PAGES = [
   { name: "lore", title: "Lore card", scenarios: ["", "empty", "view", "nocard", "readonly"], game: "Lore/LoreOverlay.cs" },
   { name: "guides", title: "Guide", scenarios: ["", "welcome", "read", "trader", "stable", "mentor", "foreman", "noticeboard", "gambling", "dice", "lore", "exchange"], game: "Guide/GuideOverlay.cs" },
   { name: "away", title: "Away", scenarios: ["", "away", "long"], game: "Away/AwayOverlay.cs" },
+  { name: "zone", title: "Zone", scenarios: ["", "label", "plain", "polish", "move"], game: "Zones/ZoneOverlay.cs" },
   {
     name: "fishing",
     title: "Fishing",

@@ -4,6 +4,7 @@
   "zones.range": "{name}, poziomy {min}-{max}",
   "zones.above": "{name}, poziomy {min}+",
   "zones.safe": "{name}, bezpieczna droga: bez potworów, strzeżona przez Legion",
+  "zones.safe_short": "{name}, bezpieczna droga",
   "zones.party": "{name}, najniższy poziom w drużynie",
   "zones.none": "Ta komórka nie ma strefy poziomów.",
   "zones.not_in_world": "Musisz być w świecie gry, aby sprawdzić strefę poziomów.",

@@ -432,6 +432,7 @@
     "entries": [
       {
         "id": "imperial-city",
+        "color": "#9fcf8f",
         "name": {
           "en": "Imperial City",
           "pl": "Cesarskie Miasto"
@@ -496,6 +497,7 @@
       },
       {
         "id": "blue-road",
+        "color": "#a8cde6",
         "name": {
           "en": "Road to Cheydinhal",
           "pl": "Droga do Cheydinhal"
@@ -529,6 +531,7 @@
       },
       {
         "id": "imperial-sewers",
+        "color": "#79cdbd",
         "name": {
           "en": "Imperial City Sewers",
           "pl": "Kanały Imperial City"
@@ -567,6 +570,7 @@
       },
       {
         "id": "cheydinhal",
+        "color": "#dde27d",
         "name": {
           "en": "Cheydinhal",
           "pl": "Cheydinhal"
@@ -1170,6 +1174,7 @@
       },
       {
         "id": "nibenay",
+        "color": "#f6d860",
         "name": {
           "en": "Nibenay Valley",
           "pl": "Dolina Nibenay"
@@ -1391,6 +1396,7 @@
       },
       {
         "id": "heartlands",
+        "color": "#bcd97f",
         "name": {
           "en": "Heartlands",
           "pl": "Centralne Równiny"
@@ -1611,6 +1617,7 @@
       },
       {
         "id": "blackwood",
+        "color": "#f7b457",
         "list": "FF5A0003",
         "name": {
           "en": "Blackwood",
@@ -1902,6 +1909,7 @@
       },
       {
         "id": "jerall",
+        "color": "#f7b457",
         "list": "FF5A0002",
         "name": {
           "en": "Jerall Mountains",
@@ -2271,6 +2279,7 @@
       },
       {
         "id": "great-forest",
+        "color": "#f7b457",
         "list": "FF5A0001",
         "name": {
           "en": "Great Forest",
@@ -2741,6 +2750,7 @@
       },
       {
         "id": "colovian-highlands",
+        "color": "#f08a5d",
         "list": "FF5A0004",
         "name": {
           "en": "Colovian Highlands",
@@ -3014,6 +3024,7 @@
       },
       {
         "id": "west-weald",
+        "color": "#f08a5d",
         "list": "FF5A0005",
         "name": {
           "en": "West Weald",
@@ -3236,6 +3247,7 @@
       },
       {
         "id": "kvatch",
+        "color": "#f08a5d",
         "name": {
           "en": "Kvatch",
           "pl": "Kvatch"
@@ -3274,6 +3286,7 @@
       },
       {
         "id": "gold-coast",
+        "color": "#cf7fb6",
         "name": {
           "en": "Gold Coast",
           "pl": "Złote Wybrzeże"
@@ -3471,6 +3484,7 @@
       },
       {
         "id": "imperial-city-fallback",
+        "color": "#9fcf8f",
         "name": {
           "en": "Imperial City",
           "pl": "Cesarskie Miasto"
@@ -3492,6 +3506,7 @@
       },
       {
         "id": "blue-road-fallback",
+        "color": "#a8cde6",
         "name": {
           "en": "Road to Cheydinhal",
           "pl": "Droga do Cheydinhal"
@@ -3525,6 +3540,7 @@
       },
       {
         "id": "cheydinhal-fallback",
+        "color": "#dde27d",
         "name": {
           "en": "Cheydinhal",
           "pl": "Cheydinhal"
@@ -3554,6 +3570,7 @@
       },
       {
         "id": "jerall-fallback",
+        "color": "#f7b457",
         "list": "FF5A0002",
         "name": {
           "en": "Jerall Mountains",
@@ -3578,6 +3595,7 @@
       },
       {
         "id": "great-forest-fallback",
+        "color": "#f7b457",
         "list": "FF5A0001",
         "name": {
           "en": "Great Forest",
@@ -3608,6 +3626,7 @@
       },
       {
         "id": "west-weald-fallback",
+        "color": "#f08a5d",
         "list": "FF5A0005",
         "name": {
           "en": "West Weald",
@@ -3632,6 +3651,7 @@
       },
       {
         "id": "kvatch-fallback",
+        "color": "#f08a5d",
         "name": {
           "en": "Kvatch",
           "pl": "Kvatch"
@@ -3655,6 +3675,7 @@
       },
       {
         "id": "gold-coast-fallback",
+        "color": "#cf7fb6",
         "name": {
           "en": "Gold Coast",
           "pl": "Złote Wybrzeże"
@@ -3676,6 +3697,7 @@
       },
       {
         "id": "nibenay-fallback",
+        "color": "#f6d860",
         "name": {
           "en": "Nibenay Valley",
           "pl": "Dolina Nibenay"
@@ -3699,6 +3721,7 @@
       },
       {
         "id": "blackwood-fallback",
+        "color": "#f7b457",
         "list": "FF5A0003",
         "name": {
           "en": "Blackwood",
