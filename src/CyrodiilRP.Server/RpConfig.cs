@@ -40,4 +40,5 @@ internal sealed partial class RpConfig
     public PermitSettings Permits { get; set; } = new();
 
     public NotebookSettings Notebooks { get; set; } = new();
+    public DungeonSettings Dungeons { get; set; } = new();
 }
