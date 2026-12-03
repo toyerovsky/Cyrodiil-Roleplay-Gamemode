@@ -17,7 +17,7 @@ internal sealed partial class WebPages(CefHost cef, PawnWatch pawn, ILogger logg
     // The fishing's marks and meter, beside the AFK screen: the two never show together, since fishing is not being away.
     public const int FishingLayer = PartyLayer;
 
-    // The zone's name, beside the party's panel: both are only read, and they stand in different corners.
+    // The zone's name, beside the party's panel: both are only read, and they stand in different places.
     public const int ZoneLayer = PartyLayer;
 
     public const int FrozenLayer = 2;

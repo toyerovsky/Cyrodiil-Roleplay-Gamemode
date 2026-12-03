@@ -21,7 +21,7 @@ describe("the zone's name", () => {
     expect(name().exists()).toBe(false);
   });
 
-  it("is large and in the zone's colour on entering, then small and plain in the corner", async () => {
+  it("is large and in the zone's colour on entering, then small and plain over the compass", async () => {
     await game.emit("Entered", "Great Forest, levels 11-13", "#f7b457", 10_000);
     expect(name().text()).toBe("Great Forest, levels 11-13");
     expect(name().attributes("data-stage")).toBe("banner");
@@ -35,7 +35,7 @@ describe("the zone's name", () => {
     expect(name().text()).toBe("Great Forest, levels 11-13");
   });
 
-  it("goes to the corner at once for a page that loaded long after the entering", async () => {
+  it("goes over the compass at once for a page that loaded long after the entering", async () => {
     await game.emit("Entered", "Cheydinhal, levels 1-7", "#dde27d", 0);
     expect(name().attributes("data-stage")).toBe("label");
   });

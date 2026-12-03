@@ -5,7 +5,7 @@ using ReadyM.SDK.Attributes;
 
 namespace CyrodiilRP.Client.Zones;
 
-// The zone's name over the game, only to be read: large and in its colour on entering, then small in the corner.
+// The zone's name over the game, only to be read: large and in its colour on entering, then small over the compass.
 [Service]
 internal sealed partial class ZoneOverlay(WebPages pages, RpcHandlers rpc, PageLocale locale, PawnWatch pawn)
 {
@@ -71,7 +71,7 @@ internal sealed partial class ZoneOverlay(WebPages pages, RpcHandlers rpc, PageL
     [SendToCef]
     private partial void SendLocale(BrowserHandle browser, string locale);
 
-    // bannerMs: how long the name stays large before it moves to the corner, 0 for the corner at once.
+    // bannerMs: how long the name stays large before it moves over the compass, 0 for there at once.
     [SendToCef]
     private partial void SendEntered(BrowserHandle browser, string text, string color, int bannerMs);
 

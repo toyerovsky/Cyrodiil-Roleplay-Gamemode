@@ -1,8 +1,8 @@
 const ANSWER_MS = 50;
 const BANNER_MS = 10_000;
 
-// "": just entered, the large name. #label: long in the zone, the small name in the corner. #plain: a zone without a
-// colour. #polish: Polish letters. #move: the large name for a second, to watch it go to the corner.
+// "": just entered, the large name. #label: long in the zone, the small name over the compass. #plain: a zone without a
+// colour. #polish: Polish letters. #move: the large name for a second, to watch it go over the compass.
 const SCENARIOS = {
   "": ["Great Forest, levels 11-13", "#f7b457", BANNER_MS],
   label: ["Great Forest, levels 11-13", "#f7b457", 0],
