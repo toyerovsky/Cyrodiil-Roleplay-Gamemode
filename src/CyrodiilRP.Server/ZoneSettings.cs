@@ -15,8 +15,7 @@ internal sealed class ZoneSettings
     // The server learns a leveled list only when a client reports it from a loaded cell. True makes the mode create
     // the lists its zones roll (game-lists.json and ownLists) itself.
     public bool RegisterLists { get; set; } = true;
-    // True gives every creature a spawner rolls a twin of the same form beside it, in a zone or outside one.
-    public bool Twins { get; set; } = true;
+    public ZoneCompanionSettings Companions { get; set; } = new();
 
     // A spawner whose creatures all lie dead rolls again this many seconds later, and the dead go then. 0 leaves it
     // to the cell's reset.
@@ -27,6 +26,7 @@ internal sealed class ZoneSettings
 
     private HashSet<uint>? _kept;
     private HashSet<uint>? _swapped;
+    private HashSet<uint>? _from;
 
     // A kept list (shores, deep water) rolls the game's creatures in every zone: no swap, no removal.
     public bool Keeps(uint list) => (_kept ??= KeepLists
@@ -34,6 +34,9 @@ internal sealed class ZoneSettings
 
     // A list the zones themselves put on a spawner: a swap's target, the refill list or one of our own. The save keeps
     // the list a spawner held, so after a restart such a list is what a swapped spawner starts with.
+    // A list a swap names as its "from": one of the game's wilderness and road lists.
+    public bool Swaps(uint list) => (_from ??= Lists.Select(swap => swap.FromForm()).Where(form => form != 0).ToHashSet()).Contains(list);
+
     public bool PutsOn(uint list) => (_swapped ??= Lists.Select(swap => swap.ToForm()).Append(Refill.ListForm())
         .Concat(OwnLists.Select(own => own.FormId())).Where(form => form != 0).ToHashSet()).Contains(list);
 
@@ -41,6 +44,8 @@ internal sealed class ZoneSettings
     {
         if (KeepLists.FirstOrDefault(kept => !ZoneMap.TryParseFormId(kept, out _)) is { } badKept)
             throw new InvalidOperationException($"Zone kept list '{badKept}' needs a form id in hex.");
+        if (!Companions.IsValid())
+            throw new InvalidOperationException("Zone companions need form ids in hex in \"alone\" and \"pairs\".");
         if (RespawnSeconds < 0)
             throw new InvalidOperationException("Zone respawn seconds cannot be negative.");
         if (!Refill.IsValid())

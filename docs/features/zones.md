@@ -86,20 +86,45 @@ All of it runs on the server before the SDK's respawn pass, from `ZoneSpawns`:
    their own list again. Only a roll of the same tick is looked at: a spawner whose creature a player killed stays
    empty until its cell resets, and so does one the SDK reset and rolled within one tick.
 6. **Zone lists** (`zones.ownLists`, a zone's `list`). A zone can name a leveled list of the mode's own. There a
-   spawner a swap would send to another list, and one that rolls again, rolls the zone's list instead. Shipped for the
-   zones from 11 to 13: a quarter each of trolls, spriggans and mountain lions (swamp trolls in Blackwood), a tenth
-   each of will-o-the-wisps and skeleton heroes, and from 12 a rare Faded Wraith or Goblin Shaman. Wisps and wraiths
-   take no harm from plain weapons, so they stay few. Shipped for the zones from 14 to 17: the mythic enemy list 16
-   times and a few creatures the open world never rolled, each from its own level, so about one spawn in four is one
-   of them. Colovian Highlands: Brown
-   Bear and Dread Zombie from 14, Skeleton Champion and Goblin Warlord from 15, Wraith from 16. West Weald: Brown
-   Bear, Dread Zombie and Goblin Shaman from 14, Skeleton Champion from 15, Wraith from 16. An entry is picked from
-   those at or below the cell's level and at most 8 below it, so the mythic entries sit at 9.
+   spawner of a list the swaps name (the game's wilderness and road lists), at any zone level, and one that rolls
+   again, rolls the zone's list instead. Lairs, camps, shores and deep water keep the game's lists. Every zone with
+   wilderness ships one, with about twice the kinds the game rolls there:
+   - 1 to 3 (Heartlands, the Imperial City's shore): wolf, rat, goblin, deer, mud crab, skeleton, imp, zombie and
+     stunted scamp.
+   - 1 to 7 (Cheydinhal): the same, then timber wolf and goblin skirmisher from 4, boar from 5, skeleton guardian
+     from 6, black bear from 7.
+   - 8 to 10 (Nibenay Valley): troll, timber wolf, boar, black bear, goblin berserker, skeleton guardian, deer,
+     headless zombie, scamp, clannfear runt, flame atronach from 9, mountain lion from 10.
+   - 11 to 13 (Great Forest, Jerall Mountains, Blackwood): troll, spriggan, mountain lion (and swamp troll in
+     Blackwood), black bear, goblin berserker, skeleton hero, headless zombie, flame atronach, will-o-the-wisp,
+     clannfear, from 12 minotaur and a rare Faded Wraith or Goblin Shaman, in Jerall a frost atronach from 13.
+   - 14 to 17 (Colovian Highlands, Kvatch, West Weald): the mythic enemy list 12 times, mountain lion, brown bear,
+     clannfear, frost atronach, daedroth, dread zombie, from 15 ogre, land dreugh, skeleton champion and goblin
+     warlord, from 16 spider daedra and wraith, from 17 storm atronach.
+   - 18 and up (Gold Coast): ogre, land dreugh, brown bear, mountain lion, minotaur, minotaur lord, goblin warlord,
+     spriggan, storm atronach, spider daedra, from 20 xivilai.
+
+   Ghosts, wisps and wraiths take no harm from plain weapons: no list below 11 holds one, and above they stay few.
+   An entry is picked from those at or below the cell's level and at most 8 below it, so the mythic entries sit at 9.
 7. **Safe zones.** A zone with `"spawns": false` never rolls: its spawners are marked spawned with nothing in them,
    and creatures left there from before are deleted. Its `fauna` can still let harmless game through: `share` of the
-   spawners of the lists in `from`, picked by their reference, roll `list` instead, without a twin. Shipped on the
+   spawners of the lists in `from`, picked by their reference, roll `list` instead, without a companion. Shipped on the
    road: half of the land spawners (9 of 18) roll the game's deer list (`LL0Deer100`, one to three deer a roll). The
    bandit and water spawners of the road stay empty.
+8. **Companions** (`zones.companions`). Every creature a spawner rolls gets one companion, made in the tick of the
+   roll, 2.5 m beside the creature the game placed and at its height, in a zone or outside one. Who it is:
+   - a creature of `alone` (trolls, ogres, minotaurs, land dreughs): nobody;
+   - a person of the game's leveled lists (bandit, marauder, conjurer, necromancer, vampire): the spawner's list is
+     rolled up to 24 times for a person of another race or sex, or else another person (a list of one race and
+     sex has no other look). Nobody if it gives none.
+     Race and sex come from `Zones/game-people.json`, because the server's templates carry neither;
+   - a creature the zone's own list rolled, unless it is an animal of `pairs`: that list is rolled up to 24 times for
+     another kind that is no animal of `pairs`. One more of the same form if it gives none;
+   - anything else (an animal of `pairs`, a lair's or a shore's creature, a dungeon's): one more of the same form
+     with the same items.
+
+   A companion of another form gets the items the SDK gives a creature it rolls itself: those of its template, the
+   leveled ones rolled. `"enabled": false` turns companions off.
 
 Spawned creatures keep the level their spawner rolled (`ZoneSpawnCorrections`), also after respawns.
 
@@ -120,6 +145,12 @@ python -m unittest discover -s tools -p "test_generate_zone_lists.py"
 ```
 
 Run `--write` after a change of a swap's target, the refill list or a nested list of `zones.ownLists`.
+
+The people of the game's leveled lists come the same way:
+
+```powershell
+python tools/generate-zone-people.py "D:\AI Projects\library\obmp-catalog\loot.json.gz" "D:\AI Projects\library\obmp-catalog\npcs.json.gz" --check
+```
 
 ## How tough
 
@@ -155,7 +186,7 @@ client masters its cell.
 
 ## Configuration
 
-`zones` in the mod's `server/config.json`: `enabled`, `groupHealthPerPlayer`, `lists`, `remove`, `keepLists`,
+`zones` in the mod's `server/config.json`: `enabled`, `companions`, `groupHealthPerPlayer`, `lists`, `remove`, `keepLists`,
 `refill`, `ownLists`, `registerLists`, `fixedStrength`, `patrols` and `entries`. Edit the deployed config and restart to tune it without a build.
 Startup refuses a form id that is not hex, a share outside (0, 1], a refill with tries but no list or with more than
 10 tries, an own list with an id below `FF000000`, without entries or with a weight outside 1 to 64, a zone whose

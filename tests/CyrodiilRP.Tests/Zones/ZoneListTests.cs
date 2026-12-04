@@ -22,6 +22,13 @@ public sealed class ZoneListTests
     private const uint GoblinShaman = 0x1FCB4;
 
     // The SDK looks this far below the level when a list picks from all levels (LeveledListRoll.EngineLevelDifferenceMax).
+    // The lists of 11 to 13 held seven kinds before the pool was widened.
+    private const int MostKindsBefore = 7;
+    private const int FewestKinds = 6;
+    private const int LevelsAboveTheGoldCoast = 30;
+    private const uint Wraith = 0x00098301;
+    private const uint Ghost = 0x00033E70;
+    private const uint AncientGhost = 0x0005D2BC;
     private const int LevelDifferenceMax = 8;
 
     private static ZoneSettings WithOwnList() => new()
@@ -46,7 +53,8 @@ public sealed class ZoneListTests
         var settings = WithOwnList();
         var forest = new ZoneDefinition { List = OwnId };
         Assert.Equal(Own, ZoneLevels.ListIn(forest, Valley, 1, 11, settings));
-        Assert.Equal(Valley, ZoneLevels.ListIn(forest, Valley, 1, 10, settings));
+        // Below the swap level too: the zone list holds what the zone rolls at every level of it.
+        Assert.Equal(Own, ZoneLevels.ListIn(forest, Valley, 1, 10, settings));
         Assert.Equal(Shore, ZoneLevels.ListIn(forest, Shore, 1, 11, settings));
         Assert.Equal(Own, ZoneLevels.RefillIn(forest, Valley, settings));
         Assert.Equal(Shore, ZoneLevels.RefillIn(forest, Shore, settings));
@@ -161,30 +169,34 @@ public sealed class ZoneListTests
     [InlineData("jerall-fallback", "FF5A0002", MountainLion)]
     [InlineData("blackwood", "FF5A0003", SwampTroll)]
     [InlineData("blackwood-fallback", "FF5A0003", SwampTroll)]
-    public void A_shipped_zone_from_11_to_13_rolls_a_quarter_each_of_three_creatures_and_a_tenth_of_wisps(string zoneId, string listId, uint third)
+    public void A_shipped_zone_from_11_to_13_rolls_many_kinds_none_above_a_fifth_and_few_that_no_plain_weapon_harms(string zoneId, string listId, uint third)
     {
         var settings = ZoneTests.Shipped();
         var zone = Assert.Single(settings.Entries, entry => entry.Id == zoneId);
         Assert.Equal((11, 13, listId), (zone.MinLevel, zone.MaxLevel, zone.List));
         var own = Assert.Single(ZoneCreatureLists.For(settings, []), list => list.Id == listId);
-        Assert.All(own.Entries, entry => Assert.Equal(ZoneListEntryKind.Creature, entry.Kind));
 
         for (var level = zone.MinLevel; level <= zone.MaxLevel; level++)
         {
             var picked = own.Entries.Where(entry => entry.Level <= level && entry.Level >= level - LevelDifferenceMax).ToList();
             Assert.Equal(own.Entries.Count(entry => entry.Level <= level), picked.Count);
             double Share(uint creature) => picked.Count(entry => entry.FormId() == creature) / (double)picked.Count;
-            Assert.All(new[] { Troll, Spriggan, third }, creature => Assert.InRange(Share(creature), 0.24, 0.27));
-            Assert.All(new[] { Wisp, SkeletonHero }, creature => Assert.InRange(Share(creature), 0.09, 0.11));
-            Assert.InRange(Share(FadedWraithForm) + Share(GoblinShaman), 0, 0.06);
+            var kinds = picked.Select(entry => entry.FormId()).Distinct().ToList();
+            Assert.True(kinds.Count >= MostKindsBefore * 2 - 4, $"{zoneId} at {level} rolls {kinds.Count} kinds");
+            Assert.All(kinds, creature => Assert.InRange(Share(creature), 0.01, 0.2));
+            Assert.All(new[] { Troll, Spriggan, third }, creature => Assert.InRange(Share(creature), 0.12, 0.2));
+            Assert.InRange(Share(Wisp) + Share(FadedWraithForm), 0.01, 0.08);
+            Assert.InRange(Share(GoblinShaman), 0, 0.03);
         }
     }
 
     [Theory]
     [InlineData("colovian-highlands", "FF5A0004")]
+    [InlineData("kvatch", "FF5A0004")]
+    [InlineData("kvatch-fallback", "FF5A0004")]
     [InlineData("west-weald", "FF5A0005")]
     [InlineData("west-weald-fallback", "FF5A0005")]
-    public void A_shipped_zone_from_14_to_17_has_its_own_list_that_stays_mostly_the_mythic_list(string zoneId, string listId)
+    public void A_shipped_zone_from_14_to_17_has_its_own_list_where_the_mythic_list_is_the_largest_part(string zoneId, string listId)
     {
         var settings = ZoneTests.Shipped();
         var zone = Assert.Single(settings.Entries, entry => entry.Id == zoneId);
@@ -197,21 +209,50 @@ public sealed class ZoneListTests
             var mythic = picked.Count(entry => entry.FormId() == Mythic);
             // Every entry is within reach of the level, so none is the lone fallback the game picks below it.
             Assert.Equal(own.Entries.Count(entry => entry.Level <= level), picked.Count);
-            Assert.True(mythic >= picked.Count * 0.7, $"{zoneId} at {level}: the mythic list is {mythic} of {picked.Count} entries");
+            Assert.InRange(mythic / (double)picked.Count, 0.25, 0.5);
+            Assert.All(picked.Where(entry => entry.FormId() != Mythic).GroupBy(entry => entry.FormId()), kind => Assert.True(kind.Count() < mythic));
         }
         Assert.Contains(own.Entries, entry => entry.Kind == ZoneListEntryKind.Creature);
     }
 
     [Theory]
-    [InlineData("imperial-city")]
-    [InlineData("cheydinhal")]
-    [InlineData("heartlands")]
-    [InlineData("nibenay")]
-    [InlineData("imperial-sewers")]
-    [InlineData("kvatch")]
-    [InlineData("gold-coast")]
-    public void The_other_shipped_zones_keep_the_shared_lists(string zoneId) =>
-        Assert.Empty(Assert.Single(ZoneTests.Shipped().Entries, entry => entry.Id == zoneId).List);
+    [InlineData("imperial-city", "FF5A0006")]
+    [InlineData("imperial-city-fallback", "FF5A0006")]
+    [InlineData("heartlands", "FF5A0006")]
+    [InlineData("cheydinhal", "FF5A0007")]
+    [InlineData("cheydinhal-fallback", "FF5A0007")]
+    [InlineData("nibenay", "FF5A0008")]
+    [InlineData("nibenay-fallback", "FF5A0008")]
+    [InlineData("gold-coast", "FF5A0009")]
+    [InlineData("gold-coast-fallback", "FF5A0009")]
+    public void A_shipped_zone_below_11_or_from_18_has_a_list_of_its_own_with_an_entry_in_reach_at_every_level(string zoneId, string listId)
+    {
+        var settings = ZoneTests.Shipped();
+        var zone = Assert.Single(settings.Entries, entry => entry.Id == zoneId);
+        Assert.Equal(listId, zone.List);
+        var own = Assert.Single(ZoneCreatureLists.For(settings, []), list => list.Id == listId);
+        var highest = zone.Mode == ZoneMode.ScalesAbove ? zone.MinLevel + LevelsAboveTheGoldCoast : zone.MaxLevel;
+        for (var level = zone.MinLevel; level <= highest; level++)
+        {
+            var top = own.Entries.Where(entry => entry.Level <= level).Max(entry => entry.Level);
+            var picked = own.Entries.Where(entry => entry.Level <= level && entry.Level >= top - LevelDifferenceMax).ToList();
+            Assert.True(picked.Select(entry => entry.FormId()).Distinct().Count() >= FewestKinds, $"{zoneId} at {level}");
+        }
+    }
+
+    [Fact]
+    public void No_shipped_zone_below_11_rolls_a_creature_that_no_plain_weapon_harms()
+    {
+        var settings = ZoneTests.Shipped();
+        var lists = settings.Entries.Where(zone => zone.List.Length > 0 && zone.MinLevel < 11).Select(zone => zone.ListForm()).ToHashSet();
+        Assert.NotEmpty(lists);
+        Assert.All(settings.OwnLists.Where(own => lists.Contains(own.FormId())).SelectMany(own => own.Entries),
+            entry => Assert.DoesNotContain(entry.FormId(), new[] { Wisp, FadedWraithForm, Wraith, Ghost, AncientGhost }));
+    }
+
+    [Fact]
+    public void The_sewers_keep_the_shared_lists() =>
+        Assert.Empty(Assert.Single(ZoneTests.Shipped().Entries, entry => entry.Id == "imperial-sewers").List);
 
     private static ZoneSettings With(Action<ZoneOwnList> change)
     {

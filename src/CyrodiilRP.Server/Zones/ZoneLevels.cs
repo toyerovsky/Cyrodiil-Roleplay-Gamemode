@@ -29,9 +29,10 @@ internal static class ZoneLevels
     public static uint ListIn(ZoneDefinition zone, uint original, uint spawnerRefId, int zoneLevel, ZoneSettings settings) =>
         KeepsGame(zone, original, settings) ? original : OwnOr(zone, original, ListFor(original, spawnerRefId, zoneLevel, settings.Lists), settings);
 
-    // The zone's own list, for a spawner a swap sends elsewhere and for one the save handed over already swapped.
+    // The zone's own list, for a spawner of a list the swaps name (at any zone level) and for one the save handed
+    // over already swapped.
     private static uint OwnOr(ZoneDefinition zone, uint original, uint swapped, ZoneSettings settings) =>
-        zone.ListForm() != 0 && (swapped != original || settings.PutsOn(original)) ? zone.ListForm() : swapped;
+        zone.ListForm() != 0 && (settings.Swaps(original) || settings.PutsOn(original)) ? zone.ListForm() : swapped;
 
     // The list a safe zone's spawner still rolls, or 0 where it rolls nothing.
     public static uint FaunaIn(ZoneDefinition zone, uint original, uint spawnerRefId) =>

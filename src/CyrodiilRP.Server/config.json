@@ -128,8 +128,23 @@
   // reaches is used (docs/features/zones.md).
   "zones": {
     "enabled": true,
-    // Every creature a spawner rolls gets a twin of the same form beside it, in a zone or outside one.
-    "twins": true,
+    // Every creature a spawner rolls gets a companion beside it, in a zone or outside one. A person (bandit,
+    // conjurer) gets one of another race or sex from the same list. A creature the zone's own list rolled gets
+    // another kind of creature from that list. Anything else gets one more of its own form.
+    "companions": {
+      "enabled": true,
+      // No companion: every troll, ogre, minotaur and land dreugh of the game's leveled lists, with the ones
+      // quests name.
+      "alone": [
+        "00002DBC", "0000BED2", "0001BF4D", "0001BF4E", "0001BF4F", "0001BF50", "0003D792", "00084A40",
+        "00084A41", "00084A42", "00084A43", "0000C20D", "0007B7D4", "0007B7D5", "0007B7D6", "0007B7D7",
+        "00094076", "00094077", "00094078", "00094079", "0003F148", "0000B9ED", "00009D6B", "00009D6C",
+        "00009D6D", "00009D6E", "0001E647", "00009D6F", "0003D794", "0000A3B8", "0000A3B9", "0000A3BA",
+        "0000A3BB", "0001E648", "0003F14B", "0003D79E", "0001FF25", "0003D79F"
+      ],
+      // Animals come as two of a kind and are nobody else's companion: wolf, timber wolf, boar, black bear, brown bear, mountain lion, dog, rat, mud crab, deer doe, deer buck.
+      "pairs": ["0006E912", "0001E5F6", "00097A17", "00097A15", "00097A16", "0001E5FA", "0001E5F5", "00025314", "00000B7F", "00031550", "0003154F"]
+    },
     // A spawner whose creatures all lie dead rolls again this many seconds later, and the dead go then (with what
     // they carried). 0 leaves it to the cell's reset, 72 game hours.
     "respawnSeconds": 240,
@@ -326,21 +341,27 @@
     // list (LL1MythicEnemy100), up to "tries" times. A kept list and the sewers roll their own list again.
     "refill": { "list": "000340B1", "tries": 10 },
     // Leveled lists of the mode's own, by an id from FF000000 up. A zone names one as its "list": there a spawner
-    // a swap above would send to another list, or one that rolls again, rolls the zone's list instead. An entry is
+    // of a list the swaps above name (at any zone level), or one that rolls again, rolls the zone's list. An entry is
     // picked from those at or below the cell's level and at most 8 below it, "weight" times as often as an entry
     // of weight 1. "list": true nests a leveled list of the game, which must be in Zones/game-lists.json.
-    // Zones 11-13 by weight: a quarter each of trolls, spriggans and mountain lions (swamp trolls in Blackwood),
-    // a tenth each of wisps and skeleton heroes, a rare faded wraith or goblin shaman from 12.
+    // Every zone with wilderness has one, with about twice the kinds the game rolls there. Ghosts, wisps and wraiths
+    // (no plain weapon harms them) are in no list below 11 and stay rare above.
     "ownLists": [
       {
         "id": "FF5A0001",
         "note": "Great Forest",
         "entries": [
-          { "note": "Troll", "form": "00002DBC", "level": 9, "weight": 10 },
-          { "note": "Spriggan", "form": "0001E64B", "level": 9, "weight": 10 },
-          { "note": "Mountain Lion", "form": "0001E5FA", "level": 9, "weight": 10 },
-          { "note": "Will-o-the-Wisp", "form": "0001E64A", "level": 9, "weight": 4 },
+          { "note": "Troll", "form": "00002DBC", "level": 9, "weight": 8 },
+          { "note": "Spriggan", "form": "0001E64B", "level": 9, "weight": 8 },
+          { "note": "Mountain Lion", "form": "0001E5FA", "level": 9, "weight": 8 },
+          { "note": "Black Bear", "form": "00097A15", "level": 9, "weight": 6 },
+          { "note": "Goblin Berserker", "form": "0001FCB3", "level": 9, "weight": 4 },
           { "note": "Skeleton Hero", "form": "0001E5F4", "level": 9, "weight": 4 },
+          { "note": "Headless Zombie", "form": "00025E4C", "level": 9, "weight": 3 },
+          { "note": "Flame Atronach", "form": "0001E5EF", "level": 9, "weight": 3 },
+          { "note": "Will-o-the-Wisp", "form": "0001E64A", "level": 9, "weight": 3 },
+          { "note": "Clannfear", "form": "00034EA3", "level": 11, "weight": 3 },
+          { "note": "Minotaur (LL0Minotaur100)", "form": "00009D70", "list": true, "level": 12, "weight": 4 },
           { "note": "Faded Wraith", "form": "0001E5F3", "level": 12, "weight": 1 },
           { "note": "Goblin Shaman", "form": "0001FCB4", "level": 12, "weight": 1 }
         ]
@@ -349,50 +370,150 @@
         "id": "FF5A0002",
         "note": "Jerall Mountains",
         "entries": [
-          { "note": "Troll", "form": "00002DBC", "level": 9, "weight": 10 },
-          { "note": "Spriggan", "form": "0001E64B", "level": 9, "weight": 10 },
-          { "note": "Mountain Lion", "form": "0001E5FA", "level": 9, "weight": 10 },
-          { "note": "Will-o-the-Wisp", "form": "0001E64A", "level": 9, "weight": 4 },
+          { "note": "Troll", "form": "00002DBC", "level": 9, "weight": 8 },
+          { "note": "Spriggan", "form": "0001E64B", "level": 9, "weight": 8 },
+          { "note": "Mountain Lion", "form": "0001E5FA", "level": 9, "weight": 8 },
+          { "note": "Black Bear", "form": "00097A15", "level": 9, "weight": 6 },
+          { "note": "Goblin Berserker", "form": "0001FCB3", "level": 9, "weight": 4 },
           { "note": "Skeleton Hero", "form": "0001E5F4", "level": 9, "weight": 4 },
+          { "note": "Headless Zombie", "form": "00025E4C", "level": 9, "weight": 3 },
+          { "note": "Flame Atronach", "form": "0001E5EF", "level": 9, "weight": 3 },
+          { "note": "Will-o-the-Wisp", "form": "0001E64A", "level": 9, "weight": 3 },
+          { "note": "Clannfear", "form": "00034EA3", "level": 11, "weight": 3 },
+          { "note": "Minotaur (LL0Minotaur100)", "form": "00009D70", "list": true, "level": 12, "weight": 4 },
           { "note": "Faded Wraith", "form": "0001E5F3", "level": 12, "weight": 1 },
-          { "note": "Goblin Shaman", "form": "0001FCB4", "level": 12, "weight": 1 }
+          { "note": "Goblin Shaman", "form": "0001FCB4", "level": 12, "weight": 1 },
+          { "note": "Frost Atronach", "form": "0001FF22", "level": 13, "weight": 3 }
         ]
       },
       {
         "id": "FF5A0003",
         "note": "Blackwood",
         "entries": [
-          { "note": "Troll", "form": "00002DBC", "level": 9, "weight": 10 },
-          { "note": "Spriggan", "form": "0001E64B", "level": 9, "weight": 10 },
-          { "note": "Swamp Troll", "form": "0000BED2", "level": 9, "weight": 10 },
-          { "note": "Will-o-the-Wisp", "form": "0001E64A", "level": 9, "weight": 4 },
+          { "note": "Swamp Troll", "form": "0000BED2", "level": 9, "weight": 8 },
+          { "note": "Troll", "form": "00002DBC", "level": 9, "weight": 8 },
+          { "note": "Spriggan", "form": "0001E64B", "level": 9, "weight": 8 },
+          { "note": "Black Bear", "form": "00097A15", "level": 9, "weight": 6 },
+          { "note": "Goblin Berserker", "form": "0001FCB3", "level": 9, "weight": 4 },
           { "note": "Skeleton Hero", "form": "0001E5F4", "level": 9, "weight": 4 },
+          { "note": "Headless Zombie", "form": "00025E4C", "level": 9, "weight": 3 },
+          { "note": "Flame Atronach", "form": "0001E5EF", "level": 9, "weight": 3 },
+          { "note": "Will-o-the-Wisp", "form": "0001E64A", "level": 9, "weight": 3 },
+          { "note": "Clannfear", "form": "00034EA3", "level": 11, "weight": 3 },
+          { "note": "Minotaur (LL0Minotaur100)", "form": "00009D70", "list": true, "level": 12, "weight": 4 },
           { "note": "Faded Wraith", "form": "0001E5F3", "level": 12, "weight": 1 },
-          { "note": "Goblin Shaman", "form": "0001FCB4", "level": 12, "weight": 1 }
+          { "note": "Goblin Shaman", "form": "0001FCB4", "level": 12, "weight": 1 },
+          { "note": "Mountain Lion", "form": "0001E5FA", "level": 9, "weight": 4 }
         ]
       },
       {
         "id": "FF5A0004",
-        "note": "Colovian Highlands",
+        "note": "Colovian Highlands and Kvatch",
         "entries": [
-          { "note": "Mythic enemy list", "form": "000340B1", "list": true, "level": 9, "weight": 16 },
-          { "note": "Brown Bear", "form": "00097A16", "level": 14, "weight": 2 },
-          { "note": "Dread Zombie", "form": "0009851B", "level": 14, "weight": 1 },
-          { "note": "Skeleton Champion", "form": "0001E5EA", "level": 15, "weight": 1 },
+          { "note": "Mythic enemy list", "form": "000340B1", "list": true, "level": 9, "weight": 12 },
+          { "note": "Mountain Lion", "form": "0001E5FA", "level": 14, "weight": 4 },
+          { "note": "Brown Bear", "form": "00097A16", "level": 14, "weight": 4 },
+          { "note": "Clannfear", "form": "00034EA3", "level": 14, "weight": 3 },
+          { "note": "Frost Atronach", "form": "0001FF22", "level": 14, "weight": 3 },
+          { "note": "Daedroth", "form": "0002B19A", "level": 14, "weight": 2 },
+          { "note": "Dread Zombie", "form": "0009851B", "level": 14, "weight": 2 },
+          { "note": "Ogre", "form": "0000C20D", "level": 15, "weight": 3 },
+          { "note": "Land Dreugh", "form": "0001FF25", "level": 15, "weight": 3 },
+          { "note": "Skeleton Champion", "form": "0001E5EA", "level": 15, "weight": 2 },
           { "note": "Goblin Warlord", "form": "0000AB71", "level": 15, "weight": 1 },
-          { "note": "Wraith", "form": "00098301", "level": 16, "weight": 1 }
+          { "note": "Spider Daedra", "form": "0001E64C", "level": 16, "weight": 2 },
+          { "note": "Wraith", "form": "00098301", "level": 16, "weight": 1 },
+          { "note": "Storm Atronach", "form": "0001FF23", "level": 17, "weight": 2 }
         ]
       },
       {
         "id": "FF5A0005",
         "note": "West Weald",
         "entries": [
-          { "note": "Mythic enemy list", "form": "000340B1", "list": true, "level": 9, "weight": 16 },
-          { "note": "Brown Bear", "form": "00097A16", "level": 14, "weight": 1 },
-          { "note": "Dread Zombie", "form": "0009851B", "level": 14, "weight": 1 },
-          { "note": "Goblin Shaman", "form": "0001FCB4", "level": 14, "weight": 1 },
-          { "note": "Skeleton Champion", "form": "0001E5EA", "level": 15, "weight": 1 },
-          { "note": "Wraith", "form": "00098301", "level": 16, "weight": 1 }
+          { "note": "Mythic enemy list", "form": "000340B1", "list": true, "level": 9, "weight": 12 },
+          { "note": "Mountain Lion", "form": "0001E5FA", "level": 14, "weight": 4 },
+          { "note": "Brown Bear", "form": "00097A16", "level": 14, "weight": 4 },
+          { "note": "Clannfear", "form": "00034EA3", "level": 14, "weight": 3 },
+          { "note": "Frost Atronach", "form": "0001FF22", "level": 14, "weight": 3 },
+          { "note": "Daedroth", "form": "0002B19A", "level": 14, "weight": 2 },
+          { "note": "Dread Zombie", "form": "0009851B", "level": 14, "weight": 2 },
+          { "note": "Ogre", "form": "0000C20D", "level": 15, "weight": 3 },
+          { "note": "Land Dreugh", "form": "0001FF25", "level": 15, "weight": 3 },
+          { "note": "Skeleton Champion", "form": "0001E5EA", "level": 15, "weight": 2 },
+          { "note": "Goblin Warlord", "form": "0000AB71", "level": 15, "weight": 1 },
+          { "note": "Spider Daedra", "form": "0001E64C", "level": 16, "weight": 2 },
+          { "note": "Wraith", "form": "00098301", "level": 16, "weight": 1 },
+          { "note": "Storm Atronach", "form": "0001FF23", "level": 17, "weight": 2 }
+        ]
+      },
+      {
+        "id": "FF5A0006",
+        "note": "Heartlands and the Imperial City's shore",
+        "entries": [
+          { "note": "Wolf", "form": "0006E912", "level": 1, "weight": 6 },
+          { "note": "Rat", "form": "00025314", "level": 1, "weight": 5 },
+          { "note": "Goblin", "form": "0001FCB1", "level": 1, "weight": 5 },
+          { "note": "Deer (LL0Deer100)", "form": "000343C9", "list": true, "level": 1, "weight": 4 },
+          { "note": "Mud Crab", "form": "00000B7F", "level": 1, "weight": 3 },
+          { "note": "Skeleton", "form": "00024DDB", "level": 1, "weight": 3 },
+          { "note": "Imp", "form": "0001E649", "level": 1, "weight": 4 },
+          { "note": "Zombie", "form": "00025E4F", "level": 1, "weight": 3 },
+          { "note": "Stunted Scamp", "form": "0003E9CB", "level": 1, "weight": 3 }
+        ]
+      },
+      {
+        "id": "FF5A0007",
+        "note": "Cheydinhal",
+        "entries": [
+          { "note": "Wolf", "form": "0006E912", "level": 1, "weight": 6 },
+          { "note": "Rat", "form": "00025314", "level": 1, "weight": 4 },
+          { "note": "Goblin", "form": "0001FCB1", "level": 1, "weight": 5 },
+          { "note": "Deer (LL0Deer100)", "form": "000343C9", "list": true, "level": 1, "weight": 4 },
+          { "note": "Mud Crab", "form": "00000B7F", "level": 1, "weight": 3 },
+          { "note": "Skeleton", "form": "00024DDB", "level": 1, "weight": 3 },
+          { "note": "Imp", "form": "0001E649", "level": 1, "weight": 4 },
+          { "note": "Zombie", "form": "00025E4F", "level": 1, "weight": 3 },
+          { "note": "Stunted Scamp", "form": "0003E9CB", "level": 1, "weight": 3 },
+          { "note": "Timber Wolf", "form": "0001E5F6", "level": 4, "weight": 5 },
+          { "note": "Goblin Skirmisher", "form": "0001FCB2", "level": 4, "weight": 4 },
+          { "note": "Boar", "form": "00097A17", "level": 5, "weight": 4 },
+          { "note": "Skeleton Guardian", "form": "0001E5F2", "level": 6, "weight": 3 },
+          { "note": "Black Bear", "form": "00097A15", "level": 7, "weight": 3 }
+        ]
+      },
+      {
+        "id": "FF5A0008",
+        "note": "Nibenay Valley",
+        "entries": [
+          { "note": "Troll", "form": "00002DBC", "level": 8, "weight": 6 },
+          { "note": "Timber Wolf", "form": "0001E5F6", "level": 8, "weight": 6 },
+          { "note": "Boar", "form": "00097A17", "level": 8, "weight": 5 },
+          { "note": "Black Bear", "form": "00097A15", "level": 8, "weight": 5 },
+          { "note": "Goblin Berserker", "form": "0001FCB3", "level": 8, "weight": 4 },
+          { "note": "Skeleton Guardian", "form": "0001E5F2", "level": 8, "weight": 4 },
+          { "note": "Deer (LL0Deer100)", "form": "000343C9", "list": true, "level": 8, "weight": 3 },
+          { "note": "Headless Zombie", "form": "00025E4C", "level": 8, "weight": 3 },
+          { "note": "Scamp", "form": "0002D802", "level": 8, "weight": 3 },
+          { "note": "Clannfear Runt", "form": "0003E9CC", "level": 8, "weight": 3 },
+          { "note": "Flame Atronach", "form": "0001E5EF", "level": 9, "weight": 2 },
+          { "note": "Mountain Lion", "form": "0001E5FA", "level": 10, "weight": 4 }
+        ]
+      },
+      {
+        "id": "FF5A0009",
+        "note": "Gold Coast",
+        "entries": [
+          { "note": "Ogre", "form": "0000C20D", "level": 18, "weight": 4 },
+          { "note": "Land Dreugh", "form": "0001FF25", "level": 18, "weight": 4 },
+          { "note": "Brown Bear", "form": "00097A16", "level": 18, "weight": 4 },
+          { "note": "Mountain Lion", "form": "0001E5FA", "level": 18, "weight": 4 },
+          { "note": "Minotaur (LL0Minotaur100)", "form": "00009D70", "list": true, "level": 18, "weight": 3 },
+          { "note": "Minotaur Lord", "form": "0001E648", "level": 18, "weight": 3 },
+          { "note": "Goblin Warlord", "form": "0000AB71", "level": 18, "weight": 3 },
+          { "note": "Spriggan", "form": "0001E64B", "level": 18, "weight": 3 },
+          { "note": "Storm Atronach", "form": "0001FF23", "level": 18, "weight": 3 },
+          { "note": "Spider Daedra", "form": "0001E64C", "level": 18, "weight": 3 },
+          { "note": "Xivilai", "form": "00000FE2", "level": 20, "weight": 2 }
         ]
       }
     ],
@@ -451,6 +572,7 @@
     "entries": [
       {
         "id": "imperial-city",
+        "list": "FF5A0006",
         "color": "#9fcf8f",
         "name": {
           "en": "Imperial City",
@@ -589,6 +711,7 @@
       },
       {
         "id": "cheydinhal",
+        "list": "FF5A0007",
         "color": "#dde27d",
         "name": {
           "en": "Cheydinhal",
@@ -1193,6 +1316,7 @@
       },
       {
         "id": "nibenay",
+        "list": "FF5A0008",
         "color": "#f6d860",
         "name": {
           "en": "Nibenay Valley",
@@ -1415,6 +1539,7 @@
       },
       {
         "id": "heartlands",
+        "list": "FF5A0006",
         "color": "#bcd97f",
         "name": {
           "en": "Heartlands",
@@ -3266,6 +3391,7 @@
       },
       {
         "id": "kvatch",
+        "list": "FF5A0004",
         "color": "#f08a5d",
         "name": {
           "en": "Kvatch",
@@ -3305,6 +3431,7 @@
       },
       {
         "id": "gold-coast",
+        "list": "FF5A0009",
         "color": "#cf7fb6",
         "name": {
           "en": "Gold Coast",
@@ -3503,6 +3630,7 @@
       },
       {
         "id": "imperial-city-fallback",
+        "list": "FF5A0006",
         "color": "#9fcf8f",
         "name": {
           "en": "Imperial City",
@@ -3559,6 +3687,7 @@
       },
       {
         "id": "cheydinhal-fallback",
+        "list": "FF5A0007",
         "color": "#dde27d",
         "name": {
           "en": "Cheydinhal",
@@ -3670,6 +3799,7 @@
       },
       {
         "id": "kvatch-fallback",
+        "list": "FF5A0004",
         "color": "#f08a5d",
         "name": {
           "en": "Kvatch",
@@ -3694,6 +3824,7 @@
       },
       {
         "id": "gold-coast-fallback",
+        "list": "FF5A0009",
         "color": "#cf7fb6",
         "name": {
           "en": "Gold Coast",
@@ -3716,6 +3847,7 @@
       },
       {
         "id": "nibenay-fallback",
+        "list": "FF5A0008",
         "color": "#f6d860",
         "name": {
           "en": "Nibenay Valley",
