@@ -1,0 +1,370 @@
+{
+  "akaviri-diary-1": [
+    412,
+    614
+  ],
+  "akaviri-diary-2": [
+    412,
+    614
+  ],
+  "amber-armor": [
+    506,
+    660
+  ],
+  "birthsign-apprentice": [
+    512,
+    512
+  ],
+  "birthsign-atronach": [
+    512,
+    512
+  ],
+  "birthsign-lady": [
+    512,
+    512
+  ],
+  "birthsign-lord": [
+    512,
+    512
+  ],
+  "birthsign-lover": [
+    512,
+    512
+  ],
+  "birthsign-mage": [
+    512,
+    512
+  ],
+  "birthsign-ritual": [
+    512,
+    512
+  ],
+  "birthsign-serpent": [
+    512,
+    512
+  ],
+  "birthsign-shadow": [
+    512,
+    512
+  ],
+  "birthsign-steed": [
+    512,
+    512
+  ],
+  "birthsign-thief": [
+    512,
+    512
+  ],
+  "birthsign-tower": [
+    512,
+    512
+  ],
+  "birthsign-warrior": [
+    512,
+    512
+  ],
+  "bloody-page-1": [
+    485,
+    660
+  ],
+  "bloody-page-2": [
+    485,
+    660
+  ],
+  "courier-header": [
+    512,
+    128
+  ],
+  "emblem-alteration": [
+    64,
+    64
+  ],
+  "emblem-conjuration": [
+    64,
+    64
+  ],
+  "emblem-destruction": [
+    64,
+    64
+  ],
+  "emblem-illusion": [
+    64,
+    64
+  ],
+  "emblem-mysticism": [
+    64,
+    64
+  ],
+  "emblem-restoration": [
+    64,
+    64
+  ],
+  "knight-painting": [
+    512,
+    366
+  ],
+  "madness-armor": [
+    506,
+    660
+  ],
+  "mysterium-xarxes-1": [
+    490,
+    650
+  ],
+  "mysterium-xarxes-2": [
+    490,
+    650
+  ],
+  "spell-absorb": [
+    64,
+    64
+  ],
+  "spell-attribute": [
+    64,
+    64
+  ],
+  "spell-bound-armor": [
+    64,
+    64
+  ],
+  "spell-bound-weapon": [
+    64,
+    64
+  ],
+  "spell-burden": [
+    64,
+    64
+  ],
+  "spell-calm": [
+    64,
+    64
+  ],
+  "spell-chameleon": [
+    64,
+    64
+  ],
+  "spell-charm": [
+    64,
+    64
+  ],
+  "spell-clannfear": [
+    64,
+    64
+  ],
+  "spell-command": [
+    64,
+    64
+  ],
+  "spell-cure": [
+    64,
+    64
+  ],
+  "spell-daedroth": [
+    64,
+    64
+  ],
+  "spell-demoralize": [
+    64,
+    64
+  ],
+  "spell-detect-life": [
+    64,
+    64
+  ],
+  "spell-disintegrate": [
+    64,
+    64
+  ],
+  "spell-dispel": [
+    64,
+    64
+  ],
+  "spell-drain": [
+    64,
+    64
+  ],
+  "spell-dremora": [
+    64,
+    64
+  ],
+  "spell-dremora-lord": [
+    64,
+    64
+  ],
+  "spell-feather": [
+    64,
+    64
+  ],
+  "spell-fire": [
+    64,
+    64
+  ],
+  "spell-fire-shield": [
+    64,
+    64
+  ],
+  "spell-flame-atronach": [
+    64,
+    64
+  ],
+  "spell-fortify": [
+    64,
+    64
+  ],
+  "spell-fortify-magicka": [
+    64,
+    64
+  ],
+  "spell-frenzy": [
+    64,
+    64
+  ],
+  "spell-frost": [
+    64,
+    64
+  ],
+  "spell-frost-atronach": [
+    64,
+    64
+  ],
+  "spell-frost-shield": [
+    64,
+    64
+  ],
+  "spell-ghost": [
+    64,
+    64
+  ],
+  "spell-gloom-wraith": [
+    64,
+    64
+  ],
+  "spell-headless-zombie": [
+    64,
+    64
+  ],
+  "spell-invisibility": [
+    64,
+    64
+  ],
+  "spell-lich": [
+    64,
+    64
+  ],
+  "spell-light-eye": [
+    64,
+    64
+  ],
+  "spell-lightning-shield": [
+    64,
+    64
+  ],
+  "spell-night-eye": [
+    64,
+    64
+  ],
+  "spell-open": [
+    64,
+    64
+  ],
+  "spell-paralyze": [
+    64,
+    64
+  ],
+  "spell-rally": [
+    64,
+    64
+  ],
+  "spell-reflect": [
+    64,
+    64
+  ],
+  "spell-resist": [
+    64,
+    64
+  ],
+  "spell-restore": [
+    64,
+    64
+  ],
+  "spell-scamp": [
+    64,
+    64
+  ],
+  "spell-shield": [
+    64,
+    64
+  ],
+  "spell-shock": [
+    64,
+    64
+  ],
+  "spell-silence": [
+    64,
+    64
+  ],
+  "spell-skeleton": [
+    64,
+    64
+  ],
+  "spell-soul-trap": [
+    64,
+    64
+  ],
+  "spell-spider-daedra": [
+    64,
+    64
+  ],
+  "spell-storm-atronach": [
+    64,
+    64
+  ],
+  "spell-stunted-magicka": [
+    64,
+    64
+  ],
+  "spell-sun": [
+    64,
+    64
+  ],
+  "spell-telekinesis": [
+    64,
+    64
+  ],
+  "spell-turn-undead": [
+    64,
+    64
+  ],
+  "spell-water-breathing": [
+    64,
+    64
+  ],
+  "spell-water-walking": [
+    64,
+    64
+  ],
+  "spell-weakness": [
+    64,
+    64
+  ],
+  "spell-wraith": [
+    64,
+    64
+  ],
+  "spell-xivilai": [
+    64,
+    64
+  ],
+  "spell-zombie": [
+    64,
+    64
+  ],
+  "stone-sketch-1": [
+    512,
+    512
+  ],
+  "stone-sketch-2": [
+    509,
+    660
+  ]
+}

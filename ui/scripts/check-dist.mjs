@@ -11,8 +11,10 @@ const PREVIEW_ONLY = [
 const KB = 1024;
 // Every player downloads the pages with the mod: past this, something big came in unnoticed (a font's every subset).
 // The guides' eleven pictures take about 430 KB of it, the fishing's twenty painted ones about 290 KB, the architect page
-// about 34 KB.
-const MOST_BYTES = 2188 * KB;
+// about 34 KB, the trade permits' seals and terms about 5 KB, the notebooks' book about 670 KB (the game's open book, its 26
+// painted capitals, small copies of the 92 pictures of the game's books for the picture drawer and the EB Garamond the book
+// is written in).
+const MOST_BYTES = 2900 * KB;
 // The dice board apart (vite.config.js puts its files under dice/): three.js, the board, four dice and twelve sets of
 // their pictures, about 5.5 MB.
 const DICE = "dice";

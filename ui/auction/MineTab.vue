@@ -1,8 +1,9 @@
 <script setup>
-import { RpButton } from "../rp/index.js";
+import { RpButton, RpSeal } from "../rp/index.js";
 import { fill } from "../shared/locale.js";
+import { describeSeal } from "./lots.js";
 
-defineProps({
+const props = defineProps({
   view: { type: Object, required: true },
   t: { type: Object, required: true },
   busy: Boolean,
@@ -12,6 +13,8 @@ defineProps({
 });
 
 defineEmits(["withdraw"]);
+
+const sealOf = (lot) => describeSeal(props.t, lot.seal, lot.sealCity);
 </script>
 
 <template>
@@ -19,7 +22,8 @@ defineEmits(["withdraw"]);
     <section class="auction-mine__part" :aria-label="t.selling">
       <h2 class="auction__heading">{{ t.selling }}</h2>
       <ul v-if="view.selling.length" class="auction__list">
-        <li v-for="lot in view.selling" :key="lot.id" class="auction-row auction-row--still" :data-lot="lot.id">
+        <li v-for="lot in view.selling" :key="lot.id" class="auction-row auction-row--still" :class="`auction-row--${lot.seal.toLowerCase()}`" :data-lot="lot.id">
+          <RpSeal v-if="lot.seal !== 'Free'" class="auction-row__seal" :tier="lot.seal" :city="lot.sealCity" :title="sealOf(lot)" />
           <span class="auction-row__name">{{ describe(lot) }}</span>
           <span class="auction-row__facts">
             <span v-if="lot.topBid !== null">{{ fill(t.top_bid, { count: showNumber(lot.topBid) }) }}</span>
@@ -45,7 +49,8 @@ defineEmits(["withdraw"]);
     <section class="auction-mine__part" :aria-label="t.bidding">
       <h2 class="auction__heading">{{ t.bidding }}</h2>
       <ul v-if="view.bidding.length" class="auction__list">
-        <li v-for="lot in view.bidding" :key="lot.id" class="auction-row auction-row--still" :data-lot="lot.id">
+        <li v-for="lot in view.bidding" :key="lot.id" class="auction-row auction-row--still" :class="`auction-row--${lot.seal.toLowerCase()}`" :data-lot="lot.id">
+          <RpSeal v-if="lot.seal !== 'Free'" class="auction-row__seal" :tier="lot.seal" :city="lot.sealCity" :title="sealOf(lot)" />
           <span class="auction-row__name">{{ describe(lot) }}</span>
           <span class="auction-row__facts">
             <span>{{ fill(t.your_top, { count: showNumber(lot.topBid) }) }}</span>

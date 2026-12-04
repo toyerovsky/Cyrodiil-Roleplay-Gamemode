@@ -24,6 +24,12 @@ export function describeItem(t, item) {
   return item.count > 1 ? `${name} ${fill(t.times, { count: item.count })}` : name;
 }
 
+// The permit a lot was put up under, or the reader sells under: none, the Imperial office's, or a merchant guild's.
+export function describeSeal(t, seal, city) {
+  if (seal === "Guild") return fill(t["seal.guild"], { city: t[`city.${city}`] });
+  return seal === "Freelance" ? t["seal.freelance"] : t["seal.free"];
+}
+
 // The time a lot has left in whole minutes, rounded up.
 export function describeLeft(t, ms) {
   if (ms <= 0) return t.left_soon;

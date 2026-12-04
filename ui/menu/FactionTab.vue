@@ -1,9 +1,10 @@
 <script setup>
 import { computed, onUnmounted, ref, watch } from "vue";
-import { RpButton, RpChip, RpField } from "../rp/index.js";
+import { RpButton, RpChip, RpField, RpSeal } from "../rp/index.js";
 import { formatDate } from "../shared/format.js";
 import { FACTION_NAME_MAX, FACTION_NAME_MIN, FACTION_RANK_NAME_MAX, FACTION_RANK_NAME_MIN } from "../shared/limits.js";
 import { fill } from "../shared/locale.js";
+import { CATEGORIES } from "../shared/factions.js";
 import { PERMISSIONS } from "./faction.js";
 
 // The player's faction (MenuView.faction): its roll and its ranks, or the way into one. Every button runs a /faction
@@ -23,6 +24,8 @@ const emit = defineEmits(["run"]);
 const CONFIRM_MS = 2500;
 
 const name = ref("");
+// The kind picked for a new faction, null until the founder picks one.
+const category = ref(null);
 const rankName = ref("");
 const renamed = ref("");
 const problem = ref(null);
@@ -54,8 +57,14 @@ function checkLength(text, min, max, key) {
 function found() {
   const wanted = clean(name.value);
   const refusal = checkLength(wanted, FACTION_NAME_MIN, FACTION_NAME_MAX, "faction.name_length");
-  if (refusal) problem.value = { field: "name", text: refusal };
-  else run(`/faction create ${wanted}`);
+  if (!category.value) problem.value = { field: "category", text: props.t["faction.pick_category"] };
+  else if (refusal) problem.value = { field: "name", text: refusal };
+  else run(`/faction create ${category.value.toLowerCase()} ${wanted}`);
+}
+
+function pickCategory(each) {
+  category.value = each;
+  if (problem.value?.field === "category") problem.value = null;
 }
 
 function addRank() {
@@ -141,6 +150,14 @@ onUnmounted(() => clearTimeout(confirmTimer));
       <p class="menu__faction-text">
         {{ faction.fee > 0 ? fill(t["faction.found_fee"], { fee: faction.fee.toLocaleString(locale) }) : t["faction.found_free"] }}
       </p>
+      <div class="menu__faction-choice" role="group" :aria-label="t['faction.category']" data-field="category">
+        <span class="menu__faction-choice-label">{{ t["faction.category"] }}</span>
+        <RpChip v-for="each in CATEGORIES" :key="each" :pressed="category === each" :data-category="each" @click="pickCategory(each)">
+          {{ t[`faction.category.${each}`] }}
+        </RpChip>
+      </div>
+      <p v-if="category" class="menu__faction-text menu__faction-about" data-about>{{ t[`faction.category_about.${category}`] }}</p>
+      <p v-if="problem?.field === 'category'" class="menu__faction-problem" role="alert">{{ problem.text }}</p>
       <form class="menu__faction-form" novalidate @submit.prevent="found">
         <RpField
           v-model="name"
@@ -162,6 +179,10 @@ onUnmounted(() => clearTimeout(confirmTimer));
         <dt>{{ t["faction.name"] }}</dt>
         <dd>{{ card.name }}</dd>
       </div>
+      <div class="menu__fact" data-fact="category">
+        <dt>{{ t["faction.category"] }}</dt>
+        <dd>{{ t[`faction.category.${card.category}`] }}</dd>
+      </div>
       <div class="menu__fact">
         <dt>{{ t["faction.founded"] }}</dt>
         <dd>{{ formatDate(card.foundedAt, locale) }}</dd>
@@ -169,6 +190,13 @@ onUnmounted(() => clearTimeout(confirmTimer));
       <div class="menu__fact">
         <dt>{{ t["faction.your_rank"] }}</dt>
         <dd>{{ ownRank.name }}</dd>
+      </div>
+      <div v-if="card.merchantCity !== 'None'" class="menu__fact" data-fact="charter">
+        <dt>{{ t["faction.charter"] }}</dt>
+        <dd class="menu__faction-charter">
+          <RpSeal tier="Guild" :city="card.merchantCity" class="menu__faction-seal" />
+          {{ fill(t["faction.charter_city"], { city: t[`faction.city.${card.merchantCity}`] }) }}
+        </dd>
       </div>
       <div class="menu__fact">
         <dt>{{ t["faction.members"] }}</dt>
@@ -196,6 +224,9 @@ onUnmounted(() => clearTimeout(confirmTimer));
               @click="ranking = ranking === member.id ? null : member.id"
             >
               {{ t["faction.change_rank"] }}
+            </RpButton>
+            <RpButton v-if="member.canPermit" data-action="permit" @click="run(`/faction permit #${member.id}`)">
+              {{ t["faction.give_permit"] }}
             </RpButton>
             <RpButton v-if="member.canKick" data-action="kick" @click="confirm(`kick:${member.id}`, `/faction kick #${member.id}`)">
               {{ confirming === `kick:${member.id}` ? t["faction.sure"] : t["faction.remove"] }}
@@ -241,7 +272,7 @@ onUnmounted(() => clearTimeout(confirmTimer));
           <p v-if="rank.kind === 'Leader'" class="menu__faction-allows">{{ t["faction.rank_leader"] }}</p>
           <div v-else-if="rank.canEdit" class="menu__faction-perms" role="group" :aria-label="fill(t['faction.perms_of'], { rank: rank.name })">
             <RpChip
-              v-for="permission in PERMISSIONS"
+              v-for="permission in PERMISSIONS.filter((each) => card.offered.includes(each))"
               :key="permission"
               :pressed="rank.permissions.includes(permission)"
               :disabled="!card.grantable.includes(permission)"

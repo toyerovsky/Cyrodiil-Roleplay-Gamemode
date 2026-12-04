@@ -1,10 +1,13 @@
 using System.Globalization;
 using CyrodiilRP.Common.Chat;
+using CyrodiilRP.Data;
 using CyrodiilRP.Server.Chat;
 using CyrodiilRP.Server.Commands;
 using CyrodiilRP.Server.Economy;
+using CyrodiilRP.Server.Characters;
 using CyrodiilRP.Server.Infrastructure;
 using CyrodiilRP.Server.Localization;
+using CyrodiilRP.Server.Permits;
 using CyrodiilRP.Server.PlayerMenu;
 using CyrodiilRP.Server.Players;
 using Microsoft.Extensions.Logging;
@@ -26,6 +29,7 @@ internal sealed partial class FactionCommands(
     Audit audit,
     Fire fire,
     PlayerMenus menus,
+    MerchantPermits permits,
     Localizer texts,
     RpConfig config,
     ILogger logger)
@@ -41,6 +45,7 @@ internal sealed partial class FactionCommands(
     private const string Leave = "leave";
     private const string Rank = "rank";
     private const string Permission = "perm";
+    private const string Permit = "permit";
     private const string Info = "info";
     private const string RankAdd = "rankadd";
     private const string RankDelete = "rankdel";
@@ -49,6 +54,7 @@ internal sealed partial class FactionCommands(
 
     private const string FoundAction = "faction.found";
     private const string EndAction = "faction.end";
+    private const string PermitAction = "faction.permit";
     private const string DateFormat = "yyyy-MM-dd";
 
     private void Start()
@@ -86,6 +92,10 @@ internal sealed partial class FactionCommands(
 
             case Kick:
                 AsMember(call, own => Remove(call, own, rest));
+                break;
+
+            case Permit:
+                AsMember(call, own => GivePermit(call, own, rest));
                 break;
 
             case Leave:
@@ -139,10 +149,17 @@ internal sealed partial class FactionCommands(
     {
         var founder = call.Sender;
         var fee = config.Factions.FoundingFee;
-        var name = FactionRules.CleanName(rest);
+        var words = rest.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var name = words.Length == 2 ? FactionRules.CleanName(words[1]) : "";
         if (name.Length == 0)
         {
-            call.Refuse(FactionText.UseCreate(fee));
+            call.Refuse(FactionText.UseCreate(fee, FactionCategories.Typed));
+            return;
+        }
+
+        if (!FactionCategories.TryRead(words[0], out var category))
+        {
+            call.Refuse(FactionText.ErrCategory(words[0], FactionCategories.Typed));
             return;
         }
 
@@ -181,7 +198,7 @@ internal sealed partial class FactionCommands(
             FactionRecord faction;
             try
             {
-                faction = await factions.FoundAsync(founder, name, leaderRank, entryRank);
+                faction = await factions.FoundAsync(founder, name, category, leaderRank, entryRank);
             }
             catch (Exception exception)
             {
@@ -193,9 +210,9 @@ internal sealed partial class FactionCommands(
                 return;
             }
 
-            audit.Log(FoundAction, founder.Ref, faction.Ref, new FoundDetails(name, fee));
+            audit.Log(FoundAction, founder.Ref, faction.Ref, new FoundDetails(name, category, fee));
             if (founder.IsLive)
-                call.Reply(fee > 0 ? FactionText.Founded(name, fee) : FactionText.FoundedFree(name));
+                call.Reply(fee > 0 ? FactionText.Founded(name, FactionCategories.Name(category), fee) : FactionText.FoundedFree(name, FactionCategories.Name(category)));
         });
     }
 
@@ -241,6 +258,25 @@ internal sealed partial class FactionCommands(
             chat.Notify(removed, FactionText.Kicked(faction.Name));
 
         factions.Tell(faction, FactionText.MemberKicked(target.Name), except: call.Sender);
+    }
+
+    private void GivePermit(CommandCall call, FactionMembership own, string rest)
+    {
+        var faction = own.Faction;
+        if (FactionTargets.TakeMember(faction, factions.FindCharacter, rest, out _) is not { } target)
+        {
+            call.Refuse(rest.Length == 0 ? FactionText.UsePermit : FactionText.ErrNoMember(rest));
+            return;
+        }
+
+        if ((FactionRules.CheckPermit(faction, own.Member) ?? permits.IssueGuild(faction, target)) is { } refusal)
+        {
+            call.Refuse(refusal);
+            return;
+        }
+
+        audit.Log(PermitAction, call.Sender.Ref, CharacterRecord.FormatRef(target.CharacterId), new PermitDetails(faction.Ref, faction.Name));
+        call.Reply(PermitText.Given(target.Name, faction.Name));
     }
 
     // The last member takes the faction along.
@@ -303,5 +339,7 @@ internal sealed partial class FactionCommands(
             chat.SendTo(member, ChatLineKind.Faction, line);
     }
 
-    private sealed record FoundDetails(string Name, int Fee);
+    private sealed record FoundDetails(string Name, FactionCategory Category, int Fee);
+
+    private sealed record PermitDetails(string Faction, string Name);
 }

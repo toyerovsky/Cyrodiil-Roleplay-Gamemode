@@ -510,6 +510,17 @@
   gap: 8px;
 }
 
+.menu__faction-charter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.menu__faction-seal.rp-seal {
+  width: 32px;
+  height: 32px;
+}
+
 .menu__faction-members,
 .menu__faction-ranks {
   display: grid;
@@ -579,6 +590,11 @@
 
 .menu__faction-choice-label {
   color: var(--ink-soft);
+}
+
+.menu__faction-about {
+  margin: 0 0 8px;
+  font-style: italic;
 }
 
 .menu__faction-rank-row {

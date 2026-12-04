@@ -23,7 +23,7 @@ public static class FactionBook
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
         var name = ColumnLengths.Cut(founding.Name, ColumnLengths.FactionName);
-        var faction = new Faction { Name = name, NameKey = Faction.MakeNameKey(name), FoundedAt = founding.At };
+        var faction = new Faction { Name = name, NameKey = Faction.MakeNameKey(name), FoundedAt = founding.At, Category = founding.Category };
         db.Factions.Add(faction);
         await db.SaveChangesAsync(ct);
 
@@ -111,6 +111,13 @@ public static class FactionBook
             .Where(f => f.Id == factionId)
             .ExecuteUpdateAsync(s => s.SetProperty(f => f.Name, stored).SetProperty(f => f.NameKey, key), ct);
     }
+
+    // None takes the charter back.
+    public static Task SetCategoryAsync(CyrodiilContext db, long factionId, FactionCategory category, CancellationToken ct) =>
+        db.Factions.Where(f => f.Id == factionId).ExecuteUpdateAsync(s => s.SetProperty(f => f.Category, category), ct);
+
+    public static Task CharterAsync(CyrodiilContext db, long factionId, MerchantCity city, CancellationToken ct) =>
+        db.Factions.Where(f => f.Id == factionId).ExecuteUpdateAsync(s => s.SetProperty(f => f.MerchantCity, city), ct);
 
     // The members go first, as they hold the ranks, which go with the faction. False when it was gone already.
     public static async Task<bool> DissolveAsync(CyrodiilContext db, long factionId, CancellationToken ct)

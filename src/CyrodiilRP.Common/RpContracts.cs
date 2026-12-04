@@ -265,6 +265,10 @@ public static partial class RpContracts
     [ClientToServer]
     public static partial void MentorChoose(string specialization);
 
+    // The registrar's freelance trade permit, bought for the price the window showed.
+    [ClientToServer]
+    public static partial void MentorBuyPermit();
+
     [ClientToServer]
     public static partial void MentorClose();
 
@@ -445,6 +449,30 @@ public static partial class RpContracts
 
     [ClientToServer]
     public static partial void BoardClose();
+
+    // A NotebookWindowView as JSON: opens the notebooks' window or brings it up to date.
+    [ServerToClient]
+    public static partial void NotebookState(string json);
+
+    // What buying or writing a notebook came to, in the player's language: done or refused.
+    [ServerToClient]
+    public static partial void NotebookAnswer(string text, bool done);
+
+    [ServerToClient]
+    public static partial void NotebookClosed();
+
+    // One of the notebooks the window lists, by its id, to read and write in.
+    [ClientToServer]
+    public static partial void NotebookOpen(long notebook);
+
+    [ClientToServer]
+    public static partial void NotebookCreate(string title);
+
+    [ClientToServer]
+    public static partial void NotebookWrite(long notebook, string text);
+
+    [ClientToServer]
+    public static partial void NotebookClose();
 
     [ClientToServer]
     public static partial void GamblingOpen(int opponent, bool rules);

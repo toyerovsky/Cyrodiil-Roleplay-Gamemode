@@ -73,11 +73,12 @@ public sealed class AuctionViewsTests
     {
         var parcel = new PendingParcel(3, AuctionParcelReason.Sale, 57, 7, "Iron Dagger", 0x00019171, null, 1, Default, Default);
         var lists = new AuctionWindow(new AuctionPage([Lot(start: 50, buyout: 80, topBid: null)], false), [], [], [parcel]);
-        var view = AuctionViews.Build(lists, AuctionQuery.Everything, ExchangeHoldings.Empty, Stranger, new AuctionSettings(), 1000, Now);
+        var view = AuctionViews.Build(lists, AuctionQuery.Everything, ExchangeHoldings.Empty, Stranger, new AuctionSettings().FindTerms(MerchantTier.Guild, MerchantCity.Bruma),
+            new AuctionSettings(), 1000, Now);
 
         var json = JsonSerializer.Serialize(view, AuctionJson.Default.AuctionView);
 
-        foreach (var name in new[] { "\"gold\":", "\"terms\":", "\"feePercent\":", "\"maxPrice\":", "\"browse\":", "\"lots\":", "\"minimumBid\":50",
+        foreach (var name in new[] { "\"gold\":", "\"terms\":", "\"feePercent\":", "\"maxPrice\":", "\"tier\":\"Guild\"", "\"city\":\"Bruma\"", "\"seal\":\"Free\"", "\"sealCity\":\"None\"", "\"browse\":", "\"lots\":", "\"minimumBid\":50",
                      "\"endsInMs\":", "\"category\":\"Weapons\"", "\"selling\":", "\"bidding\":", "\"parcels\":", "\"reason\":\"Sale\"" })
             Assert.Contains(name, json, StringComparison.Ordinal);
     }

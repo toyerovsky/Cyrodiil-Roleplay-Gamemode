@@ -12,4 +12,7 @@ public enum FactionPermission
 
     // Building on the plots of the faction's members who share them with it.
     Build,
+
+    // Hand a chartered merchant guild's trade permit to its members.
+    Permits,
 }

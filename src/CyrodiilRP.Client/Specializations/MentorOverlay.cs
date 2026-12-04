@@ -46,6 +46,9 @@ internal sealed partial class MentorOverlay(CefHost cef, WebPages pages, PageInp
     [ReceiveFromCef]
     private void OnMentorChoose(BrowserHandle browser, string specialization) => rpc.SendMentorChoose(specialization);
 
+    [ReceiveFromCef]
+    private void OnMentorBuyPermit(BrowserHandle browser) => rpc.SendMentorBuyPermit();
+
     // Esc or the close button on the page.
     [ReceiveFromCef]
     private void OnMentorClose(BrowserHandle browser)

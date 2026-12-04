@@ -59,6 +59,17 @@ internal static partial class FactionRules
         return faction.Members.Count >= MaxMembers ? FactionText.ErrFull(MaxMembers) : null;
     }
 
+    // A member may hand the guild's permit to any member, themselves too.
+    public static Phrase? CheckPermit(FactionRecord faction, FactionMemberRecord actor)
+    {
+        if (!faction.Perks.TradePermits)
+            return FactionText.ErrNotMerchants(faction.Name);
+        if (faction.MerchantCity == MerchantCity.None)
+            return PermitText.NotChartered(faction.Name);
+
+        return faction.GetRank(actor).Allows(FactionPermission.Permits) ? null : FactionText.ErrMayNotPermit;
+    }
+
     public static Phrase? CheckKick(FactionRecord faction, FactionMemberRecord actor, FactionMemberRecord target)
     {
         if (!faction.GetRank(actor).Allows(FactionPermission.Kick))
@@ -133,6 +144,8 @@ internal static partial class FactionRules
 
     public static Phrase? CheckGrant(FactionRecord faction, FactionMemberRecord actor, FactionRankRecord rank, FactionPermission permission)
     {
+        if (!FactionCategories.Offers(faction.Category, permission))
+            return FactionText.ErrPermissionUnoffered(faction.Name);
         if (CheckRankChange(faction, actor, rank) is { } refusal)
             return refusal;
 

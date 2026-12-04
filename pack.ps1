@@ -213,6 +213,8 @@ Get-ChildItem $serverPublish -Filter '*.dll' |
     Where-Object { $name = $_.Name; -not $shipped.ContainsKey($name) -and -not ($sdkFamily | Where-Object { $name -like $_ }) } |
     Copy-Item -Destination $server
 Copy-Item (Join-Path $serverPublish 'locales') (Join-Path $server 'locales') -Recurse
+# The pictures the mode registers for books (PermitSeals reads them from beside the server's DLL).
+Copy-Item (Join-Path $serverPublish 'seals') (Join-Path $server 'seals') -Recurse
 Copy-Item (Join-Path $serverPublish 'config.json') $server
 
 foreach ($id in $roleplayMods.Keys)

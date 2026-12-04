@@ -6,9 +6,10 @@ import { pickTexts } from "../shared/locale.js";
 import { mountPage } from "./readym.js";
 
 const t = pickTexts("en", "ui.auction.");
-const TERMS = { feePercent: 2, cutPercent: 5, hours: [12, 24, 48], maxLots: 10, maxPrice: 100000 };
+const TERMS = { feePercent: 2, cutPercent: 3, hours: [12, 24, 48], maxLots: 10, maxPrice: 100000, tier: "Freelance", city: "None" };
 const lot = (changes = {}) => ({ id: 7, name: "Iron Dagger", count: 1, used: false, category: "Weapons", startPrice: 20, buyoutPrice: 60,
-  topBid: null, bids: 0, minimumBid: 20, endsInMs: 3_600_000, mine: false, leading: false, ...changes });
+  topBid: null, bids: 0, minimumBid: 20, endsInMs: 3_600_000, mine: false, leading: false,
+  seal: "Free", sealCity: "None", ...changes });
 const state = (changes = {}) => JSON.stringify({
   gold: 100,
   terms: TERMS,
@@ -130,7 +131,7 @@ describe("the auction house's window", () => {
     await page.find('[data-field="buyout"]').setValue("");
     await click('[data-fill="all"]');
     await click('[data-hours="48"]');
-    expect(page.find("[data-fee]").text()).toBe("Putting it up costs 1 gold. The house keeps 5% of the price it sells for.");
+    expect(page.find("[data-fee]").text()).toBe("Putting it up costs 1 gold. The house keeps 3% of the price it sells for.");
     await page.find(".auction-sell__form").trigger("submit");
     expect(game.readSent("AuctionPost")).toEqual([["dagger", 2, 50, 0, 48]]);
   });
@@ -165,6 +166,41 @@ describe("the auction house's window", () => {
     await game.emit("Answer", "Collected.", true);
     await click('[data-action="collect-all"]');
     expect(game.readSent("AuctionCollect")).toEqual([[4], [0]]);
+  });
+
+  it("seals each lot by the permit it was put up under and says which in the lot's details", async () => {
+    await game.emit("State", state({
+      browse: { text: "", category: "All", page: 0, more: false, lots: [
+        lot(),
+        lot({ id: 8, seal: "Freelance" }),
+        lot({ id: 9, seal: "Guild", sealCity: "Bruma" }),
+      ] },
+    }));
+    expect(page.find('[data-lot="7"] .rp-seal').exists()).toBe(false);
+    expect(page.find('[data-lot="8"]').classes()).toContain("auction-row--freelance");
+    expect(page.find('[data-lot="8"] .rp-seal--freelance').exists()).toBe(true);
+    expect(page.find('[data-lot="9"]').classes()).toContain("auction-row--guild");
+    expect(page.find('[data-lot="9"] .rp-seal--guild').attributes("data-city")).toBe("Bruma");
+
+    await click('[data-lot="9"]');
+    expect(page.find("[data-seal]").text()).toBe("Sold under: Merchant guild of Bruma");
+    await click('[data-lot="7"]');
+    expect(page.find("[data-seal]").text()).toBe("Sold under: No trade permit");
+  });
+
+  it("tells the seller the terms of the permit they carry, and where to get one without", async () => {
+    await game.emit("State", state());
+    await tab("sell");
+    expect(page.find("[data-standing]").text()).toBe("Imperial trade permit: up to 10 lots, the house keeps 3% of a sale.");
+    expect(page.find("[data-standing] .rp-seal--freelance").exists()).toBe(true);
+
+    await game.emit("State", state({ terms: { ...TERMS, tier: "Free", cutPercent: 5, maxLots: 3 } }));
+    expect(page.find("[data-standing] .rp-seal").exists()).toBe(false);
+    expect(page.find("[data-standing]").text()).toBe(`No trade permit: up to 3 lots, the house keeps 5% of a sale. ${t.standing_free}`);
+
+    await game.emit("State", state({ terms: { ...TERMS, tier: "Guild", city: "ImperialCity", cutPercent: 2, maxLots: 20 } }));
+    expect(page.find("[data-standing]").text()).toBe("Merchant guild of the Imperial City: up to 20 lots, the house keeps 2% of a sale.");
+    expect(page.find("[data-standing] .rp-seal--guild").attributes("data-city")).toBe("ImperialCity");
   });
 
   it("leaves on Esc and takes a held key as one press", async () => {

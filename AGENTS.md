@@ -28,8 +28,9 @@ client half (`client/`) and a server half (`server/`), built on the platform's S
 - **Party:** an invitation from the H wheel, taken up with Y from the card at the top of the screen (N declines), a
   leader, kicking, leaving from the G wheel, the `/p` chat, a panel of the members on screen with their health and
   distance. Members take no harm from each other.
-- **Factions:** lasting organisations of characters with ranks of their own, a chat (`/f`) and a tab in the F10
-  menu. See `docs/features/factions.md`.
+- **Factions:** lasting organisations of characters of a kind picked at founding (merchants', adventurers',
+  craftsmen's or wizards' guild, or a society, each with room for perks of its own), with ranks of their own, a chat
+  (`/f`) and a tab in the F10 menu. See `docs/features/factions.md`.
 - **Trader:** an NPC placed with the staff command `/anpc here trader <shop>`, without the game's services (the
   game's trading and rooms do not apply to it). Its window is a shop with the game's icons: food, drinks, clothes,
   potions, tools, weapons, armour, books. It only sells. It takes no harm. The crosshair names it, as every person of
@@ -40,6 +41,15 @@ client half (`client/`) and a server half (`server/`), built on the platform's S
 - **Bank:** a banker NPC keeps a character's gold over deaths and restarts. See `docs/features/bank.md`.
 - **Auction house:** an auctioneer NPC, the same lots at every one, where players put up what they carry for bids or
   to buy now and collect what they bought, won or are owed. See `docs/features/auction-house.md`.
+- **Trade permits:** what a seller carries sets their terms at the auction house: none (3 lots, a 5% cut), the
+  Imperial Registrar's freelance permit from Mercantile 50 for 500 gold (10 lots, 3%), void once Mercantile falls
+  below the line, or a chartered merchants' guild's (20 lots, 2%), each lot sealed to match. See
+  `docs/features/trade-permits.md`.
+- **Notebooks:** a notebook bought for gold (`/notebook`, the G wheel) is an item of its own, named by its title, and the
+  game's own book screen shows what was written in it. It is written in the game's open book with the reading live beside
+  it, lines centred with a tab, the game's painted capitals as `{M}` and the pictures of its books as
+  `{picture:name}` (a server may escape them, or hide some pictures). Whoever carries one
+  may write in it, so a stolen ledger can be read and forged. See `docs/features/notebooks.md`.
 - **Stable:** a stablemaster NPC sells the game's five horses, one a character, called from the G wheel in the open world
   and ridden by its owner alone. See `docs/features/stable.md`.
 - **Specializations:** nine, three in each of the warrior's, the mage's and the support's path, cap how far a

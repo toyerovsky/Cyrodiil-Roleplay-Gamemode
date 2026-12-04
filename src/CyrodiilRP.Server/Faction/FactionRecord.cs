@@ -5,7 +5,7 @@ namespace CyrodiilRP.Server.Faction;
 
 // The update thread's copy of a faction, its ranks from the top down and its members. The database rows are the truth,
 // so it is changed only through Factions, which writes every change down.
-internal sealed class FactionRecord(long id, string name, DateTimeOffset foundedAt)
+internal sealed class FactionRecord(long id, string name, FactionCategory category, DateTimeOffset foundedAt)
 {
     private const string RefPrefix = "faction:";
     private const int FixedRanks = 2;
@@ -19,6 +19,13 @@ internal sealed class FactionRecord(long id, string name, DateTimeOffset founded
     public string Name { get; private set; } = name;
 
     public DateTimeOffset FoundedAt { get; } = foundedAt;
+
+    public FactionCategory Category { get; private set; } = category;
+
+    public FactionPerks Perks => FactionCategories.FindPerks(Category);
+
+    // None unless the staff chartered it as a merchant guild of a city.
+    public MerchantCity MerchantCity { get; private set; }
 
     public IReadOnlyList<FactionRankRecord> Ranks => _ranks;
 
@@ -36,7 +43,7 @@ internal sealed class FactionRecord(long id, string name, DateTimeOffset founded
     // A faction as stored. One without its leader's rank on top and its entry rank last was not written by this code.
     public static FactionRecord Create(Data.Faction row, IEnumerable<FactionRank> ranks, IEnumerable<FactionMemberRow> members)
     {
-        var faction = new FactionRecord(row.Id, row.Name, row.FoundedAt);
+        var faction = new FactionRecord(row.Id, row.Name, row.Category, row.FoundedAt) { MerchantCity = row.MerchantCity };
         faction._ranks.AddRange(ranks.OrderBy(rank => rank.Position)
             .Select(rank => new FactionRankRecord(rank.Number, rank.Name, rank.Kind, [.. rank.Permissions])));
         if (faction._ranks.Count < FixedRanks
@@ -57,9 +64,10 @@ internal sealed class FactionRecord(long id, string name, DateTimeOffset founded
         return faction;
     }
 
-    public static FactionRecord Found(long id, string name, string leaderRank, string entryRank, FactionMemberRecord founder, DateTimeOffset at)
+    public static FactionRecord Found(long id, string name, FactionCategory category, string leaderRank, string entryRank, FactionMemberRecord founder,
+        DateTimeOffset at)
     {
-        var faction = new FactionRecord(id, name, at);
+        var faction = new FactionRecord(id, name, category, at);
         faction._ranks.Add(new FactionRankRecord(FactionRank.LeaderNumber, leaderRank, FactionRankKind.Leader, []));
         faction._ranks.Add(new FactionRankRecord(FactionRank.EntryNumber, entryRank, FactionRankKind.Entry, []));
         faction._members[founder.CharacterId] = founder with { RankNumber = FactionRank.LeaderNumber };
@@ -91,6 +99,10 @@ internal sealed class FactionRecord(long id, string name, DateTimeOffset founded
     public int CountHolders(FactionRankRecord rank) => _members.Values.Count(member => member.RankNumber == rank.Number);
 
     public void Rename(string name) => Name = name;
+
+    public void Charter(MerchantCity city) => MerchantCity = city;
+
+    public void SetCategory(FactionCategory category) => Category = category;
 
     public void PutMember(FactionMemberRecord member) => _members[member.CharacterId] = member;
 

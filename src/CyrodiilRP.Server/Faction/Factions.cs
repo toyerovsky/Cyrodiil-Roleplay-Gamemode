@@ -27,12 +27,17 @@ internal sealed partial class Factions(
     private const string RankJob = "factions.rank";
     private const string RanksJob = "factions.ranks";
     private const string RenameJob = "factions.rename";
+    private const string CharterJob = "factions.charter";
+    private const string CategoryJob = "factions.category";
+    private const string CharteredEvent = "factions.chartered";
     private const string DissolveJob = "factions.dissolve";
     private const string DissolvedEvent = "factions.dissolved";
 
     private readonly FactionRegistry _registry = new();
 
     public event Action<FactionRecord>? Dissolved;
+
+    public event Action<FactionRecord>? Chartered;
 
     public IEnumerable<FactionRecord> All => _registry.All;
 
@@ -86,17 +91,17 @@ internal sealed partial class Factions(
     }
 
     // The name is held while the write is on its way. Throws when the database refused it: the writer logged why.
-    public async Task<FactionRecord> FoundAsync(OnlinePlayer founder, string name, string leaderRank, string entryRank)
+    public async Task<FactionRecord> FoundAsync(OnlinePlayer founder, string name, FactionCategory category, string leaderRank, string entryRank)
     {
         var character = founder.Character ?? throw new InvalidOperationException($"{founder.Id} founds a faction without a character.");
         _registry.Reserve(name, character.Id);
         try
         {
             var at = clock.UtcNow;
-            var founding = new FactionFounding(name, character.Id, leaderRank, entryRank, at);
+            var founding = new FactionFounding(name, category, character.Id, leaderRank, entryRank, at);
             var id = await persistence.Writer.EnqueueAsync(FoundJob, (db, ct) => FactionBook.FoundAsync(db, founding, ct));
             var faction = FactionRecord.Found(
-                id, name, leaderRank, entryRank, new FactionMemberRecord(character.Id, character.FullName, FactionRank.LeaderNumber, at, at), at);
+                id, name, category, leaderRank, entryRank, new FactionMemberRecord(character.Id, character.FullName, FactionRank.LeaderNumber, at, at), at);
             _registry.Add(faction);
             return faction;
         }
@@ -156,6 +161,27 @@ internal sealed partial class Factions(
     {
         faction.MoveRank(rank, move);
         SaveRanks(faction);
+    }
+
+    // None takes the charter back. The guild's permit is defined as it is chartered.
+    public void Charter(FactionRecord faction, MerchantCity city)
+    {
+        if (city != MerchantCity.None && !faction.Perks.TradePermits)
+            throw new InvalidOperationException($"{faction.Name} is a {faction.Category} faction, which holds no charter.");
+
+        faction.Charter(city);
+        _ = persistence.Writer.EnqueueAsync(CharterJob, (db, ct) => FactionBook.CharterAsync(db, faction.Id, city, ct));
+        callbacks.Raise(CharteredEvent, Chartered, faction);
+    }
+
+    // A charter is the merchants' alone: the staff take it back before a merchants' guild becomes another kind.
+    public void SetCategory(FactionRecord faction, FactionCategory category)
+    {
+        if (faction.MerchantCity != MerchantCity.None && !FactionCategories.FindPerks(category).TradePermits)
+            throw new InvalidOperationException($"{faction.Name} holds a charter, so it stays a kind that trades.");
+
+        faction.SetCategory(category);
+        _ = persistence.Writer.EnqueueAsync(CategoryJob, (db, ct) => FactionBook.SetCategoryAsync(db, faction.Id, category, ct));
     }
 
     public void Rename(FactionRecord faction, string name)

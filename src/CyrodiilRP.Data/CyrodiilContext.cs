@@ -46,6 +46,8 @@ public sealed class CyrodiilContext(DbContextOptions<CyrodiilContext> options) :
 
     public DbSet<Notice> Notices => Set<Notice>();
 
+    public DbSet<Notebook> Notebooks => Set<Notebook>();
+
     public DbSet<GamblingTable> GamblingTables => Set<GamblingTable>();
 
     public DbSet<GamblingGame> GamblingGames => Set<GamblingGame>();
@@ -187,8 +189,11 @@ public sealed class CyrodiilContext(DbContextOptions<CyrodiilContext> options) :
 
         modelBuilder.Entity<Faction>(entity =>
         {
-            entity.ToTable("factions");
+            // A charter makes a merchants' guild of a city, and only a merchants' guild holds one.
+            entity.ToTable("factions", t => t.HasCheckConstraint("ck_factions_charter", "merchant_city = 'None' OR category = 'Merchants'"));
             entity.Property(x => x.Name).HasMaxLength(ColumnLengths.FactionName);
+            entity.Property(x => x.Category).HasConversion<string>().HasMaxLength(ColumnLengths.EnumName);
+            entity.Property(x => x.MerchantCity).HasConversion<string>().HasMaxLength(ColumnLengths.EnumName);
             entity.Property(x => x.NameKey).HasMaxLength(ColumnLengths.FactionName);
             entity.HasIndex(x => x.NameKey).IsUnique();
         });
@@ -278,6 +283,13 @@ public sealed class CyrodiilContext(DbContextOptions<CyrodiilContext> options) :
             entity.HasOne<Character>().WithMany().HasForeignKey(x => x.CharacterId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<Notebook>(entity =>
+        {
+            entity.ToTable("notebooks", t => t.HasCheckConstraint("ck_notebooks_title", "length(title) > 0"));
+            entity.Property(x => x.Title).HasMaxLength(ColumnLengths.NotebookTitle);
+            entity.Property(x => x.Text).HasMaxLength(ColumnLengths.NotebookText);
+        });
+
         modelBuilder.Entity<GamblingTable>(entity =>
         {
             entity.ToTable("gambling_tables");
@@ -315,6 +327,7 @@ public sealed class CyrodiilContext(DbContextOptions<CyrodiilContext> options) :
             {
                 table.HasCheckConstraint("ck_auction_lots_item", "count > 0");
                 table.HasCheckConstraint("ck_auction_lots_custom_item", "(custom_item IS NULL AND form <> 0) OR (custom_item IS NOT NULL AND form = 0)");
+                table.HasCheckConstraint("ck_auction_lots_seller", "cut_percent >= 0 AND cut_percent <= 50 AND (seller_tier = 'Guild') = (seller_city <> 'None')");
                 table.HasCheckConstraint("ck_auction_lots_prices", "(start_price IS NOT NULL OR buyout_price IS NOT NULL) AND (start_price IS NULL OR start_price > 0) AND (buyout_price IS NULL OR buyout_price > 0) AND (start_price IS NULL OR buyout_price IS NULL OR buyout_price > start_price) AND fee >= 0");
                 table.HasCheckConstraint("ck_auction_lots_bid", "bids >= 0 AND (top_bid IS NULL) = (top_bidder_character_id IS NULL) AND (top_bid IS NULL) = (bids = 0) AND (top_bid IS NULL OR (start_price IS NOT NULL AND top_bid >= start_price AND (buyout_price IS NULL OR top_bid < buyout_price))) AND (top_bidder_character_id IS NULL OR top_bidder_character_id <> seller_character_id)");
                 table.HasCheckConstraint("ck_auction_lots_status", "(status = 'Open' AND closed_at IS NULL AND buyer_character_id IS NULL AND price IS NULL AND cut = 0) OR (status = 'Sold' AND closed_at IS NOT NULL AND buyer_character_id IS NOT NULL AND buyer_character_id <> seller_character_id AND price > 0 AND cut >= 0 AND cut <= price) OR (status IN ('Expired', 'Withdrawn', 'Removed') AND closed_at IS NOT NULL AND buyer_character_id IS NULL AND price IS NULL AND cut = 0)");
@@ -324,6 +337,8 @@ public sealed class CyrodiilContext(DbContextOptions<CyrodiilContext> options) :
             entity.Property(x => x.ItemName).HasMaxLength(ColumnLengths.ItemName);
             entity.Property(x => x.ItemType).HasMaxLength(ColumnLengths.RecordType);
             entity.Property(x => x.CustomItem).HasMaxLength(ColumnLengths.CustomItemKey);
+            entity.Property(x => x.SellerTier).HasConversion<string>().HasMaxLength(ColumnLengths.EnumName);
+            entity.Property(x => x.SellerCity).HasConversion<string>().HasMaxLength(ColumnLengths.EnumName);
             entity.HasIndex(x => new { x.Status, x.EndsAt });
             entity.HasIndex(x => new { x.SellerCharacterId, x.Status });
             entity.HasIndex(x => x.TopBidderCharacterId);

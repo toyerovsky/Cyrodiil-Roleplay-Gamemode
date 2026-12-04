@@ -9,6 +9,7 @@ using CyrodiilRP.Server.Guide;
 using CyrodiilRP.Server.Infrastructure;
 using CyrodiilRP.Server.Localization;
 using CyrodiilRP.Server.Network;
+using CyrodiilRP.Server.Permits;
 using CyrodiilRP.Server.Players;
 using CyrodiilRP.Server.Talk;
 using CyrodiilRP.Server.Traders;
@@ -38,10 +39,12 @@ internal sealed partial class Mentors(
     Timers timers,
     Fire fire,
     SystemClock clock,
+    MerchantPermits permits,
     ILogger logger) : ITalkTarget
 {
     private const string OpenJob = "mentor.open";
     private const string ChooseAction = "economy.specialization_choose";
+    private const string PermitAction = "economy.permit_buy";
     private const string WatchJob = "mentor.watch";
 
     private static readonly TimeSpan WatchEvery = TimeSpan.FromSeconds(1);
@@ -64,6 +67,7 @@ internal sealed partial class Mentors(
     {
         conversations.AddTarget(this);
         rpc.MentorChosen += OnChosen;
+        rpc.MentorPermitBought += OnPermitBought;
         rpc.MentorLeft += OnLeftWindow;
         online.Left += player =>
         {
@@ -195,6 +199,43 @@ internal sealed partial class Mentors(
         });
     }
 
+    // At the registrar alone. Gold and the permit change hands on the update thread: the permit carried is the record.
+    private void OnPermitBought(PlayerId id)
+    {
+        if (!TryFindOpen(id, out var player, out var open))
+            return;
+
+        if (SpecializationRules.FindPath(open.Spot.Kind) is not null)
+        {
+            logger.LogWarning("[CyrodiilRP] {Player} asked a mentor for a trade permit, which only the registrar grants.", player.Ref);
+            return;
+        }
+
+        if (permits.CheckFreelance(player.Id) is { } refused)
+        {
+            Answer(player, refused, false);
+            return;
+        }
+
+        var price = config.Permits.FreelancePrice;
+        if (!wallet.TryCount(player.Id, out var gold) || gold < price || (price > 0 && !wallet.TryTake(player.Id, price)))
+        {
+            Answer(player, PermitText.Poor(price, gold), false);
+            return;
+        }
+
+        if (!permits.TryGiveFreelance(player.Id))
+        {
+            var refunded = price == 0 || wallet.TryGive(player.Id, price);
+            logger.LogError("[CyrodiilRP] {Player} paid {Price} gold for a trade permit that could not be given (refunded: {Refunded}).", player.Ref, price, refunded);
+            Finish(player, refunded ? PermitText.NotReady : SpecializationText.Lost, chosenNow: false);
+            return;
+        }
+
+        audit.Log(PermitAction, player.Ref, CharacterRecord.FormatRef(open.CharacterId), new PermitDetails(price));
+        Finish(player, PermitText.Bought(price), chosenNow: true);
+    }
+
     // False once the window closed or was never opened. One that no longer holds is closed here.
     private bool TryFindOpen(PlayerId id, [NotNullWhen(true)] out OnlinePlayer? player, [NotNullWhen(true)] out OpenMentor? open)
     {
@@ -293,9 +334,20 @@ internal sealed partial class Mentors(
             SpecializationRules.FindPrice(first: before is null, settings),
             next is { } at && at > clock.UtcNow ? at.ToUnixTimeMilliseconds() : null,
             new MentorCapsView(settings.TrainedSkillCap, settings.LimitedSkillCap, settings.TrainedAttributeCap, settings.LimitedAttributeCap,
-                settings.UnchosenSkillCap));
+                settings.UnchosenSkillCap),
+            SpecializationRules.FindPath(open.Spot.Kind) is null ? BuildPermit(player) : null);
         rpc.SendMentorState(player.Id, JsonSerializer.Serialize(view, MentorJson.Default.MentorView));
     }
 
+    private MentorPermitView BuildPermit(OnlinePlayer player)
+    {
+        permits.TryReadMercantile(player.Id, out var mercantile);
+        var auction = config.Auction;
+        return new MentorPermitView(mercantile, config.Permits.FreelanceMercantile, config.Permits.FreelancePrice, permits.CarriesFreelance(player.Id),
+            auction.MaxLots, auction.CutPercent, auction.Freelance.MaxLots, auction.Freelance.CutPercent);
+    }
+
     private sealed record ChoiceDetails(SpecializationKind Specialization, int Price, SpecializationKind? Replaced);
+
+    private sealed record PermitDetails(int Price);
 }

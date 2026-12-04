@@ -2,6 +2,7 @@ import { test, expect, readTexts, screenshot, readSent, pauseClock, expectNoHori
 
 const t = readTexts("ui.mentor");
 const server = readTexts("specialization");
+const permitServer = readTexts("permit");
 const fill = (text, args) => text.replace(/\{(\w+)\}/g, (_, name) => String(args[name]));
 const action = (key, id) => fill(t("action"), { action: t(key), specialization: t(`name.${id}`) });
 
@@ -104,6 +105,51 @@ test("the registrar teaches all nine and its list scrolls to the last", async ({
   expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   await expect(page.locator('[data-specialization="Thief"]')).toBeInViewport();
   await screenshot(page, testInfo, "mentor-registrar-end");
+});
+
+test("the registrar sells the freelance trade permit on its own tab, turned to with E", async ({ page }, testInfo) => {
+  await page.goto("/mentor/index.html#registrar");
+  const tabs = page.getByRole("tablist", { name: t("tabs") });
+  await expect(tabs.getByRole("tab")).toHaveText([t("tab.specializations"), t("tab.permit")]);
+  await expect(tabs.getByRole("tab", { name: t("tab.specializations") })).toHaveAttribute("aria-selected", "true");
+
+  await page.keyboard.press("e");
+  const panel = page.getByRole("tabpanel", { name: t("tab.permit") });
+  await expect(panel).toBeVisible();
+  await expect(panel.locator(".mentor__name")).toHaveText(t("permit.name"));
+  await expect(page.locator('[data-sum="mercantile"] dd')).toHaveText("55 of 50");
+  await expect(page.locator('[data-sum="price"] dd')).toHaveText("500 gold");
+  await expect(page.locator('[data-term="free"]')).toContainText("3 lots at a 5% cut");
+  await expect(page.locator('[data-term="freelance"]')).toContainText("10 lots at a 3% cut");
+  await expect(page.locator('[data-note="void"]')).toHaveText(t("permit.void"));
+  const seal = page.locator(".mentor__permit .rp-seal--freelance");
+  await expect.poll(() => seal.evaluate((image) => image.complete && image.naturalWidth > 0), { message: "the white seal loads" }).toBe(true);
+  const buy = page.getByRole("button", { name: fill(t("permit.buy"), { price: "500" }) });
+  await expect(tabs.getByRole("tab", { name: t("tab.permit") })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(buy).toBeFocused();
+  await expectNoHorizontalOverflow(page, ".mentor__panel");
+  await expect(page.getByRole("button", { name: t("close") })).toBeInViewport();
+  await screenshot(page, testInfo, "mentor-permit");
+
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toHaveText(fill(permitServer("bought"), { price: 500 }));
+  await expect(page.getByRole("button", { name: t("permit.holding") })).toBeDisabled();
+  await expect(page.locator('[data-sum="gold"] dd')).toHaveText("140 gold");
+  await screenshot(page, testInfo, "mentor-permit-bought");
+  expect(await readSent(page, "MentorBuyPermit")).toEqual([[]]);
+
+  await page.keyboard.press("q");
+  await expect(page.getByRole("list", { name: t("offered") })).toBeVisible();
+});
+
+test("the registrar holds the permit from a character whose Mercantile is below the line", async ({ page }, testInfo) => {
+  await page.goto("/mentor/index.html#registrar-unskilled");
+  await page.getByRole("tab", { name: t("tab.permit") }).click();
+  await expect(page.locator('[data-sum="mercantile"] dd')).toHaveText("31 of 50");
+  await expect(page.getByRole("button", { name: t("permit.unskilled") })).toBeDisabled();
+  await expectNoHorizontalOverflow(page, ".mentor__panel");
+  await screenshot(page, testInfo, "mentor-permit-unskilled");
 });
 
 test("the window waits for the mentor and takes no other choice meanwhile", async ({ page }, testInfo) => {

@@ -39,6 +39,8 @@ export const ACTIONS = {
   factionRename: { command: "afaction", line: "/afaction rename #{id} {factionName}", fields: ["factionName"] },
   factionLead: { command: "afaction", line: "/afaction lead #{id} #{member}" },
   factionRemove: { command: "afaction", line: "/afaction remove #{id} #{member}" },
+  factionCharter: { command: "afaction", line: "/afaction charter #{id} {city}" },
+  factionCategory: { command: "afaction", line: "/afaction category #{id} {category}" },
   noticeRemove: { command: "anotice", line: "/anotice remove {id}" },
   spec: { command: "aspec", line: "/aspec {number} {specialization}" },
   cap: { command: "acap", line: "/acap {number} {stat} {cap}", fields: ["cap"] },

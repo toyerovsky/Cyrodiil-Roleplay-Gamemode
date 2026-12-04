@@ -1,8 +1,8 @@
 <script setup>
 import { computed, ref, useTemplateRef, watch } from "vue";
-import { RpButton, RpChip, RpField } from "../rp/index.js";
+import { RpButton, RpChip, RpField, RpSeal } from "../rp/index.js";
 import { fill } from "../shared/locale.js";
-import { CATEGORIES, readSum } from "./lots.js";
+import { CATEGORIES, describeSeal, readSum } from "./lots.js";
 
 const props = defineProps({
   view: { type: Object, required: true },
@@ -12,6 +12,8 @@ const props = defineProps({
   showNumber: { type: Function, required: true },
   describe: { type: Function, required: true },
 });
+
+const sealOf = (lot) => describeSeal(props.t, lot.seal, lot.sealCity);
 
 const emit = defineEmits(["search", "bid", "buy"]);
 
@@ -109,11 +111,12 @@ defineExpose({ focus: () => searchField.value.focus() });
             <button
               type="button"
               class="auction-row"
-              :class="{ 'auction-row--on rp-entry--on': lot.id === selectedId }"
+              :class="[`auction-row--${lot.seal.toLowerCase()}`, { 'auction-row--on rp-entry--on': lot.id === selectedId }]"
               :aria-pressed="lot.id === selectedId"
               :data-lot="lot.id"
               @click="select(lot)"
             >
+              <RpSeal v-if="lot.seal !== 'Free'" class="auction-row__seal" :tier="lot.seal" :city="lot.sealCity" :title="sealOf(lot)" />
               <span class="auction-row__name">{{ describe(lot) }}</span>
               <span v-if="lot.mine" class="auction-row__mark">{{ t.yours }}</span>
               <span v-else-if="lot.leading" class="auction-row__mark auction-row__mark--leading">{{ t.leading }}</span>
@@ -136,7 +139,11 @@ defineExpose({ focus: () => searchField.value.focus() });
       </div>
 
       <section v-if="selected" class="auction-detail" :aria-label="describe(selected)">
-        <h2 class="auction-detail__name">{{ describe(selected) }}</h2>
+        <h2 class="auction-detail__name">
+          <RpSeal v-if="selected.seal !== 'Free'" class="auction-detail__seal" :tier="selected.seal" :city="selected.sealCity" />
+          {{ describe(selected) }}
+        </h2>
+        <p class="auction-detail__fact" data-seal>{{ fill(t.sold_under, { seal: sealOf(selected) }) }}</p>
         <p class="auction-detail__facts">
           <span>{{ t[`category.${selected.category}`] }}</span>
           <span>{{ fill(t.bids, { count: selected.bids }) }}</span>

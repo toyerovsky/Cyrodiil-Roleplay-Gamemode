@@ -112,11 +112,11 @@
   font-family: var(--font-body);
   text-align: left;
   cursor: pointer;
-  transition: background var(--duration-hover);
+  transition: background-color var(--duration-hover);
 }
 
 .auction-row:hover:not(.auction-row--still) {
-  background: var(--row-hover);
+  background-color: var(--row-hover);
 }
 
 .auction-row:focus-visible {
@@ -139,6 +139,55 @@
 
 .auction-row--still > .rp-button {
   grid-area: mark;
+}
+
+/* A lot put up under a permit: its seal at the left, a double gold line for the Imperial office's, and the game's
+   flourish under a merchant guild's. */
+.auction-row--freelance,
+.auction-row--guild {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "seal name mark"
+    "seal facts left";
+  border-color: var(--gold-dark);
+  box-shadow: inset 0 0 0 2px var(--parchment-light), inset 0 0 0 3px var(--gold);
+}
+
+/* On its own layer, so a hover or a pick that repaints the row's background never takes the flourish with it. */
+.auction-row--guild {
+  position: relative;
+  padding-bottom: 20px;
+}
+
+.auction-row--guild::after {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: min(60%, 320px);
+  aspect-ratio: 16 / 1;
+  background: url("../rp/art/game/separator.webp") center / contain no-repeat;
+  content: "";
+  pointer-events: none;
+  translate: -50% 0;
+}
+
+.auction-row--still.auction-row--freelance,
+.auction-row--still.auction-row--guild {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "seal name left mark"
+    "seal facts left mark";
+}
+
+.auction-row--on.auction-row--freelance,
+.auction-row--on.auction-row--guild {
+  box-shadow: -4px 0 0 var(--gold-dark);
+}
+
+.auction-row__seal.rp-seal {
+  grid-area: seal;
+  width: 40px;
+  height: 40px;
 }
 
 .auction-row__name {
@@ -197,6 +246,13 @@
 .auction-detail--empty {
   font-size: 17px;
   color: var(--ink-soft);
+}
+
+.auction-detail__seal.rp-seal {
+  width: 36px;
+  height: 36px;
+  margin-right: 6px;
+  vertical-align: middle;
 }
 
 .auction-detail__name {
@@ -284,9 +340,37 @@
   min-height: 0;
 }
 
+.auction-sell__standing {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-left: 3px solid var(--gold-dark);
+  background: var(--ink-wash);
+}
+
+.auction-sell__seal.rp-seal {
+  width: 40px;
+  height: 40px;
+}
+
+.auction-sell__terms {
+  margin: 0;
+  font-weight: 700;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.auction-sell__hint {
+  display: block;
+  font-weight: 400;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
 .auction-sell__carried {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
   gap: 8px;
   min-height: 0;
 }
