@@ -25,6 +25,9 @@ coverage/
 .claude/worktrees/
 .claude/settings.local.json
 
+# The reusable commit-message file for `git commit -F`, never committed.
+.commit/
+
 # The server package is a download, not source.
 oblivion-server-*/
 

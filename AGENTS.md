@@ -113,7 +113,8 @@ server.
 ## Working on the repository
 
 The mode in **C#** (`src/`), the pages in **Vue 3 / Vite** (`ui/`), **PostgreSQL / EF Core** with a migrator of its
-own. The commands are in `DEVELOPMENT.md`. Before working in an area, read:
+own. The commands are in `DEVELOPMENT.md`. How an agent writes, checks and hands work back, whatever the task, is in
+[docs/agent-conduct.md](docs/agent-conduct.md). Before working in an area, read:
 
 - Code and code review: the coding standard, [CODING-STANDARD.md](CODING-STANDARD.md), with this repo's rules for
   C#, the update thread and what is sent to players. Claude Code loads it on its own in `src/` and `tests/`.
@@ -135,8 +136,8 @@ own. The commands are in `DEVELOPMENT.md`. Before working in an area, read:
 
 Screenshots, traces and reports stay in `ui/test-results/` and `ui/playwright-report/` (in `.gitignore`).
 
-Do not commit or deploy unless the user asks. `./pack.ps1` builds the mod and installs it on the local server,
-`-PackOnly` only builds it.
+Do not commit or deploy unless the user asks (`commit` in [docs/agent-conduct.md](docs/agent-conduct.md)).
+`./pack.ps1` builds the mod and installs it on the local server, `-PackOnly` only builds it.
 
 Files end lines with LF. A script on Windows keeps them so (Python: `read_bytes` and `write_bytes`, not text mode).
 Never an em-dash, anywhere (code, texts, docs, commit messages).
