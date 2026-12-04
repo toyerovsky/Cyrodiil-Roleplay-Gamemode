@@ -18,5 +18,15 @@
   "permit.city.cheydinhal": "Cheydinhal",
   "permit.city.chorrol": "Chorrol",
   "permit.city.leyawiin": "Leyawiin",
-  "permit.city.skingrad": "Skingrad"
+  "permit.city.skingrad": "Skingrad",
+  "permit.book.freelance_title": "Imperial Trade Permit",
+  "permit.book.freelance_grant": "Urząd Cesarskiego Handlu zezwala okazicielowi handlować w domach aukcyjnych Cyrodiil.",
+  "permit.book.lots": "Okaziciel może mieć naraz {lots} wystawionych przedmiotów.",
+  "permit.book.cut": "Dom aukcyjny zatrzymuje {percent} z każdych stu sztuk złota ze sprzedaży.",
+  "permit.book.freelance_void": "Pozwolenie traci ważność w dniu, w którym umiejętność handlu okaziciela spadnie poniżej {mercantile}.",
+  "permit.book.freelance_seal": "Z rozkazu Urzędu Cesarskiego Handlu",
+  "permit.book.guild_chartered": "Z przywilejem w {city}",
+  "permit.book.guild_grant": "{faction} ręczy za okaziciela w domach aukcyjnych Cyrodiil.",
+  "permit.book.guild_void": "Pozwolenie traci ważność, jeśli gildia straci przywilej.",
+  "permit.book.guild_seal": "Opieczętowano przez {faction}"
 }

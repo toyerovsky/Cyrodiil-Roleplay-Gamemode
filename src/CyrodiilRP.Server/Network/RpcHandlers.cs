@@ -121,6 +121,14 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
 
     public event Action<PlayerId>? BoardLeft;
 
+    public event Action<PlayerId, long>? NotebookOpened;
+
+    public event Action<PlayerId, string>? NotebookCreated;
+
+    public event Action<PlayerId, long, string>? NotebookWritten;
+
+    public event Action<PlayerId>? NotebookLeft;
+
     partial void OnSubmitMessage(RpcContext context, string text) =>
         callbacks.Raise("rpc.submit_message", MessageSubmitted, context.Sender, text);
 
@@ -243,6 +251,15 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
     partial void OnBoardTakeDown(RpcContext context, long notice) => callbacks.Raise("rpc.board_take_down", BoardTakenDown, context.Sender, notice);
 
     partial void OnBoardClose(RpcContext context) => callbacks.Raise("rpc.board_close", BoardLeft, context.Sender);
+
+    partial void OnNotebookOpen(RpcContext context, long notebook) => callbacks.Raise("rpc.notebook_open", NotebookOpened, context.Sender, notebook);
+
+    partial void OnNotebookCreate(RpcContext context, string title) => callbacks.Raise("rpc.notebook_create", NotebookCreated, context.Sender, title);
+
+    partial void OnNotebookWrite(RpcContext context, long notebook, string text) =>
+        callbacks.Raise("rpc.notebook_write", NotebookWritten, context.Sender, notebook, text);
+
+    partial void OnNotebookClose(RpcContext context) => callbacks.Raise("rpc.notebook_close", NotebookLeft, context.Sender);
 
     public event Action<PlayerId, int, bool>? GamblingOpened;
     public event Action<PlayerId>? GamblingHidden;

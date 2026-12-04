@@ -1,7 +1,8 @@
 """Bakes the game's own UI textures into the pictures the pages' design system draws with (ui/rp/art/game).
 
 The pages take the remaster's own pieces: the menu paper, its paper buttons and filter chips, the list's highlight, the
-ornament under a title, the HUD's dark box and the boss bar's diamond tab. Some come as the game ships them, some as
+ornament under a title, the HUD's dark box and the boss bar's diamond tab, and the notebook's page the open book and the
+painted capitals the game's books open with (ui/notebook/art). Some come as the game ships them, some as
 masks the game colours at run time (the separator, the feather), which this colours once. Each is cut and sized for
 1080p, where a page's px are, and saved as WebP to keep the pages under check-dist's budget.
 
@@ -18,6 +19,35 @@ import numpy as np
 from PIL import Image
 
 OUT = os.path.join(os.path.dirname(__file__), '..', 'rp', 'art', 'game')
+
+# The notebook's book: the game's open book and the painted capitals its books open with, the letters it has one of.
+BOOK_OUT = os.path.join(os.path.dirname(__file__), '..', 'notebook', 'art')
+INITIALS = 'abcdefghijklmnopqrstuvwxyz'
+INITIAL_HEIGHT = 72
+
+# The game's own pictures a notebook may show, by the SDK's names (BookPicture.Names): a small copy of each for the
+# editor. The sizes the book draws them at are the SDK's (BookPicture.Width and Height), kept in ui/notebook/pictures.json,
+# which a test checks against the SDK.
+PICTURES_OUT = os.path.join(BOOK_OUT, 'pictures')
+PICTURE_LONGEST = 128
+ICON_LONGEST = 64
+PICTURE_QUALITY = 60
+ILLUSTRATIONS = {
+    'akaviri-diary-1': 'ms12akaviridiary01', 'akaviri-diary-2': 'ms12akaviridiary02', 'amber-armor': 'amberarmor',
+    'bloody-page-1': 'ms02page01', 'bloody-page-2': 'ms02page02', 'courier-header': 'broadsheetheader01',
+    'knight-painting': 'ndpainting', 'madness-armor': 'madnessarmor',
+    'mysterium-xarxes-1': 'mysteriumxarxespg1', 'mysterium-xarxes-2': 'mysteriumxarxespg2',
+    'stone-sketch-1': 'sq04sketches01', 'stone-sketch-2': 'sq04sketches02',
+    }
+BIRTHSIGNS = ('apprentice', 'atronach', 'lady', 'lord', 'lover', 'mage', 'ritual', 'serpent', 'shadow', 'steed', 'thief',
+              'tower', 'warrior')
+SCHOOLS = ('alteration', 'conjuration', 'destruction', 'illusion', 'mysticism', 'restoration')
+# The spell icons, by the folder of their school, a name ending in the school's word (or "damage" for destruction).
+SPELL_ENDINGS = {'alteration': 'alteration', 'conjuration': 'conjuration', 'destruction': 'damage', 'illusion': 'illusion',
+                 'mysticism': 'mysticism', 'restoration': 'restoration'}
+SPELL_NAMES = {'fortify-magicka': 'fortify_magicka_ultiplier'}
+# Icons in the folders that the game's book table has no row of, so no book can show them.
+SKIPPED_SPELLS = {'darkness', 'lock', 'paralyze-01', 'poison', 'reflect-damage', 'skeleton-archer', 'spell--absorption', 'vampirism'}
 
 # The Jobs mod's progress panel is a notification too, a plain page shipped with that mod: it takes the same pieces.
 JOBS_OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'mods', 'Jobs', 'Content', 'web', 'art')
@@ -170,9 +200,57 @@ def bake(root):
         piece = arrows.crop(side)
         save(piece.crop(piece.getchannel('A').point(lambda alpha: 255 if alpha > 8 else 0).getbbox()), name, lossless=True)
 
+    # The open book the notebook is written in, and its painted capitals.
+    os.makedirs(BOOK_OUT, exist_ok=True)
+    book = load(root, 'Modern/ModalLayer/book/T_UI_Book.png')
+    book.resize((1536, 768), Image.LANCZOS).save(os.path.join(BOOK_OUT, 'book.webp'), 'WEBP', quality=WEBP_QUALITY, method=6)
+    for letter in INITIALS:
+        capital = load(root, f'Icons/Dynamic_Icons/menus/book/fancy_font/T_book_{letter}.png')
+        capital = capital.crop(capital.getchannel('A').point(lambda alpha: 255 if alpha > 8 else 0).getbbox())
+        width = round(capital.width * INITIAL_HEIGHT / capital.height)
+        capital.resize((width, INITIAL_HEIGHT), Image.LANCZOS).save(
+            os.path.join(BOOK_OUT, f'initial-{letter}.webp'), 'WEBP', quality=WEBP_QUALITY, method=6)
+
+    bake_pictures(root)
+
     os.makedirs(JOBS_OUT, exist_ok=True)
     for name in JOBS_PIECES:
         shutil.copyfile(os.path.join(OUT, name), os.path.join(JOBS_OUT, name))
+
+
+def picture_files():
+    menus = 'Icons/Dynamic_Icons/menus'
+    files = {name: f'{menus}/book/T_{file}.png' for name, file in ILLUSTRATIONS.items()}
+    files.update({f'birthsign-{sign}': f'{menus}/birthsign/T_birthsign_the_{sign}.png' for sign in BIRTHSIGNS})
+    files.update({f'emblem-{school}': f'{menus}/class/attributes/T_load_image_{school}_small.png' for school in SCHOOLS})
+    return files
+
+
+def spell_files(root):
+    files = {}
+    menus = 'Icons/Dynamic_Icons/menus/Icons/magic'
+    for school, ending in SPELL_ENDINGS.items():
+        folder = os.path.join(root, menus, f'{school}_icons')
+        for file in sorted(os.listdir(folder)):
+            stem = file[2:-4]
+            if not stem.endswith(f'_{ending}'):
+                continue
+            plain = stem[:-len(ending) - 1]
+            name = next((ours for ours, theirs in SPELL_NAMES.items() if theirs == plain), plain.replace('_', '-'))
+            if name in SKIPPED_SPELLS:
+                continue
+            files[f'spell-{name}'] = f'{menus}/{school}_icons/{file}'
+    return files
+
+
+def bake_pictures(root):
+    os.makedirs(PICTURES_OUT, exist_ok=True)
+    files = picture_files() | spell_files(root)
+    for name in sorted(files):
+        small = load(root, files[name]).copy()
+        longest = ICON_LONGEST if name.startswith(('spell-', 'emblem-')) else PICTURE_LONGEST
+        small.thumbnail((longest, longest), Image.LANCZOS)
+        small.save(os.path.join(PICTURES_OUT, f'{name}.webp'), 'WEBP', quality=PICTURE_QUALITY, method=6)
 
 
 if __name__ == '__main__':

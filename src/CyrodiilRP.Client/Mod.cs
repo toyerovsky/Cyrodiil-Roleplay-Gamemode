@@ -15,6 +15,7 @@ using CyrodiilRP.Client.Guide;
 using CyrodiilRP.Client.Interactions;
 using CyrodiilRP.Client.Jobs;
 using CyrodiilRP.Client.Lore;
+using CyrodiilRP.Client.Notebooks;
 using CyrodiilRP.Client.Notices;
 using CyrodiilRP.Client.Party;
 using CyrodiilRP.Client.PlayerMenu;
@@ -50,6 +51,7 @@ internal sealed partial class Mod(IDependencyContainer services, ILogger logger)
         services.RegisterSingleton<ICefRpcHandler>(services.Resolve<PlotSaleOverlay>());
         services.RegisterSingleton<ICefRpcHandler>(services.Resolve<MentorOverlay>());
         services.RegisterSingleton<ICefRpcHandler>(services.Resolve<BoardOverlay>());
+        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<NotebookOverlay>());
         services.RegisterSingleton<ICefRpcHandler>(services.Resolve<GamblingOverlay>());
         services.RegisterSingleton<ICefRpcHandler>(services.Resolve<PlayerMenuOverlay>());
         services.RegisterSingleton<ICefRpcHandler>(services.Resolve<DiceOverlay>());

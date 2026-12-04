@@ -45,6 +45,11 @@ client half (`client/`) and a server half (`server/`), built on the platform's S
   Imperial Registrar's freelance permit from Mercantile 50 for 500 gold (10 lots, 3%), void once Mercantile falls
   below the line, or a chartered merchants' guild's (20 lots, 2%), each lot sealed to match. See
   `docs/features/trade-permits.md`.
+- **Notebooks:** a notebook bought for gold (`/notebook`, the G wheel) is an item of its own, named by its title, and the
+  game's own book screen shows what was written in it. It is written in the game's open book with the reading live beside
+  it, lines centred with a tab, the game's painted capitals as `{M}` and the pictures of its books as
+  `{picture:name}` (a server may escape them, or hide some pictures). Whoever carries one
+  may write in it, so a stolen ledger can be read and forged. See `docs/features/notebooks.md`.
 - **Stable:** a stablemaster NPC sells the game's five horses, one a character, called from the G wheel in the open world
   and ridden by its owner alone. See `docs/features/stable.md`.
 - **Specializations:** nine, three in each of the warrior's, the mage's and the support's path, cap how far a

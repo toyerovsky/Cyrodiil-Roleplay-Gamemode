@@ -1,0 +1,558 @@
+.notebook {
+  --book-ink: #753b21;
+  --book-font: "EB Garamond", "Garamond", Georgia, serif;
+  /* The book keeps the game's 2:1 spread, as large as the window leaves room for under its bookmarks. */
+  --book-width: min(calc(100vw - 48px), calc((100vh - 140px) * 2), 1760px);
+
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 24px;
+  background: radial-gradient(ellipse at center, var(--backdrop-shade) 0%, var(--backdrop-edge) 100%);
+}
+
+/* The shelf: the player menu's board with the carried notebooks and a blank one to buy. */
+.notebook__shelf.rp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(640px, 100%);
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.notebook__carried {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 0 1 auto;
+}
+
+.notebook__list {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  max-height: 34vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.notebook__entry {
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 19px;
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: none;
+  /* Longhands: the border shorthand would reset a picked row's border-image (.rp-entry--on). */
+  border-width: 1px;
+  border-style: solid;
+  border-color: transparent;
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+
+.notebook__entry:hover {
+  background: var(--row-hover);
+}
+
+.notebook__entry:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.notebook__none {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 17px;
+  color: var(--ink-soft);
+}
+
+.notebook__new {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--ink-line);
+}
+
+.notebook__heading {
+  margin: 0;
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 20px;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.notebook__label {
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.notebook__field {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--parchment-edge);
+  border-radius: var(--radius-small);
+  background-color: rgba(244, 239, 231, 0.8);
+  color: var(--ink);
+  font: inherit;
+  font-size: 19px;
+  outline: none;
+  transition: border-color var(--duration-hover), box-shadow var(--duration-hover);
+}
+
+/* The game's quill, as on the shared fields. */
+.notebook__field:focus {
+  padding-right: 40px;
+  border-color: var(--gold-dark);
+  background-image: url("../rp/art/game/feather.webp");
+  background-position: right 10px center;
+  background-size: 22px 22px;
+  background-repeat: no-repeat;
+  box-shadow: var(--focus-ring);
+}
+
+.notebook__field[aria-invalid="true"] {
+  border-color: var(--problem);
+  background-color: var(--problem-wash);
+}
+
+.notebook__problem {
+  margin: 0;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--problem);
+}
+
+.notebook__acts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.notebook__rule {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.notebook__rule--held {
+  font-weight: 700;
+  color: var(--problem);
+}
+
+.notebook__acts .rp-button {
+  flex: 0 0 auto;
+  min-width: 150px;
+}
+
+.notebook__status {
+  min-height: 22px;
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.notebook__status--done {
+  font-weight: 700;
+  color: var(--confirmed);
+}
+
+.notebook__status--refused {
+  font-weight: 700;
+  color: var(--problem);
+}
+
+.notebook__footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* The book: the open notebook as the game draws a book, the page to write on at the left and the page as the game
+   will read it at the right. */
+.notebook__book {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding-top: 30px;
+}
+
+.book {
+  position: relative;
+  isolation: isolate;
+  width: var(--book-width);
+  aspect-ratio: 2;
+}
+
+.book::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: url("./art/book.webp") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 10px 18px var(--shadow-deep));
+  pointer-events: none;
+}
+
+.book__page {
+  position: absolute;
+  z-index: 2;
+  top: 7%;
+  bottom: 7%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+  font-family: var(--book-font);
+  color: var(--book-ink);
+}
+
+/* Inside the paper of T_UI_Book: the left page runs from 6.3% to 51%, the right one from 52% to 95.2%. */
+.book__page--left {
+  left: 9.5%;
+  right: 52.5%;
+  gap: 6px;
+}
+
+.book__page--right {
+  left: 54.5%;
+  right: 8%;
+  overflow-y: auto;
+}
+
+.book__page--right:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.book__title {
+  margin: 0;
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 20px;
+  letter-spacing: 0.06em;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+.book__label {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.book__field {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--book-font);
+  font-size: 23px;
+  line-height: 1.35;
+  tab-size: 3;
+  resize: none;
+  outline: none;
+  transition: border-color var(--duration-hover), background-color var(--duration-hover);
+}
+
+.book__field:focus {
+  border-color: var(--ink-line);
+  background-color: rgba(255, 251, 242, 0.35);
+}
+
+.book__field[aria-invalid="true"] {
+  border-color: var(--problem);
+  background-color: var(--problem-wash);
+}
+
+.book__counts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+/* The book's own lines: its font, its brown ink, a centred line in the middle and a painted capital at a line's start,
+   standing on the line as the game's own books draw it. */
+.book__line {
+  margin: 0;
+  padding: 0 6px;
+  font-size: 23px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: var(--radius-small);
+}
+
+.book__line--centred {
+  text-align: center;
+}
+
+.book__line--title {
+  font-weight: 400;
+}
+
+.book__line--caret {
+  background: rgba(201, 162, 89, 0.16);
+}
+
+.book__initial {
+  height: 2.6em;
+  vertical-align: baseline;
+}
+
+/* Bookmarks: paper ribbons out of the top of the book, the part under it hidden behind its cover. A pressed one stands
+   out further. */
+.book__marks {
+  position: absolute;
+  z-index: 0;
+  bottom: 100%;
+  display: flex;
+  gap: 10px;
+  transform: translateY(60px);
+}
+
+.book__marks--left {
+  left: 9%;
+}
+
+.book__marks--right {
+  right: 8%;
+}
+
+.book__mark {
+  position: relative;
+  isolation: isolate;
+  min-width: 128px;
+  height: 84px;
+  padding: 12px 20px 44px;
+  border: 0;
+  border-radius: 3px 3px 0 0;
+  background: none;
+  box-shadow: 0 -2px 6px var(--shadow-deep);
+  color: var(--ink);
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--duration-hover);
+}
+
+/* The paper alone takes a tint, so the letters on it keep their colour. */
+.book__mark::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: url("../rp/art/game/paper.webp") center / 100% 100% no-repeat;
+  transition: filter var(--duration-hover);
+}
+
+.book__mark:hover:not(:disabled, [aria-disabled="true"]) {
+  transform: translateY(-6px);
+}
+
+.book__mark:focus-visible {
+  outline: none;
+  box-shadow: 0 -2px 6px var(--shadow-deep), var(--focus-ring);
+  transform: translateY(-6px);
+}
+
+.book__mark[aria-pressed="true"] {
+  transform: translateY(-12px);
+}
+
+.book__mark[aria-pressed="true"]::before {
+  filter: sepia(0.7) saturate(1.8) brightness(0.95);
+}
+
+/* Writing it down is a red ribbon. */
+.book__mark--write {
+  color: var(--night-text);
+}
+
+.book__mark--write::before {
+  filter: sepia(1) saturate(4) hue-rotate(-35deg) brightness(0.42);
+}
+
+.book__mark:disabled,
+.book__mark[aria-disabled="true"] {
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.book__mark:disabled::before,
+.book__mark[aria-disabled="true"]::before {
+  filter: grayscale(0.7) brightness(0.8);
+}
+
+.book__mark--write:disabled {
+  color: var(--night-muted);
+}
+
+.book__mark--write:disabled::before {
+  filter: grayscale(0.8) brightness(0.4);
+}
+
+.notebook__status--book,
+.notebook__problem--book {
+  max-width: var(--book-width);
+  min-height: 24px;
+  font-size: 17px;
+  text-align: center;
+}
+
+.notebook__status--book {
+  color: var(--night-text);
+}
+
+.notebook__status--book.notebook__status--done {
+  color: var(--gold-light);
+}
+
+.notebook__status--book.notebook__status--refused,
+.notebook__problem--book {
+  color: var(--night-refusal);
+}
+
+/* A picture of the game's books on a line of its own, at its size in the game, never wider than the page. */
+.book__picture {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  object-fit: fill;
+}
+
+/* Where a picture was scratched out: its room, empty, as the game keeps it. */
+.book__blank {
+  display: block;
+  max-width: 100%;
+}
+
+.book__line--centred .book__blank,
+.book__line--centred .book__picture {
+  margin-inline: auto;
+}
+
+/* The picture bookmark's drawer, over the page the game reads. */
+.book__pictures {
+  position: absolute;
+  z-index: 3;
+  top: 6%;
+  bottom: 6%;
+  left: 53.5%;
+  right: 7%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  overflow-y: auto;
+  border: 1px solid var(--parchment-edge);
+  border-radius: var(--radius-small);
+  background: var(--parchment-light);
+  box-shadow: 0 6px 18px var(--shadow-deep);
+}
+
+.book__pictures-hint {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.book__pictures-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.book__pictures-heading {
+  margin: 0;
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.book__pictures-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.book__pictures-list--emblems,
+.book__pictures-list--spells {
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+}
+
+.book__pictures-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.book__pictures-choice img {
+  width: 100%;
+  height: 96px;
+  object-fit: contain;
+}
+
+.book__pictures-list--emblems .book__pictures-choice img,
+.book__pictures-list--spells .book__pictures-choice img {
+  height: 56px;
+}
+
+.book__pictures-choice:hover {
+  background: var(--row-hover);
+}
+
+.book__pictures-choice:focus-visible {
+  outline: none;
+  border-color: var(--gold-dark);
+  box-shadow: var(--focus-ring);
+}

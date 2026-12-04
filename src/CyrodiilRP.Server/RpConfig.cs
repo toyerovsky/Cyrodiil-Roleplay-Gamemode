@@ -38,4 +38,6 @@ internal sealed partial class RpConfig
     public ZoneSettings Zones { get; set; } = new();
 
     public PermitSettings Permits { get; set; } = new();
+
+    public NotebookSettings Notebooks { get; set; } = new();
 }

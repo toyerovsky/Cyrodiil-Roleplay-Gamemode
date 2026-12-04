@@ -21,6 +21,8 @@
     <ItemGroup>
         <AdditionalFiles Include="..\..\locales\**\*.json" Exclude="..\..\locales\**\ui.*.json" />
         <None Include="..\..\locales\**\*.json" Exclude="..\..\locales\**\ui.*.json" LinkBase="locales" CopyToOutputDirectory="PreserveNewest" />
+        <None Remove="Permits\Seals\*.png" />
+        <None Include="Permits\Seals\*.png" Link="seals\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <None Update="config.json" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 

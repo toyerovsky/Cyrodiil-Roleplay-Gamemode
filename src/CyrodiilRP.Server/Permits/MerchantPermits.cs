@@ -10,6 +10,7 @@ using OblivionMP.SDK.Common.Archetypes;
 using OblivionMP.SDK.Common.Archetypes.Mixins;
 using OblivionMP.SDK.Common.Items;
 using OblivionMP.SDK.Common.Statuses;
+using OblivionMP.SDK.Serverside.Books;
 using OblivionMP.SDK.Serverside.Items;
 using ReadyM.Api.Idents;
 using ReadyM.Relay.Common.Oblivion;
@@ -28,6 +29,9 @@ namespace CyrodiilRP.Server.Permits;
 [Service]
 internal sealed partial class MerchantPermits(
     ICustomItems customItems,
+    IBookTexts bookTexts,
+    PermitSeals seals,
+    Localizer texts,
     IEntities entities,
     Inventories inventories,
     OnlinePlayers online,
@@ -44,7 +48,7 @@ internal sealed partial class MerchantPermits(
     // The Mages Guild's charter, a sealed sheet of paper, copied under each permit's name and worth nothing to a trader.
     private const uint PermitBase = 0x00026D8B;
     private const string FreelanceName = "Imperial Trade Permit";
-    private const string GuildNameSuffix = " Trade Permit";
+    public const string GuildNameSuffix = " Trade Permit";
 
     private const string CheckJob = "permits.check";
 
@@ -55,6 +59,7 @@ internal sealed partial class MerchantPermits(
     private void Start()
     {
         customItems.Define(FreelanceKey, CustomItem.CopyOf(new FormId(PermitBase)).WithName(FreelanceName).WithValue(0));
+        bookTexts.Set(FreelanceKey, PermitBooks.Freelance(texts, config.Auction.Freelance, Settings.FreelanceMercantile, seals.Freelance));
         foreach (var faction in factions.All.Where(faction => faction.MerchantCity != MerchantCity.None))
             DefineGuild(faction);
 
@@ -150,8 +155,11 @@ internal sealed partial class MerchantPermits(
     // Once a run: a guild renamed keeps its permit's old name until the next start, as a client copies an item once.
     private void DefineGuild(FactionRecord faction)
     {
-        if (_definedGuilds.Add(faction.Id))
-            customItems.Define(GuildKey(faction.Id), CustomItem.CopyOf(new FormId(PermitBase)).WithName(faction.Name + GuildNameSuffix).WithValue(0));
+        if (!_definedGuilds.Add(faction.Id))
+            return;
+
+        customItems.Define(GuildKey(faction.Id), CustomItem.CopyOf(new FormId(PermitBase)).WithName(faction.Name + GuildNameSuffix).WithValue(0));
+        bookTexts.Set(GuildKey(faction.Id), PermitBooks.Guild(texts, faction, config.Auction.Guild, seals.Guild(faction.MerchantCity)));
     }
 
     // The faction a guild permit's key names, while it holds a charter: a charter taken back voids its permits.

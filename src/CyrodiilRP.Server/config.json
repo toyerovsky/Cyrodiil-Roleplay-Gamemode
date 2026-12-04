@@ -379,5 +379,19 @@
     "freelanceMercantile": 50,
     "freelancePrice": 500,
     "checkSeconds": 60
+  },
+
+  // Notebooks: what a new one costs in gold, and the most its title and text may hold.
+  "notebooks": {
+    "price": 10,
+    "maxTitleLength": 40,
+    "maxLength": 4000,
+    "maxLines": 200,
+    // "Allowed": "{M}" at the start of a line draws the game's painted capital M. "Escaped": it stays as typed.
+    "ornaments": "Allowed",
+    // Pictures players may not use, by name (docs/features/notebooks.md lists them), kept for the server's own documents.
+    "hiddenPictures": [],
+    // The most letters one writing may scratch off a notebook that has been written in, so none is wiped at once.
+    "maxScratches": 40
   }
 }

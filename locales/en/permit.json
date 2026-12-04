@@ -18,5 +18,15 @@
   "permit.city.cheydinhal": "Cheydinhal",
   "permit.city.chorrol": "Chorrol",
   "permit.city.leyawiin": "Leyawiin",
-  "permit.city.skingrad": "Skingrad"
+  "permit.city.skingrad": "Skingrad",
+  "permit.book.freelance_title": "Imperial Trade Permit",
+  "permit.book.freelance_grant": "The Office of Imperial Commerce grants the bearer leave to trade at the auction houses of Cyrodiil.",
+  "permit.book.lots": "The bearer may keep {lots} lots open at once.",
+  "permit.book.cut": "The house keeps {percent} of every hundred gold a lot sells for.",
+  "permit.book.freelance_void": "This permit is void the day its bearer's skill in trade falls below {mercantile}.",
+  "permit.book.freelance_seal": "By order of the Office of Imperial Commerce",
+  "permit.book.guild_chartered": "Chartered in {city}",
+  "permit.book.guild_grant": "{faction} vouches for the bearer at the auction houses of Cyrodiil.",
+  "permit.book.guild_void": "This permit is void should the guild lose its charter.",
+  "permit.book.guild_seal": "Sealed by {faction}"
 }

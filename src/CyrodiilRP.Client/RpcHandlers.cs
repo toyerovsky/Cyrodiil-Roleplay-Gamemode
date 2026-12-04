@@ -142,6 +142,12 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     public event Action? BoardClosed;
 
+    public event Action<string>? NotebookChanged;
+
+    public event Action<string, bool>? NotebookAnswered;
+
+    public event Action? NotebookClosed;
+
     // A short notice in the corner, as the server's own.
     public void ShowNotice(string text) => ui.ShowMessage(text, MessagePosition.TopLeft, NoticeSeconds);
 
@@ -276,6 +282,12 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
     partial void OnBoardAnswer(string text, bool done) => BoardAnswered?.Invoke(text, done);
 
     partial void OnBoardClosed() => BoardClosed?.Invoke();
+
+    partial void OnNotebookState(string json) => NotebookChanged?.Invoke(json);
+
+    partial void OnNotebookAnswer(string text, bool done) => NotebookAnswered?.Invoke(text, done);
+
+    partial void OnNotebookClosed() => NotebookClosed?.Invoke();
 
     public event Action? GamblingInvitationShown;
     public event Action<string>? GamblingChanged;

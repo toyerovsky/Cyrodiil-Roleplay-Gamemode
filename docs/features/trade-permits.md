@@ -46,6 +46,11 @@ sell: with no permit, with the Imperial office's freelance permit, or with a cha
   `Permits/MerchantPermits.cs`: the key `cyrodiilrp.permit.freelance`, and `cyrodiilrp.permit.guild.<faction id>` for
   each chartered faction, defined at start and as a faction is chartered. A renamed guild's permit keeps its old name
   until the next start.
+- **What a permit reads** (`Permits/PermitBooks.cs`): its terms through the SDK's `IBookTexts`, ending with its wax
+  seal, the auction page's seal in the same colour: the Imperial office's white, a guild's in its city's. The seals are
+  PNGs (`Permits/Seals`, baked by `ui/scripts/bake-book-seals.py` from `ui/rp/art/seal.webp` with RpSeal's filters),
+  shipped as `server/seals` and registered as book pictures through the SDK's `IBookPictures` by `PermitSeals`, which
+  sends them to every player.
 - **Reading a seller** (`MerchantPermits.Read`): the inventory's custom items, a guild permit of a faction still
   chartered first, then the freelance one, else none. `AuctionSettings.FindTerms` turns it into the cut and the lot cap.
 - **Database:** `factions.merchant_city` (`None` or a city), and on `auction_lots` the seller's `seller_tier`,

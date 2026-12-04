@@ -1,0 +1,26 @@
+{
+  "notebook.cmd.notebook": "/notebook - open or close your notebooks: read them, write in them, buy a new one",
+  "notebook.option": "Notebooks",
+  "notebook.created": "You bought the notebook \"{title}\" for {price} gold. It is in your pack.",
+  "notebook.written": "\"{title}\" is written.",
+  "notebook.title_empty": "A notebook needs a title.",
+  "notebook.title_too_long": {
+    "one": "A title holds at most {count} letter.",
+    "other": "A title holds at most {count} letters."
+  },
+  "notebook.text_too_long": {
+    "one": "A notebook holds at most {count} letter.",
+    "other": "A notebook holds at most {count} letters."
+  },
+  "notebook.too_many_lines": {
+    "one": "A notebook holds at most {count} line.",
+    "other": "A notebook holds at most {count} lines."
+  },
+  "notebook.markup": "A notebook takes no '<'.",
+  "notebook.control_character": "Write plain letters: no tabs or other special characters.",
+  "notebook.poor": "A notebook costs {price} gold, and you carry less.",
+  "notebook.not_carried": "You no longer carry that notebook.",
+  "notebook.not_ready": "The notebooks are not ready yet. Try again in a moment.",
+  "notebook.unknown_picture": "There is no such picture here. Pick one from the Picture bookmark.",
+  "notebook.picture_changed": "A picture on written paper can only be scratched out whole, and nothing is written in its room."
+}

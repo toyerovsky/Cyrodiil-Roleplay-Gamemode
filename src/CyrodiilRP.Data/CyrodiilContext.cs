@@ -46,6 +46,8 @@ public sealed class CyrodiilContext(DbContextOptions<CyrodiilContext> options) :
 
     public DbSet<Notice> Notices => Set<Notice>();
 
+    public DbSet<Notebook> Notebooks => Set<Notebook>();
+
     public DbSet<GamblingTable> GamblingTables => Set<GamblingTable>();
 
     public DbSet<GamblingGame> GamblingGames => Set<GamblingGame>();
@@ -279,6 +281,13 @@ public sealed class CyrodiilContext(DbContextOptions<CyrodiilContext> options) :
             entity.HasIndex(x => x.CharacterId);
             entity.HasOne<NoticeBoard>().WithMany().HasForeignKey(x => x.BoardId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<Character>().WithMany().HasForeignKey(x => x.CharacterId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Notebook>(entity =>
+        {
+            entity.ToTable("notebooks", t => t.HasCheckConstraint("ck_notebooks_title", "length(title) > 0"));
+            entity.Property(x => x.Title).HasMaxLength(ColumnLengths.NotebookTitle);
+            entity.Property(x => x.Text).HasMaxLength(ColumnLengths.NotebookText);
         });
 
         modelBuilder.Entity<GamblingTable>(entity =>
