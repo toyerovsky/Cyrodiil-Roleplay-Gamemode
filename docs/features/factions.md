@@ -12,14 +12,33 @@ code, the commands and the texts.
 ## 2. Rules (as the player sees them)
 
 - A character is in one faction at most.
-- Founding: `/faction create <name>` or the F10 menu's Faction tab, anywhere, for `factions.foundingFee` gold (500 by
-  default) taken from what the character carries. The fee goes back if the write fails.
+- Founding: `/faction create <kind> <name>` or the F10 menu's Faction tab, anywhere, for `factions.foundingFee` gold (500
+  by default) taken from what the character carries. The fee goes back if the write fails.
+- **Kinds:** a founder picks what the faction is, and only the staff change it later (`/afaction category`):
+
+  | Kind | Command word | Perks |
+  |---|---|---|
+  | Merchants' guild | `merchants` | May be chartered by the staff in a city, and hand its members trade permits (the `Permits` permission) |
+  | Adventurers' guild | `adventurers` | None yet |
+  | Craftsmen's guild | `craftsmen` | None yet |
+  | Wizards' guild | `wizards` | None yet |
+  | Society | `society` | None yet. Anything else: a family, a gang, a club, an order. Every faction founded before kinds existed is one |
+
+  A kind's perks are a field each of `FactionPerks`, set per kind in `FactionCategories.FindPerks`. A perk may bring a
+  permission of its own, which only that kind's ranks may hold (`FactionCategories.Offers`): the page shows only the
+  permissions the faction's kind offers.
 - A name has 3 to 32 characters: Latin letters and digits, starting with a letter, with single spaces, apostrophes and
   hyphens between them. It is unique whatever its letter case.
 - A new faction has two ranks, named in the founder's language: the leader's rank on top, with every permission, and the
   entry rank at the bottom, which a new member gets. Neither can be deleted or moved.
 - A faction makes ranks of its own between the two, up to 10 ranks in all. A rank's name has 2 to 24 characters.
-- Permissions a rank may hold: `Invite`, `Kick`, `Ranks`.
+- Permissions a rank may hold: `Invite`, `Kick`, `Ranks`, `Build`, and in a merchants' guild `Permits` (hand out the
+  guild's trade permit). `Build` lets the member build on the plots members share with the faction (see
+  `docs/features/building.md`).
+- **Merchant guilds:** the staff charter a merchants' guild in one of the eight cities (or take the charter back). A
+  chartered guild stays a merchants' guild until the charter is taken back. A rank that holds `Permits` gives a member in the world the guild's trade permit, a custom item named
+  "<faction> Trade Permit". The permit stays with its holder after they leave, and only the guild takes it back (as
+  any item, by hand). A charter taken back voids every permit of the guild. See `docs/features/trade-permits.md`.
 - Who may do what goes by the rank's place:
   - a member is removed, or given a rank, only by one of a higher rank who holds the permission;
   - a rank is changed, moved, deleted or given only if it stands below the actor's own;
@@ -45,7 +64,8 @@ code, the commands and the texts.
 | `/faction invite <number>`, `accept`, `decline` | An invitation and its answer | `FactionInvites.cs`, `FactionInviteRegistry.cs` |
 | `/faction kick <member>`, `leave` | Off the roll | `FactionCommands.cs` |
 | `/faction rank <member> <rank>` | Gives a rank | `FactionRankCommands.Assign`, `FactionRules.CheckAssign` |
-| `/faction perm <rank> <invite\|kick\|ranks> [on\|off]` | Gives or takes a permission, turns it without on or off | `FactionRankCommands.Grant`, `FactionRules.CheckGrant` |
+| `/faction perm <rank> <invite\|kick\|ranks\|permits> [on\|off]` | Gives or takes a permission, turns it without on or off | `FactionRankCommands.Grant`, `FactionRules.CheckGrant` |
+| `/faction permit <member>` | Gives a chartered guild's trade permit to a member in the world | `FactionCommands.GivePermit`, `FactionRules.CheckPermit`, `Permits/MerchantPermits.IssueGuild` |
 | `/faction rankadd`, `rankdel`, `rankname`, `rankmove <rank> <up\|down>` | The ranks themselves | `FactionRankCommands.cs`, `FactionRules.cs` |
 | `/faction info` | Name, ranks and the members in the game, in the chat | `FactionCommands.Describe` |
 | `/f <text>` | Faction chat (`ChatLineKind.Faction`) | `FactionCommands.Speak` |
@@ -53,7 +73,9 @@ code, the commands and the texts.
 | F10 | Tab `faction`: found one or answer an invitation, or the roll and the ranks with their buttons | `ui/menu/FactionTab.vue` |
 | `/afaction dissolve <faction> <reason>` | Staff: dissolves, the reason in the audit log | `Faction/FactionStaffCommands.cs` |
 | `/afaction rename`, `lead`, `remove` | Staff: a new name, a member made a leader, a member off the roll | `FactionStaffCommands.cs` |
-| `/admin` | Tab `factions`: every faction, one faction's ranks and roll, and the buttons of the three rows above | `ui/admin/FactionsTab.vue` |
+| `/afaction charter <faction> <city\|none>` | Staff: charters a merchants' guild in a city, or takes the charter back | `FactionStaffCommands.GiveCharter`, `Factions.Charter` |
+| `/afaction category <faction> <kind>` | Staff: changes a faction's kind | `FactionStaffCommands.GiveCategory`, `Factions.SetCategory` |
+| `/admin` | Tab `factions`: every faction with its kind, one faction's kind, charter, ranks and roll, and the buttons of the five rows above | `ui/admin/FactionsTab.vue` |
 
 A member is named by a player number, by the full name, or as `#<character id>`. A rank and a faction are named by name
 or as `#<number>`. Names hold spaces, so the longest name the text starts with is the one meant (`FactionTargets.cs`).
@@ -65,7 +87,7 @@ the roll log are. Changing one needs the permission `afaction` (administrators) 
 
 ## 4. How it works
 
-- **Database** (`CyrodiilRP.Data`): `factions` (name, `name_key` unique), `faction_ranks` (key `faction_id, number`,
+- **Database** (`CyrodiilRP.Data`): `factions` (name, `name_key` unique, `category`, `merchant_city`, a charter only on a merchants' guild), `faction_ranks` (key `faction_id, number`,
   `position` from the top, `kind` Leader, Custom or Entry, `permissions` as `text[]`), `faction_members` (key
   `character_id`, so one faction a character). `FactionBook` reads and writes them.
 - **Memory**: `Factions.Load` reads every faction once as the mod starts (`Mod.Init`). `FactionRegistry` holds

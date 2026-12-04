@@ -60,15 +60,18 @@ public sealed partial class SustenanceConfig
     public int HealthFloor { get; set; } = 10;
 
     // Food and drink used from the game's own inventory menu fills the meters too. The player's client reports those
-    // meals, so a modified client could report meals it never had; false leaves eating to the satchel, where the
-    // server takes the item itself.
+    // meals, so a modified client could report meals it never had. False counts only the meals the server serves
+    // itself (a sip of water from the G wheel, feeding from the H wheel), where it takes the item itself.
     public bool CountInventoryMeals { get; set; } = true;
 
-    // Minimum time between two meals or sips from the satchel.
+    // Minimum time between two meals or sips the server serves (the wheels, MealEvent).
     public float ConsumeCooldownSeconds { get; set; } = 1.5f;
 
     // What one sip from a lake or river gives (while swimming).
     public int WaterHydration { get; set; } = 150;
+
+    // What one bottle of water (the custom item hunger.water) gives, drunk from the inventory.
+    public int BottledWaterHydration { get; set; } = 250;
 
     // How near, in game units (about a centimetre each), another player must stand to be fed.
     public float FeedRange { get; set; } = 300f;

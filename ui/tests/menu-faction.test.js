@@ -33,6 +33,7 @@ const member = (id, name, rankNumber, can = {}) => ({
   self: false,
   canKick: false,
   canRank: false,
+  canPermit: false,
   ...can,
 });
 
@@ -41,10 +42,13 @@ const asChampion = () => ({
   id: 7,
   name: "Fighters Guild",
   foundedAt: FOUNDED,
+  category: "Merchants",
+  merchantCity: "None",
   rank: 3,
   canInvite: true,
   canAddRank: true,
   canLeave: true,
+  offered: ["Invite", "Kick", "Ranks", "Build", "Permits"],
   grantable: ["Invite", "Ranks"],
   ranks: [
     rank(1, "Master", "Leader", []),
@@ -110,6 +114,7 @@ describe("the menu's faction tab", () => {
 
   it("refuses a name too short at its field and sends nothing", async () => {
     await game.emit("State", state(null));
+    await click('[data-category="Adventurers"]');
     await type("name", "a".repeat(FACTION_NAME_MIN - 1));
     submit("name");
     await flushPromises();
@@ -118,17 +123,35 @@ describe("the menu's faction tab", () => {
     expect(page.find('[role="alert"]').text()).toBe("The name has 3 to 32 characters.");
   });
 
-  it("founds under the name typed, without its spare spaces, and waits for the answer", async () => {
+  it("asks for the kind before anything is sent, and says what the one picked is", async () => {
     await game.emit("State", state(null));
+    await type("name", "Mages Guild");
+    submit("name");
+    await flushPromises();
+    expect(ran()).toEqual([]);
+    expect(page.find('[role="alert"]').text()).toBe("Pick what kind of faction it is.");
+    expect(page.findAll("[data-category]").map((chip) => chip.text())).toEqual([
+      "Merchants' guild", "Adventurers' guild", "Craftsmen's guild", "Wizards' guild", "Society",
+    ]);
+
+    await click('[data-category="Merchants"]');
+    expect(page.find('[role="alert"]').exists()).toBe(false);
+    expect(page.find("[data-about]").text()).toContain("trade permits");
+  });
+
+  it("founds under the kind picked and the name typed, without its spare spaces, and waits for the answer", async () => {
+    await game.emit("State", state(null));
+    await click('[data-category="Wizards"]');
     await type("name", "  Mages   Guild ");
     submit("name");
     await flushPromises();
-    expect(ran()).toEqual(["/faction create Mages Guild"]);
+    expect(ran()).toEqual(["/faction create wizards Mages Guild"]);
     expect(page.find(".menu__faction-answer").text()).toBe("Asking the server...");
   });
 
   it("keeps the name when the server refuses it, and says why", async () => {
     await game.emit("State", state(null));
+    await click('[data-category="Adventurers"]');
     await type("name", "Fighters Guild");
     submit("name");
     await game.emit("Answer", "There is a faction called Fighters Guild already.", false);
@@ -141,6 +164,7 @@ describe("the menu's faction tab", () => {
 
   it("shows the faction once founded, with the server's answer over it", async () => {
     await game.emit("State", state(null));
+    await click('[data-category="Wizards"]');
     await type("name", "Mages Guild");
     submit("name");
     await game.emit("Answer", "You founded Mages Guild for 500 gold. You are its leader.", true);
@@ -212,6 +236,30 @@ describe("the menu's faction tab", () => {
     }
   });
 
+  it("names a merchant guild's charter and lets a rank that may hand its permit to a member", async () => {
+    await game.emit("State", state(asChampion()));
+    expect(page.find('[data-fact="charter"]').exists()).toBe(false);
+    expect(page.find('[data-action="permit"]').exists()).toBe(false);
+
+    const card = asChampion();
+    card.merchantCity = "Chorrol";
+    card.members = card.members.map((each) => ({ ...each, canPermit: true }));
+    await game.emit("State", state(card));
+    expect(page.find('[data-fact="charter"] dd').text()).toBe("A merchant guild of Chorrol");
+    expect(page.find('[data-fact="charter"] .rp-seal--guild').attributes("data-city")).toBe("Chorrol");
+    await page.find('[data-member="3"] [data-action="permit"]').trigger("click");
+    expect(ran().at(-1)).toBe("/faction permit #3");
+  });
+
+  it("names the faction's kind, and offers the permits permission to a merchants' guild alone", async () => {
+    const card = asChampion();
+    card.category = "Adventurers";
+    card.offered = ["Invite", "Kick", "Ranks", "Build"];
+    await game.emit("State", state(card));
+    expect(page.find('[data-fact="category"] dd').text()).toBe("Adventurers' guild");
+    expect(page.findAll('[data-rank="4"] [data-perm]').map((chip) => chip.attributes("data-perm"))).toEqual(["Invite", "Kick", "Ranks", "Build"]);
+  });
+
   it("shows what each rank may do, as chips where the reader may change it", async () => {
     await game.emit("State", state(asChampion()));
     expect(page.find('[data-rank="1"]').text()).toContain("Leads the faction, with every permission.");
@@ -219,8 +267,9 @@ describe("the menu's faction tab", () => {
     expect(page.find('[data-rank="3"] [data-perm]').exists()).toBe(false);
     expect(page.find('[data-rank="2"]').text()).toContain("New members start here.");
     const chips = page.findAll('[data-rank="4"] [data-perm]');
-    expect(chips.map((chip) => chip.attributes("aria-pressed"))).toEqual(["true", "false", "false"]);
-    expect(chips.map((chip) => chip.element.disabled)).toEqual([false, true, false]);
+    expect(chips.map((chip) => chip.attributes("data-perm"))).toEqual(["Invite", "Kick", "Ranks", "Build", "Permits"]);
+    expect(chips.map((chip) => chip.attributes("aria-pressed"))).toEqual(["true", "false", "false", "false", "false"]);
+    expect(chips.map((chip) => chip.element.disabled)).toEqual([false, true, false, true, true]);
   });
 
   it("turns a permission on or off by what the rank holds", async () => {

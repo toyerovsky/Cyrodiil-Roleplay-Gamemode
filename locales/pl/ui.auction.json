@@ -88,5 +88,19 @@
   "ui.auction.reason.Refund": "Zwrot oferty",
   "ui.auction.waiting": "Licytator zapisuje...",
   "ui.auction.hint": "Q i E przełączają zakładki z listy zakładek. Esc wychodzi.",
-  "ui.auction.close": "Wyjdź"
+  "ui.auction.close": "Wyjdź",
+  "ui.auction.seal.free": "Bez pozwolenia handlowego",
+  "ui.auction.seal.freelance": "Cesarskie pozwolenie handlowe",
+  "ui.auction.seal.guild": "Gildia kupiecka: {city}",
+  "ui.auction.sold_under": "Sprzedaje: {seal}",
+  "ui.auction.standing": "{seal}: do {lots} ofert, dom zatrzymuje {cut}% ceny sprzedaży.",
+  "ui.auction.standing_free": "Cesarski rejestrator daje pozwolenie handlowe wprawnemu kupcowi, a gildia kupiecka z przywilejem swoim członkom.",
+  "ui.auction.city.ImperialCity": "Cesarskie Miasto",
+  "ui.auction.city.Anvil": "Anvil",
+  "ui.auction.city.Bravil": "Bravil",
+  "ui.auction.city.Bruma": "Bruma",
+  "ui.auction.city.Cheydinhal": "Cheydinhal",
+  "ui.auction.city.Chorrol": "Chorrol",
+  "ui.auction.city.Leyawiin": "Leyawiin",
+  "ui.auction.city.Skingrad": "Skingrad"
 }

@@ -149,6 +149,10 @@ namespace CyrodiilRP.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("cut");
 
+                    b.Property<int>("CutPercent")
+                        .HasColumnType("integer")
+                        .HasColumnName("cut_percent");
+
                     b.Property<DateTimeOffset>("EndsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ends_at");
@@ -185,11 +189,23 @@ namespace CyrodiilRP.Data.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("seller_character_id");
 
+                    b.Property<string>("SellerCity")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("seller_city");
+
                     b.Property<string>("SellerName")
                         .IsRequired()
                         .HasMaxLength(81)
                         .HasColumnType("character varying(81)")
                         .HasColumnName("seller_name");
+
+                    b.Property<string>("SellerTier")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("seller_tier");
 
                     b.Property<int?>("StartPrice")
                         .HasColumnType("integer")
@@ -233,6 +249,8 @@ namespace CyrodiilRP.Data.Migrations
                             t.HasCheckConstraint("ck_auction_lots_item", "count > 0");
 
                             t.HasCheckConstraint("ck_auction_lots_prices", "(start_price IS NOT NULL OR buyout_price IS NOT NULL) AND (start_price IS NULL OR start_price > 0) AND (buyout_price IS NULL OR buyout_price > 0) AND (start_price IS NULL OR buyout_price IS NULL OR buyout_price > start_price) AND fee >= 0");
+
+                            t.HasCheckConstraint("ck_auction_lots_seller", "cut_percent >= 0 AND cut_percent <= 50 AND (seller_tier = 'Guild') = (seller_city <> 'None')");
 
                             t.HasCheckConstraint("ck_auction_lots_status", "(status = 'Open' AND closed_at IS NULL AND buyer_character_id IS NULL AND price IS NULL AND cut = 0) OR (status = 'Sold' AND closed_at IS NOT NULL AND buyer_character_id IS NOT NULL AND buyer_character_id <> seller_character_id AND price > 0 AND cut >= 0 AND cut <= price) OR (status IN ('Expired', 'Withdrawn', 'Removed') AND closed_at IS NOT NULL AND buyer_character_id IS NULL AND price IS NULL AND cut = 0)");
                         });
@@ -697,9 +715,21 @@ namespace CyrodiilRP.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("category");
+
                     b.Property<DateTimeOffset>("FoundedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("founded_at");
+
+                    b.Property<string>("MerchantCity")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("merchant_city");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -720,7 +750,10 @@ namespace CyrodiilRP.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_factions_name_key");
 
-                    b.ToTable("factions", (string)null);
+                    b.ToTable("factions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_factions_charter", "merchant_city = 'None' OR category = 'Merchants'");
+                        });
                 });
 
             modelBuilder.Entity("CyrodiilRP.Data.FactionMember", b =>
@@ -1093,6 +1126,52 @@ namespace CyrodiilRP.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CyrodiilRP.Data.Notebook", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("text");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("WrittenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("written_at");
+
+                    b.Property<long>("WrittenBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("written_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_notebooks");
+
+                    b.ToTable("notebooks", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_notebooks_title", "length(title) > 0");
+                        });
+                });
+
             modelBuilder.Entity("CyrodiilRP.Data.Notice", b =>
                 {
                     b.Property<long>("Id")
@@ -1221,6 +1300,10 @@ namespace CyrodiilRP.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("first_tile_y");
 
+                    b.Property<bool>("ForSale")
+                        .HasColumnType("boolean")
+                        .HasColumnName("for_sale");
+
                     b.Property<float>("GroundZ")
                         .HasColumnType("real")
                         .HasColumnName("ground_z");
@@ -1252,6 +1335,10 @@ namespace CyrodiilRP.Data.Migrations
                     b.Property<int>("Price")
                         .HasColumnType("integer")
                         .HasColumnName("price");
+
+                    b.Property<bool>("SharedWithFaction")
+                        .HasColumnType("boolean")
+                        .HasColumnName("shared_with_faction");
 
                     b.Property<float>("SignX")
                         .HasColumnType("real")
@@ -1292,6 +1379,29 @@ namespace CyrodiilRP.Data.Migrations
 
                             t.HasCheckConstraint("ck_plots_size", "width > 0 AND depth > 0 AND height > 0");
                         });
+                });
+
+            modelBuilder.Entity("CyrodiilRP.Data.PlotBuilder", b =>
+                {
+                    b.Property<long>("PlotId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("plot_id");
+
+                    b.Property<long>("CharacterId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("character_id");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.HasKey("PlotId", "CharacterId")
+                        .HasName("pk_plot_builders");
+
+                    b.HasIndex("CharacterId")
+                        .HasDatabaseName("ix_plot_builders_character_id");
+
+                    b.ToTable("plot_builders", (string)null);
                 });
 
             modelBuilder.Entity("CyrodiilRP.Data.PlotObject", b =>
@@ -1469,6 +1579,22 @@ namespace CyrodiilRP.Data.Migrations
                             Label = "Moderator",
                             Permissions = new[] { "a", "duty", "admin", "aheal", "agoto", "abring", "apos", "atp", "aback", "arevive", "akick", "amute", "aunmute", "afreeze", "aunfreeze", "awarn", "awhy", "amsg", "ahp", "alore", "astep", "afly", "afeed", "anotice", "agamble" }
                         });
+                });
+
+            modelBuilder.Entity("CyrodiilRP.Data.StrayReference", b =>
+                {
+                    b.Property<long>("RefId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("ref_id");
+
+                    b.Property<DateTimeOffset>("Since")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("since");
+
+                    b.HasKey("RefId")
+                        .HasName("pk_stray_references");
+
+                    b.ToTable("stray_references", (string)null);
                 });
 
             modelBuilder.Entity("CyrodiilRP.Data.TraderSpot", b =>
@@ -1794,6 +1920,23 @@ namespace CyrodiilRP.Data.Migrations
                         .HasForeignKey("OwnerCharacterId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_plots_characters_owner_character_id");
+                });
+
+            modelBuilder.Entity("CyrodiilRP.Data.PlotBuilder", b =>
+                {
+                    b.HasOne("CyrodiilRP.Data.Character", null)
+                        .WithMany()
+                        .HasForeignKey("CharacterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_plot_builders_characters_character_id");
+
+                    b.HasOne("CyrodiilRP.Data.Plot", null)
+                        .WithMany()
+                        .HasForeignKey("PlotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_plot_builders_plots_plot_id");
                 });
 
             modelBuilder.Entity("CyrodiilRP.Data.PlotObject", b =>

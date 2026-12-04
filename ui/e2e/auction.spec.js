@@ -77,7 +77,7 @@ test("an item is put up with its fee shown, and taken back from My lots", async 
   await page.getByLabel(t("start")).fill("20");
   await page.getByLabel(t("buyout")).fill("100");
   await page.getByRole("button", { name: "48 h" }).click();
-  await expect(page.locator("[data-fee]")).toHaveText("Putting it up costs 2 gold. The house keeps 5% of the price it sells for.");
+  await expect(page.locator("[data-fee]")).toHaveText("Putting it up costs 2 gold. The house keeps 3% of the price it sells for.");
   await expectNoHorizontalOverflow(page, ".auction__panel");
   await screenshot(page, testInfo, "auction-sell");
 
@@ -95,6 +95,59 @@ test("an item is put up with its fee shown, and taken back from My lots", async 
   await expect(status).toHaveText("You took Iron Arrow (60) back. Collect it at any auctioneer.");
   await expect(mine.getByRole("listitem")).toHaveCount(1);
   expect(await readSent(page, "AuctionPost")).toEqual([["0000C3A1:BF800000:BF800000", 60, 20, 100, 48]]);
+});
+
+test("each lot carries its seller's seal, and the Sell tab names the reader's permit and terms", async ({ page }, testInfo) => {
+  await page.goto("/auction/index.html");
+  const loaded = (locator) => locator.evaluateAll((all) => all.every((image) => image.complete && image.naturalWidth > 0));
+  await expect(lot(page, "Elven Longsword")).toHaveClass(/auction-row--guild/);
+  await expect(lot(page, "Elven Longsword").locator(".rp-seal")).toHaveAttribute("data-city", "Bruma");
+  await expect(lot(page, "Potion of Light Healing")).toHaveClass(/auction-row--freelance/);
+  await expect(lot(page, "Iron Dagger").locator(".rp-seal")).toHaveCount(0);
+  // The guild's flourish stays where it is while the row is hovered and after the mouse leaves.
+  const flourish = (row) => row.evaluate((element) => {
+    const after = getComputedStyle(element, "::after");
+    const box = element.getBoundingClientRect();
+    return { image: after.backgroundImage.includes("separator"), bottom: Math.round(box.bottom - parseFloat(after.bottom) - parseFloat(after.height)) };
+  });
+  const longsword = lot(page, "Elven Longsword");
+  const resting = await flourish(longsword);
+  expect(resting.image).toBe(true);
+  await longsword.hover();
+  expect(await flourish(longsword)).toEqual(resting);
+  await screenshot(page, testInfo, "auction-guild-hover");
+  await page.mouse.move(0, 0);
+  expect(await flourish(longsword)).toEqual(resting);
+  await expect.poll(() => loaded(page.locator(".auction-browse__lots .rp-seal")), { message: "every seal loads" }).toBe(true);
+  await lot(page, "Glass Cuirass").click();
+  await expect(page.locator("[data-seal]")).toHaveText("Sold under: Merchant guild of the Imperial City");
+  await expectNoHorizontalOverflow(page, ".auction__panel");
+  await screenshot(page, testInfo, "auction-seals");
+
+  await openTab(page, "sell");
+  await expect(page.locator("[data-standing]")).toHaveText("Imperial trade permit: up to 10 lots, the house keeps 3% of a sale.");
+  await screenshot(page, testInfo, "auction-sell-freelance");
+  await openTab(page, "mine");
+  await expect(page.getByRole("region", { name: t("selling") }).locator(".auction-row--freelance")).toHaveCount(1);
+  await screenshot(page, testInfo, "auction-mine-seals");
+});
+
+test("a seller with no permit is told the terms and where a permit comes from, a guild's member the guild's", async ({ page }, testInfo) => {
+  await page.goto("/auction/index.html#free");
+  await openTab(page, "sell");
+  await expect(page.locator("[data-standing]")).toContainText("No trade permit: up to 3 lots, the house keeps 5% of a sale.");
+  await expect(page.locator("[data-standing]")).toContainText(t("standing_free"));
+  await page.getByRole("button", { name: /Iron Arrow/ }).click();
+  await expect(page.locator("[data-fee]")).toContainText("The house keeps 5%");
+  await expectNoHorizontalOverflow(page, ".auction__panel");
+  await screenshot(page, testInfo, "auction-sell-free");
+
+  await page.goto("about:blank");
+  await page.goto("/auction/index.html#guild");
+  await openTab(page, "sell");
+  await expect(page.locator("[data-standing]")).toHaveText("Merchant guild of Bruma: up to 20 lots, the house keeps 2% of a sale.");
+  await expect(page.locator("[data-standing] .rp-seal")).toHaveAttribute("data-city", "Bruma");
+  await screenshot(page, testInfo, "auction-sell-guild");
 });
 
 test("what waits is collected one parcel at a time or all at once", async ({ page }, testInfo) => {

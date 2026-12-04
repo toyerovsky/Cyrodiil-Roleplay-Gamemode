@@ -1,7 +1,16 @@
 <script setup>
 import { computed, onMounted, reactive, ref, useId, useTemplateRef } from "vue";
 import { RpButton, RpChip, RpField } from "../rp/index.js";
-import { CHAT_MAX_LENGTH, FACTION_NAME_MAX, FACTION_NAME_MIN, MAX_MINUTES, MOST_ITEM_PIECES, REASON_MIN_LENGTH } from "../shared/limits.js";
+import {
+  CHAT_MAX_LENGTH,
+  FACTION_NAME_MAX,
+  FACTION_NAME_MIN,
+  MAX_MINUTES,
+  MOST_ITEM_PIECES,
+  PLOT_MOST_GOLD,
+  PLOT_MOST_HEIGHT_METRES,
+  REASON_MIN_LENGTH,
+} from "../shared/limits.js";
 import { fill } from "../shared/locale.js";
 import { ACTIONS } from "./actions.js";
 
@@ -19,7 +28,9 @@ const MINUTE_PRESETS = [15, 60, 1440, 10080, 0];
 // The roles StaffRoleSeeds.cs makes, from the least.
 const ROLES = ["moderator", "admin", "owner"];
 const NO_ROLES = "-";
-const TEXT_FIELDS = ["reason", "roles", "text", "factionName"];
+const TEXT_FIELDS = ["reason", "roles", "text", "factionName", "character"];
+// The most a plot's numbers take, as ArchitectRules.cs has them.
+const PLOT_MOST = { price: PLOT_MOST_GOLD, tax: PLOT_MOST_GOLD, metres: PLOT_MOST_HEIGHT_METRES };
 // The most a field takes, where the server has a limit for it.
 const LONGEST = { text: CHAT_MAX_LENGTH, factionName: FACTION_NAME_MAX };
 
@@ -28,7 +39,7 @@ const current = props.dialog.values.current ?? [];
 const startValue = (field) => {
   if (field === "count") return "1";
   if (field === "roles") return current.length ? current.join(" ") : NO_ROLES;
-  return "";
+  return props.dialog.values.start?.[field] ?? "";
 };
 const values = reactive(Object.fromEntries(fields.map((field) => [field, startValue(field)])));
 const problem = ref(null);
@@ -61,6 +72,14 @@ function check() {
     return { field: "cap", text: fill(props.t["dialog.cap_range"], { max: MOST_STAT }) };
   if ("value" in values && !(readNumber("value") >= 0 && readNumber("value") <= mostValue.value))
     return { field: "value", text: fill(props.t["dialog.value_range"], { max: mostValue.value }) };
+  for (const field of ["price", "tax"])
+    if (field in values && !(readNumber(field) >= 0 && readNumber(field) <= PLOT_MOST_GOLD))
+      return { field, text: fill(props.t["dialog.gold_range"], { max: PLOT_MOST_GOLD }) };
+  if ("metres" in values && !(readNumber("metres") >= 1 && readNumber("metres") <= PLOT_MOST_HEIGHT_METRES))
+    return { field: "metres", text: fill(props.t["dialog.metres_range"], { max: PLOT_MOST_HEIGHT_METRES }) };
+  if ("character" in values && values.character.trim().length === 0) return { field: "character", text: props.t["dialog.character_empty"] };
+  if ("plotNumber" in values && values.plotNumber.trim().replace(/^#/, "") !== String(props.dialog.values.id))
+    return { field: "plotNumber", text: fill(props.t["dialog.plot_number"], { id: props.dialog.values.id }) };
   if ("factionName" in values && !(values.factionName.trim().length >= FACTION_NAME_MIN && values.factionName.trim().length <= FACTION_NAME_MAX))
     return { field: "factionName", text: fill(props.t["dialog.faction_name_length"], { min: FACTION_NAME_MIN, max: FACTION_NAME_MAX }) };
   return null;
@@ -88,7 +107,7 @@ onMounted(() => inputs.value?.[0]?.focus());
         <RpField
           ref="inputs"
           v-model="values[field]"
-          :label="fill(t[`field.${field}`], { max: field === 'value' ? mostValue : field === 'cap' ? MOST_STAT : most })"
+          :label="fill(t[`field.${field}`], { max: PLOT_MOST[field] ?? (field === 'value' ? mostValue : field === 'cap' ? MOST_STAT : most), id: dialog.values.id })"
           :invalid="problem?.field === field"
           :inputmode="TEXT_FIELDS.includes(field) ? 'text' : 'numeric'"
           :maxlength="LONGEST[field]"

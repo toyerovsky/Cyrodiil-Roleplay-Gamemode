@@ -17,7 +17,7 @@ internal sealed partial class Proximity(IEntities entities)
     {
         if (entities.TryLookup(player, out MainCharacter main) && entities.TryGetScope(main, out Area scope))
         {
-            area = scope.AreaId;
+            area = scope.FullAreaId.Area;
             position = main.Position;
             return true;
         }
@@ -37,7 +37,7 @@ internal sealed partial class Proximity(IEntities entities)
         var rangeSquared = range * range;
         foreach (var main in entities.Query<MainCharacter>())
         {
-            if (main.PlayerId == origin || !entities.TryGetScope(main, out Area scope) || scope.AreaId != area)
+            if (main.PlayerId == origin || !entities.TryGetScope(main, out Area scope) || scope.FullAreaId.Area != area)
                 continue;
 
             if (Vector3.DistanceSquared(main.Position, position) <= rangeSquared)
@@ -56,7 +56,7 @@ internal sealed partial class Proximity(IEntities entities)
         var nearestDistance = float.MaxValue;
         foreach (var candidate in candidates)
         {
-            if (candidate == origin || !TryLocate(candidate, out var area, out var position) || area != scope.AreaId
+            if (candidate == origin || !TryLocate(candidate, out var area, out var position) || area != scope.FullAreaId.Area
                 || !FrontCone.Contains(main.Position, main.Rotation, position, reach, coneDegrees))
                 continue;
 
@@ -80,7 +80,7 @@ internal sealed partial class Proximity(IEntities entities)
 
     public float? MeasureInFront(PlayerId origin, AreaId area, Vector3 point, float reach, float coneDegrees)
     {
-        if (!entities.TryLookup(origin, out MainCharacter main) || !entities.TryGetScope(main, out Area scope) || scope.AreaId != area
+        if (!entities.TryLookup(origin, out MainCharacter main) || !entities.TryGetScope(main, out Area scope) || scope.FullAreaId.Area != area
             || !FrontCone.Contains(main.Position, main.Rotation, point, reach, coneDegrees))
             return null;
 

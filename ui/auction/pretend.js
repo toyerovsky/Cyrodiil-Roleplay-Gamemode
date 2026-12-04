@@ -5,19 +5,24 @@ import { findFee } from "./lots.js";
 const ANSWER_MS = 50;
 const PAGE_SIZE = 20;
 const STEP_PERCENT = 5;
-const CUT_PERCENT = 5;
 const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;
-const TERMS = { feePercent: 2, cutPercent: CUT_PERCENT, hours: [12, 24, 48], maxLots: 10, maxPrice: 100000 };
+// The server's default terms for each permit a reader may carry: none, the Imperial office's, a merchant guild's.
+const TIERS = {
+  Free: { cutPercent: 5, maxLots: 3 },
+  Freelance: { cutPercent: 3, maxLots: 10 },
+  Guild: { cutPercent: 2, maxLots: 20 },
+};
+const termsOf = (tier, city) => ({ feePercent: 2, hours: [12, 24, 48], maxPrice: 100000, ...TIERS[tier], tier, city });
 
 const LOTS = [
   { name: "Iron Dagger", count: 1, used: false, category: "Weapons", startPrice: 20, buyoutPrice: 60, topBid: null, bids: 0, endsInMs: 5 * HOUR_MS + 12 * MINUTE_MS },
-  { name: "Elven Longsword", count: 1, used: true, category: "Weapons", startPrice: 400, buyoutPrice: 1200, topBid: 520, bids: 3, endsInMs: 40 * MINUTE_MS },
+  { name: "Elven Longsword", count: 1, used: true, category: "Weapons", startPrice: 400, buyoutPrice: 1200, topBid: 520, bids: 3, endsInMs: 40 * MINUTE_MS, seal: "Guild", sealCity: "Bruma" },
   { name: "Steel Arrow", count: 40, used: false, category: "Weapons", startPrice: null, buyoutPrice: 90, topBid: null, bids: 0, endsInMs: 22 * HOUR_MS },
-  { name: "Glass Cuirass", count: 1, used: false, category: "Armour", startPrice: 2500, buyoutPrice: null, topBid: 2600, bids: 1, endsInMs: 3 * MINUTE_MS, leading: true },
-  { name: "Fine Shirt", count: 2, used: false, category: "Clothing", startPrice: 15, buyoutPrice: null, topBid: null, bids: 0, endsInMs: 11 * HOUR_MS, mine: true },
-  { name: "Potion of Light Healing", count: 5, used: false, category: "Potions", startPrice: 30, buyoutPrice: 75, topBid: null, bids: 0, endsInMs: 47 * HOUR_MS },
-  { name: "Nirnroot", count: 3, used: false, category: "Ingredients", startPrice: 60, buyoutPrice: 150, topBid: 70, bids: 2, endsInMs: 9 * HOUR_MS },
+  { name: "Glass Cuirass", count: 1, used: false, category: "Armour", startPrice: 2500, buyoutPrice: null, topBid: 2600, bids: 1, endsInMs: 3 * MINUTE_MS, leading: true, seal: "Guild", sealCity: "ImperialCity" },
+  { name: "Fine Shirt", count: 2, used: false, category: "Clothing", startPrice: 15, buyoutPrice: null, topBid: null, bids: 0, endsInMs: 11 * HOUR_MS, mine: true, seal: "Freelance" },
+  { name: "Potion of Light Healing", count: 5, used: false, category: "Potions", startPrice: 30, buyoutPrice: 75, topBid: null, bids: 0, endsInMs: 47 * HOUR_MS, seal: "Freelance" },
+  { name: "Nirnroot", count: 3, used: false, category: "Ingredients", startPrice: 60, buyoutPrice: 150, topBid: 70, bids: 2, endsInMs: 9 * HOUR_MS, seal: "Guild", sealCity: "Chorrol" },
   { name: "A Dance in Fire, v 1", count: 1, used: false, category: "Books", startPrice: null, buyoutPrice: 25, topBid: null, bids: 0, endsInMs: 30 * HOUR_MS },
   { name: "Novice Mortar & Pestle", count: 1, used: true, category: "Other", startPrice: 10, buyoutPrice: null, topBid: null, bids: 0, endsInMs: 18 * HOUR_MS },
 ];
@@ -36,19 +41,28 @@ const PARCELS = [
   { reason: "Outbid", gold: 85, name: "Elven Bow", count: 1, used: false },
 ];
 
-// The house as each scenario opens it. #empty: nothing anywhere. #poor: 5 gold to pay with. #full: as many lots up as
-// the house allows. #many: more lots than a page shows. #long: names and sums long enough to test the width.
+// The house as each scenario opens it, for a reader with the Imperial office's permit. #empty: nothing anywhere. #poor: 5
+// gold to pay with. #full: as many lots up as the house allows. #many: more lots than a page shows. #long: names and sums
+// long enough to test the width. #free: a reader with no permit. #guild: a member of a merchant guild of Bruma.
 function buildScenario(name) {
-  const lots = LOTS.map((lot) => ({ mine: false, leading: false, ...lot }));
-  const base = { gold: 640, lots, items: ITEMS.map((item) => ({ ...item })), parcels: PARCELS.map((parcel) => ({ ...parcel })) };
-  if (name === "empty") return { gold: 0, lots: [], items: [], parcels: [] };
+  const lots = LOTS.map((lot) => ({ mine: false, leading: false, seal: "Free", sealCity: "None", ...lot }));
+  const base = {
+    gold: 640,
+    terms: termsOf("Freelance", "None"),
+    lots,
+    items: ITEMS.map((item) => ({ ...item })),
+    parcels: PARCELS.map((parcel) => ({ ...parcel })),
+  };
+  if (name === "empty") return { ...base, gold: 0, lots: [], items: [], parcels: [] };
+  if (name === "free") return { ...base, terms: termsOf("Free", "None") };
+  if (name === "guild") return { ...base, terms: termsOf("Guild", "Bruma") };
   if (name === "poor") return { ...base, gold: 5 };
   if (name === "full")
-    return { ...base, lots: [...lots, ...Array.from({ length: TERMS.maxLots - 1 }, (_, at) => ({ ...LOTS[0], name: `Iron Mace ${at + 1}`, mine: true }))] };
+    return { ...base, lots: [...lots, ...Array.from({ length: base.terms.maxLots - 1 }, (_, at) => ({ ...LOTS[0], name: `Iron Mace ${at + 1}`, mine: true, leading: false, seal: "Freelance", sealCity: "None" }))] };
   if (name === "many")
-    return { ...base, lots: Array.from({ length: PAGE_SIZE + 6 }, (_, at) => ({ ...LOTS[at % LOTS.length], mine: false, leading: false, endsInMs: (at + 1) * HOUR_MS })) };
+    return { ...base, lots: Array.from({ length: PAGE_SIZE + 6 }, (_, at) => ({ seal: "Free", sealCity: "None", ...LOTS[at % LOTS.length], mine: false, leading: false, endsInMs: (at + 1) * HOUR_MS })) };
   if (name === "long")
-    return { ...base, gold: 2_147_483_000, lots: [{ ...LOTS[1], name: "Elven Longsword of the Ancient Silvermoon Order", buyoutPrice: 99999, topBid: 99000, mine: false }, ...lots] };
+    return { ...base, gold: 2_147_483_000, lots: [{ ...LOTS[1], name: "Elven Longsword of the Ancient Silvermoon Order", buyoutPrice: 99999, topBid: 99000, mine: false, leading: false, seal: "Guild", sealCity: "ImperialCity" }, ...lots] };
   return base;
 }
 
@@ -68,6 +82,7 @@ export function pretendGame(readym) {
   const showLot = (lot) => ({
     id: lot.id, name: lot.name, count: lot.count, used: lot.used, category: lot.category, startPrice: lot.startPrice, buyoutPrice: lot.buyoutPrice,
     topBid: lot.topBid, bids: lot.bids, minimumBid: findMinimum(lot), endsInMs: Math.max(0, lot.endsAt - Date.now()), mine: lot.mine, leading: lot.leading,
+    seal: lot.seal, sealCity: lot.sealCity,
   });
 
   function buildView() {
@@ -79,7 +94,7 @@ export function pretendGame(readym) {
     const page = found.slice(query.page * PAGE_SIZE, (query.page + 1) * PAGE_SIZE);
     return {
       gold: house.gold,
-      terms: TERMS,
+      terms: house.terms,
       items: house.items.map(({ key, name, used, count }) => ({ key, name, used, count })),
       browse: { text: query.text, category: query.category, page: query.page, more: found.length > (query.page + 1) * PAGE_SIZE, lots: page.map(showLot) },
       selling: house.lots.filter((lot) => lot.mine && !lot.closed).map(showLot),
@@ -102,12 +117,13 @@ export function pretendGame(readym) {
     },
     AuctionPost: (key, count, startPrice, buyoutPrice, hours) => {
       const item = house.items.find((each) => each.key === key);
-      const fee = findFee(Math.max(startPrice, buyoutPrice), TERMS.feePercent);
+      const fee = findFee(Math.max(startPrice, buyoutPrice), house.terms.feePercent);
       item.count -= count;
       house.items = house.items.filter((each) => each.count > 0);
       house.gold -= fee;
       house.lots.push({ id: nextId++, name: item.name, count, used: item.used, category: item.category, startPrice: startPrice || null,
-        buyoutPrice: buyoutPrice || null, topBid: null, bids: 0, endsAt: Date.now() + hours * HOUR_MS, mine: true, leading: false });
+        buyoutPrice: buyoutPrice || null, topBid: null, bids: 0, endsAt: Date.now() + hours * HOUR_MS, mine: true, leading: false,
+        seal: house.terms.tier, sealCity: house.terms.city });
       answer("posted", { item: describe(item.name, count), hours, fee }, true);
       send();
     },

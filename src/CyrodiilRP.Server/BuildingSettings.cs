@@ -30,6 +30,20 @@ internal sealed class BuildingSettings
     // How many plots a character may own at once.
     public int PlotsPerCharacter { get; set; } = 1;
 
+    // How far from a plot's edge a player's game stands its pieces, in metres. A plot farther off costs that player
+    // nothing: it is not sent, and the pieces of one walked away from come down a tenth farther than this.
+    public int ShowPiecesWithinMetres { get; set; } = 600;
+
+    // The most pieces on every plot of the server together: past it nobody places more, the staff neither, as the
+    // server and every game near pays for each. A house of the catalog is one piece, however many meshes it stands as.
+    public int MostPiecesOnServer { get; set; } = 5000;
+
+    // The most pieces a player's plot holds. The staff on duty build past it.
+    public int MostPiecesOnPlayerPlot { get; set; } = 100;
+
+    // The most characters an owner lets build on a plot with them.
+    public int MostBuildersOnPlot { get; set; } = 20;
+
     // The mesh a plot's sign stands as: the game's own for-sale sign (form SignForSale01). The mesh, not the form: the
     // form comes with a skeletal mesh of it too (SK_signforsale01), and props stand only static meshes.
     public string SignAsset { get; set; } = "/Game/Art/Environment/Architecture/chorrol/SM_signforsale01.SM_signforsale01";
@@ -196,6 +210,9 @@ internal sealed class BuildingSettings
     {
         if (MostTiles < 1 || PlotHeight <= 0f || PlotPrice < 0 || PlotWeeklyTax < 0 || PlotsPerCharacter < 1)
             throw new InvalidOperationException("building in config.json: mostTiles and plotsPerCharacter must be 1 or more, plotHeight above 0, plotPrice and plotWeeklyTax 0 or more.");
+
+        if (ShowPiecesWithinMetres < 1 || MostPiecesOnServer < 1 || MostPiecesOnPlayerPlot < 1 || MostBuildersOnPlot < 0)
+            throw new InvalidOperationException("building in config.json: showPiecesWithinMetres, mostPiecesOnServer and mostPiecesOnPlayerPlot must be 1 or more, mostBuildersOnPlot 0 or more.");
 
         if (string.IsNullOrWhiteSpace(SignAsset))
             throw new InvalidOperationException("building in config.json: signAsset must name the game's form or mesh a plot's sign stands as.");

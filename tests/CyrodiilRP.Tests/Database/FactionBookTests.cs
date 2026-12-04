@@ -47,6 +47,27 @@ public sealed class FactionBookTests(PostgresFixture pg) : IClassFixture<Postgre
     }
 
     [Fact]
+    public async Task A_faction_keeps_its_kind_and_only_a_merchants_guild_holds_a_charter()
+    {
+        var id = await FoundAsync(Names.CreateUnique(), await Seeds.CreateCharacterAsync(pg.Factory));
+        Assert.Equal(FactionCategory.Craftsmen, Assert.Single((await LoadAsync()).Factions, f => f.Id == id).Category);
+
+        var craftsmen = await Assert.ThrowsAsync<Npgsql.PostgresException>(() =>
+            pg.RunAsync(db => FactionBook.CharterAsync(db, id, MerchantCity.Bruma, default)));
+        Assert.Equal("ck_factions_charter", craftsmen.ConstraintName);
+
+        await pg.RunAsync(db => FactionBook.SetCategoryAsync(db, id, FactionCategory.Merchants, default));
+        await pg.RunAsync(db => FactionBook.CharterAsync(db, id, MerchantCity.Bruma, default));
+        var chartered = await Assert.ThrowsAsync<Npgsql.PostgresException>(() =>
+            pg.RunAsync(db => FactionBook.SetCategoryAsync(db, id, FactionCategory.Society, default)));
+        Assert.Equal("ck_factions_charter", chartered.ConstraintName);
+
+        var faction = Assert.Single((await LoadAsync()).Factions, f => f.Id == id);
+        Assert.Equal(FactionCategory.Merchants, faction.Category);
+        Assert.Equal(MerchantCity.Bruma, faction.MerchantCity);
+    }
+
+    [Fact]
     public async Task A_name_taken_in_another_letter_case_founds_nothing()
     {
         var name = Names.CreateUnique();
@@ -198,7 +219,7 @@ public sealed class FactionBookTests(PostgresFixture pg) : IClassFixture<Postgre
     }
 
     private Task<long> FoundAsync(string name, CharacterSnapshot founder) =>
-        pg.RunAsync(db => FactionBook.FoundAsync(db, new FactionFounding(name, founder.Id, Leader, Member, Now), default));
+        pg.RunAsync(db => FactionBook.FoundAsync(db, new FactionFounding(name, FactionCategory.Craftsmen, founder.Id, Leader, Member, Now), default));
 
     private Task<FactionRoll> LoadAsync() => pg.RunAsync(db => FactionBook.LoadAllAsync(db, default));
 

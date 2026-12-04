@@ -93,7 +93,7 @@ internal sealed partial class NoticeBoardCommands(
             return;
         }
 
-        var cell = main.As<ParentCell>().ToFullCellId(area.AreaId);
+        var cell = main.As<ParentCell>().ToFullCellId(area.FullAreaId);
         var position = NoticeRules.FindSpot(main.Position, main.Rotation);
         var yaw = NoticeRules.FaceBack(main.Rotation);
         var by = call.Sender;

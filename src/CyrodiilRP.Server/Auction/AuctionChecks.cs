@@ -9,11 +9,12 @@ internal static class AuctionChecks
 {
     private const string HoursSeparator = ", ";
 
-    // Item: the stack the request names among what the character carries, null when it is not there.
-    public static Phrase? CheckPost(AuctionPostRequest request, ExchangeItem? item, int gold, int openLots, AuctionSettings settings, int maxPrice)
+    // Item: the stack the request names among what the character carries, null when it is not there. MaxLots: the
+    // seller's, by the permit they carry.
+    public static Phrase? CheckPost(AuctionPostRequest request, ExchangeItem? item, int gold, int openLots, int maxLots, AuctionSettings settings, int maxPrice)
     {
-        if (openLots >= settings.MaxLots)
-            return AuctionText.TooMany(settings.MaxLots);
+        if (openLots >= maxLots)
+            return AuctionText.TooMany(maxLots);
 
         if (item is null)
             return AuctionText.NoItem;

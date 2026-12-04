@@ -142,6 +142,12 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     public event Action? BoardClosed;
 
+    public event Action<string>? NotebookChanged;
+
+    public event Action<string, bool>? NotebookAnswered;
+
+    public event Action? NotebookClosed;
+
     // A short notice in the corner, as the server's own.
     public void ShowNotice(string text) => ui.ShowMessage(text, MessagePosition.TopLeft, NoticeSeconds);
 
@@ -277,6 +283,12 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     partial void OnBoardClosed() => BoardClosed?.Invoke();
 
+    partial void OnNotebookState(string json) => NotebookChanged?.Invoke(json);
+
+    partial void OnNotebookAnswer(string text, bool done) => NotebookAnswered?.Invoke(text, done);
+
+    partial void OnNotebookClosed() => NotebookClosed?.Invoke();
+
     public event Action? GamblingInvitationShown;
     public event Action<string>? GamblingChanged;
     public event Action<string>? GamblingRefused;
@@ -376,7 +388,9 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     public event Action<string, long[], float[]>? PlotsArrived;
 
-    public event Action<long[], string[], float[], long[]>? PiecesArrived;
+    public event Action<long, long[], string[], float[], long[]>? PiecesStood;
+
+    public event Action<long[]>? PiecesGone;
 
     public event Action<string[], string[], float[]>? ArchitectCatalogueArrived;
 
@@ -400,8 +414,10 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     partial void OnPlotsHere(string signAsset, long[] plots, float[] numbers) => PlotsArrived?.Invoke(signAsset, plots, numbers);
 
-    partial void OnPiecesHere(long[] pieces, string[] assets, float[] numbers, long[] references) =>
-        PiecesArrived?.Invoke(pieces, assets, numbers, references);
+    partial void OnPiecesStood(long plot, long[] pieces, string[] assets, float[] numbers, long[] references) =>
+        PiecesStood?.Invoke(plot, pieces, assets, numbers, references);
+
+    partial void OnPiecesGone(long[] pieces) => PiecesGone?.Invoke(pieces);
 
     partial void OnArchitectCatalogue(string[] keys, string[] assets, float[] scales) => ArchitectCatalogueArrived?.Invoke(keys, assets, scales);
 

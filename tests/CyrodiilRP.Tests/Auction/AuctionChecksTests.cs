@@ -98,5 +98,5 @@ public sealed class AuctionChecksTests
     }
 
     private static Phrase? Post(AuctionPostRequest request, ExchangeItem? item, int gold, int openLots) =>
-        AuctionChecks.CheckPost(request, item, gold, openLots, Settings, MaxPrice);
+        AuctionChecks.CheckPost(request, item, gold, openLots, Settings.MaxLots, Settings, MaxPrice);
 }

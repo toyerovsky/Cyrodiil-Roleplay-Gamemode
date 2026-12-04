@@ -63,7 +63,10 @@ public sealed class FactionViewsTests
         var card = FactionViews.BuildCard(_guild.Faction, _guild.Leader, Nobody);
 
         Assert.False(card.CanLeave);
-        Assert.Equal(Enum.GetValues<FactionPermission>(), card.Grantable);
+        FactionPermission[] adventurers = [FactionPermission.Invite, FactionPermission.Kick, FactionPermission.Ranks, FactionPermission.Build];
+        Assert.Equal(FactionCategory.Adventurers, card.Category);
+        Assert.Equal(adventurers, card.Offered);
+        Assert.Equal(adventurers, card.Grantable);
         Assert.All(card.Ranks, rank => Assert.True(rank.CanRename && rank.CanGive));
         Assert.False(card.Ranks[0].CanEdit);
         Assert.False(card.Members.Single(member => member.Self).CanRank);

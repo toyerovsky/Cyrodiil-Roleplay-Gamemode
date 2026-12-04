@@ -9,11 +9,13 @@ namespace CyrodiilRP.Server.Auction;
 // What the window shows of the house's rows, for the character reading it.
 internal static class AuctionViews
 {
-    public static AuctionView Build(AuctionWindow lists, AuctionQuery query, ExchangeHoldings held, long readerId, AuctionSettings settings, int maxPrice, DateTimeOffset now)
+    public static AuctionView Build(AuctionWindow lists, AuctionQuery query, ExchangeHoldings held, long readerId, AuctionTerms readerTerms,
+        AuctionSettings settings, int maxPrice, DateTimeOffset now)
     {
         AuctionLotView Show(AuctionLot lot) => Lot(lot, readerId, settings.BidStepPercent, now);
 
-        var terms = new AuctionTermsView(settings.ListingFeePercent, settings.CutPercent, settings.DurationHours, settings.MaxLots, maxPrice);
+        var terms = new AuctionTermsView(settings.ListingFeePercent, readerTerms.CutPercent, settings.DurationHours, readerTerms.MaxLots, maxPrice,
+            readerTerms.Tier, readerTerms.City);
         var items = held.Items.Select(item => new AuctionItemView(item.Stack.Key, item.Item.Name, item.Stack.IsUsed, item.Count)).ToArray();
         var browse = new AuctionPageView(query.Text, query.Category, query.Page, lists.Page.More, lists.Page.Lots.Select(Show).ToArray());
         var parcels = lists.Parcels.Select(parcel => new AuctionParcelView(parcel.Id, parcel.Reason, parcel.Gold, parcel.ItemName, parcel.Count,
@@ -34,7 +36,9 @@ internal static class AuctionViews
         lot.StartPrice is { } start ? AuctionRules.FindMinimumBid(start, lot.TopBid, stepPercent) : 0,
         (long)Math.Max(0, (lot.EndsAt - now).TotalMilliseconds),
         lot.SellerCharacterId == readerId,
-        lot.TopBidderCharacterId == readerId);
+        lot.TopBidderCharacterId == readerId,
+        lot.SellerTier,
+        lot.SellerCity);
 
     public static ExchangeStack ToStack(long form, float health, float charge) => new(new FormId((uint)form), health, charge);
 

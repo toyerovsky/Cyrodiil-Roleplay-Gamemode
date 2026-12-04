@@ -1,3 +1,4 @@
+import permitTexts from "../../locales/en/permit.json";
 import texts from "../../locales/en/specialization.json";
 import { fill } from "../shared/locale.js";
 
@@ -9,6 +10,9 @@ const HOUR_MS = 60 * 60 * SECOND_MS;
 const FIRST_PRICE = 0;
 const CHANGE_PRICE = 1000;
 const COOLDOWN_SECONDS = 60;
+// The server's permit and auction defaults: Mercantile 50 and 500 gold for the freelance permit, 3 lots at a 5% cut
+// without one, 10 at 3% with it.
+const PERMIT = { needed: 50, price: 500, freeLots: 3, freeCutPercent: 5, lots: 10, cutPercent: 3 };
 const CAPS = { trainedSkill: 60, limitedSkill: 30, trainedAttribute: 75, limitedAttribute: 50, unchosenSkill: 50 };
 
 // The server's specializations, as SpecializationRules has them.
@@ -26,12 +30,15 @@ const PROFILES = {
 
 // The mage's mentor for a character who has not chosen and carries 1,340 gold. #chosen: a Wizard since four days, 2,500
 // gold, so a change is allowed. #wait: an Alchemist since 15 s, so a change must wait 45 s more. #registrar: the Imperial
-// Registrar, who teaches every path, for a Knight.
+// Registrar, who teaches every path, for a Knight of Mercantile 55. #registrar-unskilled: the same Knight at Mercantile 31.
+// #registrar-holding: the Knight who carries the permit already.
 const SCENARIOS = {
   "": { path: "Mage", chosen: null, chosenHoursAgo: 0, gold: 1340 },
   chosen: { path: "Mage", chosen: "Wizard", chosenHoursAgo: 96, gold: 2500 },
   wait: { path: "Mage", chosen: "Alchemist", chosenHoursAgo: 15 / 3600, gold: 2500 },
-  registrar: { path: null, chosen: "Knight", chosenHoursAgo: 200, gold: 640 },
+  registrar: { path: null, chosen: "Knight", chosenHoursAgo: 200, gold: 640, mercantile: 55, holding: false },
+  "registrar-unskilled": { path: null, chosen: "Knight", chosenHoursAgo: 200, gold: 640, mercantile: 31, holding: false },
+  "registrar-holding": { path: null, chosen: "Knight", chosenHoursAgo: 200, gold: 640, mercantile: 55, holding: true },
 };
 
 const SKILLS = new Set(["Armorer", "Athletics", "Blade", "Block", "Blunt", "HandToHand", "HeavyArmor", "Alchemy", "Alteration", "Conjuration", "Destruction", "Illusion", "Mysticism", "Restoration", "Acrobatics", "LightArmor", "Marksman", "Mercantile", "Security", "Sneak", "Speechcraft"]);
@@ -56,15 +63,36 @@ export function pretendGame(readym) {
     price: character.chosen ? CHANGE_PRICE : FIRST_PRICE,
     nextChoiceAt: nextChoiceAt(),
     caps: CAPS,
+    permit: character.path ? null : { ...PERMIT, mercantile: character.mercantile, holding: character.holding },
   });
   const send = () => setTimeout(() => readym.emit("State", JSON.stringify(view())), ANSWER_MS);
   const name = (id) => texts[`specialization.name.${id.toLowerCase()}`];
   const answer = (key, values, chosen) =>
     setTimeout(() => readym.emit("Answer", fill(texts[`specialization.${key}`], values), chosen), ANSWER_MS);
 
+  const say = (key, values, done) =>
+    setTimeout(() => readym.emit("Answer", fill(permitTexts[`permit.${key}`], values), done), ANSWER_MS);
+
+  // As Mentors.OnPermitBought: the craft first, then one carried, then the gold.
+  function buyPermit() {
+    if (character.mercantile < PERMIT.needed) say("need_mercantile", { needed: PERMIT.needed, have: character.mercantile }, false);
+    else if (character.holding) say("have_one", {}, false);
+    else if (character.gold < PERMIT.price) say("poor", { price: PERMIT.price, gold: character.gold }, false);
+    else {
+      character.gold -= PERMIT.price;
+      character.holding = true;
+      say("bought", { price: PERMIT.price }, true);
+      send();
+    }
+  }
+
   readym.onSend((message, args) => {
     if (message === "MentorReady") send();
     if (message === "MentorClose") setTimeout(() => readym.emit("Closed"), 0);
+    if (message === "MentorBuyPermit") {
+      buyPermit();
+      return;
+    }
     if (message !== "MentorChoose") return;
 
     const [id] = args;

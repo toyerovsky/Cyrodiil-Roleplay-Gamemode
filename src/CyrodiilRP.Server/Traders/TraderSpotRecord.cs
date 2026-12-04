@@ -25,7 +25,7 @@ internal sealed class TraderSpotRecord(long id, string shop, string area, string
 
     // The cell the trader is made in. Outside, the cell of the spot's position, not the stored one: a spot placed before
     // the game caught up with a far teleport stored the cell the staff member had left.
-    public FullCellId Home { get; } = new(new AreaId(area),
+    public FullCellId Home { get; } = new(FullAreaId.InMain(new AreaId(area)),
         cell == OblivionCellIds.InteriorCellIdName ? OblivionCellIds.Interior : GameSpace.ToExteriorCell(position));
 
     public uint NpcRefId { get; set; }

@@ -507,6 +507,16 @@ internal sealed partial class ArchitectOverlay(
     [ReceiveFromCef]
     private void OnArchitectRemovePlot(BrowserHandle browser, long plot) => rpc.SendArchitectRemovePlot(plot);
 
+    // The owner's panel: a player let build by their number, a builder stopped by their character id, the faction share.
+    [ReceiveFromCef]
+    private void OnArchitectInviteBuilder(BrowserHandle browser, int player) => rpc.SendArchitectInviteBuilder(player);
+
+    [ReceiveFromCef]
+    private void OnArchitectRemoveBuilder(BrowserHandle browser, long character) => rpc.SendArchitectRemoveBuilder(character);
+
+    [ReceiveFromCef]
+    private void OnArchitectShareWithFaction(BrowserHandle browser, bool shared) => rpc.SendArchitectShareWithFaction(shared);
+
     [ReceiveFromCef]
     private void OnArchitectCopy(BrowserHandle browser) => world.Copy();
 

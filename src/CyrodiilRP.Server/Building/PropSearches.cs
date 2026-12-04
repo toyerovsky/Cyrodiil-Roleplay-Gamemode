@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CyrodiilRP.Server.Infrastructure;
 using CyrodiilRP.Server.Network;
 using CyrodiilRP.Server.Players;
 using Microsoft.Extensions.Logging;
@@ -10,8 +11,10 @@ namespace CyrodiilRP.Server.Building;
 // The architect page's search of the asset catalog's props. A page of what it found goes to the page, and each prop's
 // key and asset to the game, which places it as any piece of the drawer.
 [Service]
-internal sealed partial class PropSearches(RpcHandlers rpc, OnlinePlayers online, Architects architects, Plots plots, ILogger logger)
+internal sealed partial class PropSearches(RpcHandlers rpc, OnlinePlayers online, Architects architects, Plots plots, Fire fire, ILogger logger)
 {
+    private const string SearchJob = "building.search_props";
+
     private void Start() => rpc.ArchitectSearchAsked += OnSearch;
 
     private void OnSearch(PlayerId id, string json)
@@ -37,10 +40,18 @@ internal sealed partial class PropSearches(RpcHandlers rpc, OnlinePlayers online
             return;
         }
 
-        var page = catalog.Index.Find(new PropQuery(asked.Text, asked.Kind, asked.Size, asked.First, presets));
-        var views = page.Props.Select(prop => new ArchitectPropView(prop.Piece.Key, prop.Name, prop.EditorId, PropIndex.KindOf(prop.Type),
-            [(int)prop.Size.X, (int)prop.Size.Y, (int)prop.Size.Z], prop.Placements, CatalogPropRegistry.Site + prop.Picture, prop.Description)).ToList();
-        Send(player, new ArchitectFoundView(asked.Ask, Ready: true, page.Total, page.First, views), page.Props.Select(prop => prop.Piece).ToList());
+        // The index is read only once built, and a search of all 8,000 props takes some milliseconds: off the update thread
+        var query = new PropQuery(asked.Text, asked.Kind, asked.Size, asked.First, presets);
+        fire.Run(SearchJob, async () =>
+        {
+            var page = await Task.Run(() => catalog.Index.Find(query));
+            if (!player.IsLive)
+                return;
+
+            var views = page.Props.Select(prop => new ArchitectPropView(prop.Piece.Key, prop.Name, prop.EditorId, PropIndex.KindOf(prop.Type),
+                [(int)prop.Size.X, (int)prop.Size.Y, (int)prop.Size.Z], prop.Placements, CatalogPropRegistry.Site + prop.Picture, prop.Description)).ToList();
+            Send(player, new ArchitectFoundView(asked.Ask, Ready: true, page.Total, page.First, views), page.Props.Select(prop => prop.Piece).ToList());
+        });
     }
 
     private void Send(OnlinePlayer player, ArchitectFoundView view, List<Piece> pieces) =>

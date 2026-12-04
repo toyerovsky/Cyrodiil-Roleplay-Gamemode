@@ -14,7 +14,9 @@ const MAGES = [
   { id: "Illusionist", path: "Mage", mastered: ["Illusion"], trained: ["Sneak"], majors: ["Illusion", "Sneak"] },
 ];
 
-const state = ({ path = "Mage", chosen = null, gold = 1340, price = 0, nextChoiceAt = null, offered = MAGES } = {}) =>
+const PERMIT = { mercantile: 55, needed: 50, price: 500, holding: false, freeLots: 3, freeCutPercent: 5, lots: 10, cutPercent: 3 };
+
+const state = ({ path = "Mage", chosen = null, gold = 1340, price = 0, nextChoiceAt = null, offered = MAGES, permit = null } = {}) =>
   JSON.stringify({
     path,
     offered: offered.map((each) => ({ ...each, chosen: each.id === chosen })),
@@ -23,6 +25,7 @@ const state = ({ path = "Mage", chosen = null, gold = 1340, price = 0, nextChoic
     price,
     nextChoiceAt,
     caps: CAPS,
+    permit,
   });
 
 describe("the mentor's window", () => {
@@ -174,5 +177,74 @@ describe("the mentor's window", () => {
     expect(game.readSent("MentorClose")).toEqual([[]]);
     await game.emit("Closed");
     expect(page.find(".mentor").exists()).toBe(false);
+  });
+
+  describe("the registrar's trade permit", () => {
+    const registrar = (permit = {}, gold = 640) => state({ path: null, chosen: "Knight", gold, permit: { ...PERMIT, ...permit } });
+    const buy = () => page.find('[data-action="buy-permit"]');
+    const openPermit = async () => {
+      await page.find('[role="tab"][data-tab="permit"]').trigger("click");
+    };
+
+    it("shows no tabs at a mentor, who sells no permit", async () => {
+      await game.emit("State", state());
+      expect(page.find('[role="tablist"]').exists()).toBe(false);
+      expect(buy().exists()).toBe(false);
+    });
+
+    it("opens on the specializations and lists the permit's terms on its own tab", async () => {
+      await game.emit("State", registrar());
+      expect(page.findAll('[role="tab"]').map((each) => each.text())).toEqual(["Specializations", "Trade permit"]);
+      expect(page.find("[data-specialization]").exists()).toBe(true);
+
+      await openPermit();
+      expect(page.find('[data-tab-panel="permit"] .mentor__name').text()).toBe("Imperial Trade Permit");
+      expect(readSum("mercantile")).toBe("55 of 50");
+      expect(readSum("price")).toBe("500 gold");
+      expect(page.find('[data-term="free"]').text()).toBe("Without a permit3 lots at a 5% cut");
+      expect(page.find('[data-term="freelance"]').text()).toBe("With the permit10 lots at a 3% cut");
+      expect(page.find('[data-note="void"]').text()).toBe(
+        "The permit is void upon forgetting your craft, enforced by regular checks by the Imperial office.",
+      );
+      expect(page.find(".rp-seal--freelance").exists()).toBe(true);
+    });
+
+    it("buys the permit and shows it carried once the registrar answers", async () => {
+      await game.emit("State", registrar());
+      await openPermit();
+      expect(buy().text()).toBe("Buy for 500 gold");
+      await buy().trigger("click");
+      expect(game.readSent("MentorBuyPermit")).toEqual([[]]);
+      expect(buy().element.disabled).toBe(true);
+      expect(page.find(".mentor__status").text()).toBe("The registrar writes out your permit...");
+
+      await game.emit("Answer", "The Imperial office grants you a freelance trade permit for 500 gold.", true);
+      await game.emit("State", registrar({ holding: true }, 140));
+      expect(page.find(".mentor__status--done").exists()).toBe(true);
+      expect(buy().text()).toBe("You carry one");
+      expect(buy().element.disabled).toBe(true);
+    });
+
+    it("holds the purchase for a craft below the line or a purse too light", async () => {
+      await game.emit("State", registrar({ mercantile: 31 }));
+      await openPermit();
+      expect(buy().text()).toBe("Mercantile too low");
+      expect(buy().element.disabled).toBe(true);
+
+      await game.emit("State", registrar({}, 499));
+      expect(buy().text()).toBe("Not enough gold");
+      await buy().trigger("click");
+      expect(game.readSent("MentorBuyPermit")).toEqual([]);
+    });
+
+    it("turns the tabs with Q and E from anywhere in the window", async () => {
+      await game.emit("State", registrar());
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "e", code: "KeyE" }));
+      await page.vm.$nextTick();
+      expect(buy().exists()).toBe(true);
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "q", code: "KeyQ" }));
+      await page.vm.$nextTick();
+      expect(page.find("[data-specialization]").exists()).toBe(true);
+    });
   });
 });

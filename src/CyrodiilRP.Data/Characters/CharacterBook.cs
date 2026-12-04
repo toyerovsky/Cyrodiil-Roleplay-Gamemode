@@ -27,6 +27,20 @@ public static class CharacterBook
     }
 
     // Whatever its letter case.
+    // By the full name, whatever its letter case and the spaces round it. Null for none.
+    public static Task<CharacterName?> FindByNameAsync(CyrodiilContext db, string fullName, CancellationToken ct)
+    {
+        var key = string.Join(' ', fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();
+        return db.Characters.AsNoTracking().Where(c => c.NameKey == key)
+            .Select(c => new CharacterName(c.Id, c.FirstName + " " + c.LastName)).FirstOrDefaultAsync(ct);
+    }
+
+    public static Task<CharacterName?> FindByIdAsync(CyrodiilContext db, long id, CancellationToken ct) =>
+        db.Characters.AsNoTracking().Where(c => c.Id == id).Select(c => new CharacterName(c.Id, c.FirstName + " " + c.LastName)).FirstOrDefaultAsync(ct);
+
+    public static Task<List<CharacterName>> ListNamesAsync(CyrodiilContext db, IReadOnlyCollection<long> ids, CancellationToken ct) =>
+        db.Characters.AsNoTracking().Where(c => ids.Contains(c.Id)).Select(c => new CharacterName(c.Id, c.FirstName + " " + c.LastName)).ToListAsync(ct);
+
     public static Task<bool> IsNameTakenAsync(CyrodiilContext db, string firstName, string lastName, CancellationToken ct)
     {
         var key = Character.MakeNameKey(firstName, lastName);

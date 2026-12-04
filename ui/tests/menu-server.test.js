@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import texts from "../../locales/en/ui.menu.json";
 import { PERMISSIONS } from "../menu/faction.js";
+import { MERCHANT_CITIES } from "../shared/cities.js";
+import { CATEGORIES } from "../shared/factions.js";
 import { KEYS, TABS } from "../menu/tabs.js";
 
 const SRC = fileURLToPath(new URL("../../src/", import.meta.url));
@@ -40,6 +42,18 @@ describe("the menu and the server", () => {
     expect(permissions.length).toBeGreaterThan(0);
     expect(PERMISSIONS).toEqual(permissions);
     expect(PERMISSIONS.filter((permission) => !texts[`ui.menu.faction.perm.${permission}`])).toEqual([]);
+  });
+
+  it("knows every city a merchant guild is chartered in, as the server names them", () => {
+    const enumBody = read("CyrodiilRP.Data/Entities/MerchantCity.cs").match(/enum MerchantCity\s*\{([^}]*)\}/)[1];
+    const cities = [...enumBody.matchAll(/^\s*(\w+),/gm)].map(([, name]) => name).filter((name) => name !== "None");
+    expect(MERCHANT_CITIES).toEqual(cities);
+  });
+
+  it("knows every kind of faction, as the server names them, each named on the page", () => {
+    const enumBody = read("CyrodiilRP.Data/Entities/FactionCategory.cs").match(/enum FactionCategory\s*\{([^}]*)\}/)[1];
+    expect(CATEGORIES).toEqual([...enumBody.matchAll(/^\s*(\w+),/gm)].map(([, name]) => name));
+    expect(CATEGORIES.filter((each) => !texts[`ui.menu.faction.category.${each}`] || !texts[`ui.menu.faction.category_about.${each}`])).toEqual([]);
   });
 
   it("names every heading the server files commands under", () => {

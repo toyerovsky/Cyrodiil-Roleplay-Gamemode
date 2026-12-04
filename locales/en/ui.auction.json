@@ -88,5 +88,19 @@
   "ui.auction.reason.Refund": "Your bid back",
   "ui.auction.waiting": "The auctioneer writes it down...",
   "ui.auction.hint": "Q and E turn the tabs from the tab list. Esc leaves.",
-  "ui.auction.close": "Leave"
+  "ui.auction.close": "Leave",
+  "ui.auction.seal.free": "No trade permit",
+  "ui.auction.seal.freelance": "Imperial trade permit",
+  "ui.auction.seal.guild": "Merchant guild of {city}",
+  "ui.auction.sold_under": "Sold under: {seal}",
+  "ui.auction.standing": "{seal}: up to {lots} lots, the house keeps {cut}% of a sale.",
+  "ui.auction.standing_free": "The Imperial Registrar grants a trade permit to a skilled merchant, and a chartered merchant guild to its members.",
+  "ui.auction.city.ImperialCity": "the Imperial City",
+  "ui.auction.city.Anvil": "Anvil",
+  "ui.auction.city.Bravil": "Bravil",
+  "ui.auction.city.Bruma": "Bruma",
+  "ui.auction.city.Cheydinhal": "Cheydinhal",
+  "ui.auction.city.Chorrol": "Chorrol",
+  "ui.auction.city.Leyawiin": "Leyawiin",
+  "ui.auction.city.Skingrad": "Skingrad"
 }

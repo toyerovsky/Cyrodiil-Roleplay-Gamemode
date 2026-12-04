@@ -12,5 +12,9 @@
   "feeding.err.not_carried": "You have none of that left.",
   "feeding.err.water": "Water only from a lake or river, for yourself.",
   "feeding.err.too_far": "{name} is too far away.",
-  "feeding.err.other": "{name} could not be fed."
+  "feeding.err.other": "{name} could not be fed.",
+  "feeding.drink.option": "Drink water",
+  "feeding.drink.still": "You are still drinking.",
+  "feeding.drink.no_water": "There is no water here to drink.",
+  "feeding.drink.failed": "You could not drink."
 }

@@ -4,7 +4,7 @@ namespace Roleplay.HungerAndThirst.Tests;
 
 public class MealRefusalTests
 {
-    // Every refusal a mod may get back has the mod's own words, so the satchel never shows an empty line.
+    // Every refusal a mod may get back has the mod's own words, so a refusal never shows as an empty line.
     [Fact]
     public void Every_refusal_has_words()
     {

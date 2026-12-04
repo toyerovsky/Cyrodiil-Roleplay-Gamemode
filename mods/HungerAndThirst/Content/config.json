@@ -71,15 +71,18 @@
   "healthFloor": 10,
 
   // Food and drink used from the game's own inventory menu fills the meters too. The player's game reports those
-  // meals, so a modified client could report meals it never had: false leaves eating to the satchel, where the server
-  // takes the item itself.
+  // meals, so a modified client could report meals it never had. false counts only the meals the server serves itself
+  // (a sip of water from the G wheel, feeding from the H wheel), where it takes the item itself.
   "countInventoryMeals": true,
 
-  // Seconds between two meals or sips from the satchel.
+  // Seconds between two meals or sips the server serves (the wheels).
   "consumeCooldownSeconds": 1.5,
 
   // One sip from a lake or river, while swimming.
   "waterHydration": 150,
+
+  // One bottle of water (the custom item hunger.water, sold by traders), drunk from the inventory.
+  "bottledWaterHydration": 250,
 
   // How near another player must stand to be fed, in game units (about a centimetre each).
   "feedRange": 300,

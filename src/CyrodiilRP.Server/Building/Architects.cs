@@ -5,6 +5,7 @@ using CyrodiilRP.Common.Building;
 using CyrodiilRP.Data;
 using CyrodiilRP.Data.Staff;
 using CyrodiilRP.Server.Chat;
+using CyrodiilRP.Server.Faction;
 using CyrodiilRP.Server.Infrastructure;
 using CyrodiilRP.Server.Localization;
 using CyrodiilRP.Server.Network;
@@ -18,7 +19,8 @@ namespace CyrodiilRP.Server.Building;
 
 // Architect mode: the staff choose a plot or mark a new one, and place, move and remove pieces on it, from the architect
 // page over the game. Every change the game sends is checked here as the page checked it, and written before it is
-// shown. The mode closes off duty, out of the world, a walk away from the plot, or with the plot.
+// shown. The staff on duty build on every plot and mark them, a player on the plots PlotAccess lets them. The mode closes
+// when that no longer holds, out of the world, a walk away from the plot, or with the plot.
 [Service]
 internal sealed partial class Architects(
     RpcHandlers rpc,
@@ -28,6 +30,9 @@ internal sealed partial class Architects(
     BuildingReferences references,
     RpChat chat,
     StaffRoles roles,
+    PlotAccess access,
+    PlotSharing sharing,
+    Factions factions,
     PlotRemovals removals,
     Audit audit,
     Timers timers,
@@ -108,9 +113,14 @@ internal sealed partial class Architects(
         rpc.ArchitectPlotRemoveAsked += OnPlotRemoveAsked;
         rpc.ArchitectNewPlotAsked += OnNewPlotAsked;
         rpc.ArchitectUndoAsked += OnUndoAsked;
+        rpc.ArchitectInviteAsked += OnInviteAsked;
+        rpc.ArchitectBuilderRemoveAsked += OnBuilderRemoveAsked;
+        rpc.ArchitectShareAsked += OnShareAsked;
+        sharing.Changed += OnSharingChanged;
         online.Left += player => _open.Remove(player);
         plots.PlotRemoved += OnPlotRemoved;
-        plots.AreaChanged += OnAreaChanged;
+        plots.PlotsChanged += OnPlotsChanged;
+        plots.PiecesChanged += OnPiecesChanged;
         timers.RunEvery(WatchJob, BuildingRules.LookEvery, Watch);
     }
 
@@ -133,7 +143,7 @@ internal sealed partial class Architects(
         }
 
         var yaw = rotation.Y;
-        if (Refuse(plot, piece, position, yaw) is { } refusal)
+        if ((Refuse(plot, piece, position, yaw) ?? RefuseMore(player, plot, 1)) is { } refusal)
         {
             Answer(player, refusal, done: false);
             return;
@@ -255,8 +265,9 @@ internal sealed partial class Architects(
                 return;
             }
 
-            if (placed.RefId != 0 && !references.Delete(placed.RefId))
-                logger.LogWarning("[CyrodiilRP] Piece #{Piece} is gone, but its game object {RefId:X} was not in the world to take away.", placed.Id, placed.RefId);
+            // One whose cell is not loaded goes once it is
+            if (placed.RefId != 0)
+                references.Delete(placed.RefId);
 
             audit.Log(RemoveAction, player.Ref, null,
                 new PieceDetails(placed.Id, plot.Id, piece.Key, placed.Position.X, placed.Position.Y, placed.Position.Z, placed.Rotation.Y));
@@ -379,10 +390,7 @@ internal sealed partial class Architects(
             }
 
             foreach (var placed in taken.Where(placed => placed.RefId != 0))
-            {
-                if (!references.Delete(placed.RefId))
-                    logger.LogWarning("[CyrodiilRP] Piece #{Piece} is gone, but its game object {RefId:X} was not in the world to take away.", placed.Id, placed.RefId);
-            }
+                references.Delete(placed.RefId);
 
             audit.Log(RemoveGroupAction, player.Ref, null, new GroupDetails(plot.Id, taken.Select(placed => placed.Id).ToList()));
             _changes.Record(player.Ref, taken.Select((placed, index) => new ArchitectChange(ArchitectChangeKind.Removed, plot.Id, placed.Id, keys[index].Key,
@@ -558,6 +566,12 @@ internal sealed partial class Architects(
             return;
         }
 
+        if (RefuseMore(player, plot, parts.Count - 1) is { } full)
+        {
+            Answer(player, full, done: false);
+            return;
+        }
+
         fire.Run(BreakAction, async () =>
         {
             IReadOnlyList<PlotObjectRecord>? made;
@@ -662,6 +676,12 @@ internal sealed partial class Architects(
             }
 
             pieces.Add(piece);
+        }
+
+        if (kind == ArchitectChangeKind.Removed && RefuseMore(player, plot, step.Count) is { } full)
+        {
+            Answer(player, full, done: false);
+            return;
         }
 
         var made = new List<uint>();
@@ -778,8 +798,8 @@ internal sealed partial class Architects(
         if (!TryFindOnPlot(pieceId, plot, out var placed, out var piece) || !await plots.RemoveObjectAsync(plot, placed))
             return false;
 
-        if (placed.RefId != 0 && !references.Delete(placed.RefId))
-            logger.LogWarning("[CyrodiilRP] Piece #{Piece} is gone, but its game object {RefId:X} was not in the world to take away.", placed.Id, placed.RefId);
+        if (placed.RefId != 0)
+            references.Delete(placed.RefId);
         audit.Log(RemoveAction, player.Ref, null,
             new PieceDetails(placed.Id, plot.Id, piece.Key, placed.Position.X, placed.Position.Y, placed.Position.Z, placed.Rotation.Y));
         return true;
@@ -806,6 +826,12 @@ internal sealed partial class Architects(
     {
         if (!TryFindBuilding(id, out var player, out var plot))
             return;
+
+        if (!access.IsStaff(player))
+        {
+            Answer(player, BuildingText.NotYours, done: false);
+            return;
+        }
 
         if (!ArchitectRules.TryReadSpot(spot, out var sign, out var yaw))
         {
@@ -851,12 +877,6 @@ internal sealed partial class Architects(
         if (!online.TryGet(id, out var player) || !_open.ContainsKey(player))
             return;
 
-        if (!roles.Allows(player, StaffPermissions.Build))
-        {
-            Answer(player, BuildingText.NotYours, done: false);
-            return;
-        }
-
         if (plotId == 0)
         {
             _open[player] = new ArchitectSession(ArchitectTool.Choose, 0);
@@ -867,6 +887,12 @@ internal sealed partial class Architects(
         if (!plots.TryFindPlot(plotId, out var plot))
         {
             Answer(player, BuildingText.PlotGone(plotId), done: false);
+            return;
+        }
+
+        if (!access.MayBuild(player, plot))
+        {
+            Answer(player, BuildingText.NotYours, done: false);
             return;
         }
 
@@ -896,15 +922,14 @@ internal sealed partial class Architects(
         SendState(player);
     }
 
-    // The list of plots to choose from follows the plots of the area.
-    private void OnAreaChanged(AreaId area)
+    // The list of plots to choose from follows the plots of the area, and a plot built on follows its own changes.
+    private void OnPlotsChanged(AreaId area)
     {
         foreach (var (player, session) in _open.ToList())
         {
-            // Building, another architect's change on the same plot comes too: the list of its pieces follows
             var watches = session.Tool switch
             {
-                ArchitectTool.Choose => proximity.TryLocate(player.Id, out var at, out _) && at == area,
+                ArchitectTool.Choose => IsIn(player, area),
                 ArchitectTool.Build => plots.TryFindPlot(session.PlotId, out var plot) && plot.AreaId == area,
                 ArchitectTool.Mark => false,
             };
@@ -912,6 +937,25 @@ internal sealed partial class Architects(
                 SendState(player);
         }
     }
+
+    // Another architect's change on the same plot comes too, and the count of the plots to choose from: never a change on
+    // a plot elsewhere.
+    private void OnPiecesChanged(PiecesChange change)
+    {
+        foreach (var (player, session) in _open.ToList())
+        {
+            var watches = session.Tool switch
+            {
+                ArchitectTool.Choose => IsIn(player, change.Plot.AreaId),
+                ArchitectTool.Build => session.PlotId == change.Plot.Id,
+                ArchitectTool.Mark => false,
+            };
+            if (watches)
+                SendState(player);
+        }
+    }
+
+    private bool IsIn(OnlinePlayer player, AreaId area) => proximity.TryLocate(player.Id, out var at, out _) && at == area;
 
     private static float DistanceTo(PlotRecord plot, Vector3 position) =>
         new Vector2(position.X - Math.Clamp(position.X, plot.Box.MinX, plot.Box.MaxX),
@@ -978,15 +1022,11 @@ internal sealed partial class Architects(
         }
     }
 
+    // Marking is the staff's on duty. Choosing is anyone's, as the list holds only the plots they may build on, and building
+    // on a plot is the staff's on duty or the player's PlotAccess lets.
     private Phrase? CheckSession(OnlinePlayer player, ArchitectSession session)
     {
-        var allowed = session.Tool switch
-        {
-            ArchitectTool.Choose => StaffPermissions.Build,
-            ArchitectTool.Mark => StaffPermissions.Plot,
-            ArchitectTool.Build => StaffPermissions.Build,
-        };
-        if (player.DutySince is null || !roles.Allows(player, allowed))
+        if (session.Tool == ArchitectTool.Mark && (player.DutySince is null || !roles.Allows(player, StaffPermissions.Plot)))
             return BuildingText.ClosedOffDuty;
 
         if (!proximity.TryLocate(player.Id, out var area, out var position))
@@ -998,7 +1038,62 @@ internal sealed partial class Architects(
         if (!plots.TryFindPlot(session.PlotId, out var plot))
             return BuildingText.ClosedGone;
 
+        if (!access.MayBuild(player, plot))
+            return roles.Allows(player, StaffPermissions.Build) && player.DutySince is null ? BuildingText.ClosedOffDuty : BuildingText.ClosedNotAllowed;
+
         return area == plot.AreaId && DistanceTo(plot, position) <= BuildingRules.WalkAway ? null : BuildingText.ClosedFar(BuildingRules.WalkAwayMetres);
+    }
+
+    // Null when the pieces may come: the server's pieces all told under its most, and a player's plot under its own most
+    // unless the staff on duty build there.
+    private Phrase? RefuseMore(OnlinePlayer player, PlotRecord plot, int adding)
+    {
+        var settings = plots.Settings;
+        if (adding <= 0)
+            return null;
+
+        if (plots.CountAll + adding > settings.MostPiecesOnServer)
+            return BuildingText.ServerFull(settings.MostPiecesOnServer);
+
+        return !access.IsStaff(player) && plots.CountOn(plot.Id) + adding > settings.MostPiecesOnPlayerPlot
+            ? BuildingText.PlotFull(settings.MostPiecesOnPlayerPlot)
+            : null;
+    }
+
+    private void OnInviteAsked(PlayerId id, int number)
+    {
+        if (!TryFindBuilding(id, out var player, out var plot))
+            return;
+
+        if (number is < 0 or > ushort.MaxValue || !online.TryFind((ushort)number, out var target))
+        {
+            Answer(player, BuildingText.BuilderNotHere(number), done: false);
+            return;
+        }
+
+        sharing.Invite(player, plot, target, (text, done) => Answer(player, text, done));
+    }
+
+    private void OnBuilderRemoveAsked(PlayerId id, long characterId)
+    {
+        if (TryFindBuilding(id, out var player, out var plot))
+            sharing.Remove(player, plot, characterId, (text, done) => Answer(player, text, done));
+    }
+
+    private void OnShareAsked(PlayerId id, bool shared)
+    {
+        if (TryFindBuilding(id, out var player, out var plot))
+            sharing.Share(player, plot, shared, (text, done) => Answer(player, text, done));
+    }
+
+    // Who builds on the plot shows anew to everyone building on it, and one who may no longer is let go at the next look.
+    private void OnSharingChanged(PlotRecord plot)
+    {
+        foreach (var (player, session) in _open.ToList())
+        {
+            if (session.Tool == ArchitectTool.Build && session.PlotId == plot.Id)
+                SendState(player);
+        }
     }
 
     // False once the mode closed, was never opened or marks a plot. One that no longer holds is closed here.
@@ -1062,13 +1157,20 @@ internal sealed partial class Architects(
 
         var settings = plots.Settings;
         ArchitectPlotView? plotView = null;
+        var staff = access.IsStaff(player);
         if (session.Tool == ArchitectTool.Build && plots.TryFindPlot(session.PlotId, out var plot))
+        {
+            var owner = access.IsOwner(player, plot);
             plotView = new ArchitectPlotView(plot.Id, plot.Kind, plot.Box.Width, plot.Box.Depth, (int)MathF.Round(plot.Box.Height / CentimetresPerMetre),
-                plot.Price, plot.WeeklyTax, plots.CountOn(plot.Id));
+                plot.Price, plot.WeeklyTax, plots.CountOn(plot.Id), staff ? 0 : settings.MostPiecesOnPlayerPlot, owner,
+                owner ? plots.ListBuilders(plot.Id).Select(builder => new ArchitectBuilderView(builder.CharacterId, builder.Name)).ToList() : [],
+                plot.SharedWithFaction, owner && factions.FindOf(player) is not null);
+        }
 
         var choices = session.Tool == ArchitectTool.Choose ? ListChoices(player) : [];
         var view = new ArchitectView(
             session.Tool,
+            staff,
             plotView,
             choices,
             settings.Kits.Select(kit => new ArchitectKitView(kit.Key, kit.Name)).ToList(),
@@ -1092,7 +1194,7 @@ internal sealed partial class Architects(
             return [];
 
         return plots.ListIn(area)
-            .Where(plot => DistanceTo(plot, position) <= BuildingRules.WalkAway)
+            .Where(plot => DistanceTo(plot, position) <= BuildingRules.WalkAway && access.MayBuild(player, plot))
             .OrderBy(plot => DistanceTo(plot, position))
             .Select(plot => new ArchitectPlotChoice(plot.Id, plot.Kind, plot.Box.Width, plot.Box.Depth, plots.CountOn(plot.Id),
                 (int)MathF.Round(DistanceTo(plot, position) / CentimetresPerMetre)))

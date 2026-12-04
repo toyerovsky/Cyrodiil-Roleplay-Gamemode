@@ -33,10 +33,10 @@ its network id, which `ICustomItems.TryFind` turns back into the key.
 
 | Way | How | Trust |
 |---|---|---|
-| **The satchel** | the client asks, the server checks the item is a known food and carried, takes one out of the inventory itself, then feeds; a cooldown between meals | fully server-authoritative |
+| **`MealEvent`** | a sip of water from the G wheel, feeding another player from the H wheel, or any mod through `ISustenance`/`ILocalSustenance`: the server checks the item is a known food and carried, takes one out of the inventory itself, then feeds; a cooldown between meals | fully server-authoritative |
 | **The game's inventory menu** | the game's own `DrinkPotion` and `EatIngredient` raise the SDK's `PlayerConsumeEvent` (the character, the item's form id, `Eat` or `Drink`), a networked event the eater's client sends; `SustenanceService.OnPlayerConsume` feeds by the same food table, for the sender's own character only, with no cooldown since the game used the item already; a custom item is found by its key among the custom foods | the client reports it, so a modified client could report meals it never had; `countInventoryMeals: false` turns this way off |
 
-The two never count one meal twice: a satchel meal is the server taking the item, which does not go through the
+The two never count one meal twice: a `MealEvent` meal is the server taking the item, which does not go through the
 game's `DrinkPotion` or `EatIngredient`. Statuses applied as potions (`directApply`) raise no event either.
 
 Rejected along the way: diffing the player's inventory on the server and taking a missing apple as eaten (cannot
@@ -85,8 +85,9 @@ CEF bars without touching the server.
 - The bars hide in the game's menus, which are told apart by the game's mouse cursor: it is up exactly while one
   of them is (inventory, containers, barter, map, pause, wait, and the dialogue menu). See "Found in game".
 - Warnings in the game's own HUD message when a meter crosses "hungry", "starving", "thirsty" and "parched".
-- The satchel: Alt+H opens a keyboard menu that lists what you carry that can be eaten or drunk, with what each one
-  gives. Up and Down to pick, Enter to use, Esc or Alt+H to close. "Drink from the water" shows up while swimming.
+- Eating and drinking from the game's own inventory. The satchel (Alt+H) of the first versions is gone: the consume
+  event and custom items made it unneeded. Water is a custom item (`hunger.water`) sold by traders, and while
+  swimming CyrodiilRP's G wheel offers a sip.
 
 ## Out of scope for 0.1
 
@@ -111,13 +112,14 @@ CEF bars without touching the server.
 | Server | `SustenanceService` | per-player meters, decay tick, tier statuses (`IStatuses`), feeding, connect and disconnect (`IServerEvents`) |
 | Server | `SustenanceRpcHandlers` | validates requests, answers the sender; `SustenanceRpcWiring` sends meters and rates |
 | Client | `SustenanceClientRpc` | server messages as events |
-| Client | `SustenanceState` | local countdown, optimistic meals, what the satchel holds, hello to the server |
-| Client | `SustenancePage` | the two CEF viewports (bars, satchel), Alt+H, and when the bars step aside |
+| Client | `SustenanceState` | local countdown, optimistic meals, what the player carries, hello to the server |
+| Client | `SustenancePage` | the CEF viewport of the bars, and when they step aside |
+| Client | `MealNotices` | the game's own HUD message for a meal the player had, gave or got, or was refused |
 | Client | `SustenanceWarnings` | threshold messages in the game HUD |
 
 ## Checked against the SDK source
 
-- Taking the item: the satchel uses `Inventories.TryTake(character.As<Equipment>(), stack)`, the same call the SDK's
+- Taking the item: a `MealEvent` meal uses `Inventories.TryTake(character.As<Equipment>(), stack)`, the same call the SDK's
   own `ItemTransfers` uses for drops, and selling adds gold to a player's inventory the same way. Server writes to a
   player's inventory are how the SDK itself works.
 - Health and fatigue: the SDK test mod (`ImmortalPlayers`) writes `main.Hp` on the server for players.
@@ -161,7 +163,8 @@ CEF bars without touching the server.
 
 ## To check in game
 
-1. Eat from the satchel: the item leaves the game inventory and does not come back on the next inventory report.
+1. Drink water from the G wheel while swimming, and feed someone from the H wheel: the item leaves the giver's
+   inventory and does not come back on the next inventory report.
    Eat an apple and drink an ale from the game's inventory menu: the bars go up once each, the relay logs
    "had ... from the inventory", and a healing potion moves nothing.
 2. Each tier's effects show in the active effects under its name, come off when eating moves the meter up a tier,
@@ -170,5 +173,4 @@ CEF bars without touching the server.
    still lets them move. Damage Health stops near 10 health.
 3. `CharacterStateFlags.IsSwimming` and `PlayerActivity.InCombat` reach the server for players (faster decay,
    drinking from water).
-4. The CEF overlay stays click-through and takes no keys while the satchel is closed.
-5. Alt+H does not clash with another bind on our server.
+4. The CEF overlay stays click-through and takes no keys.

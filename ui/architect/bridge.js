@@ -58,6 +58,10 @@ export function createBridge(readym) {
     setGizmoSpace: (space) => readym.sendArchitectSetGizmoSpace(space),
     // The gizmo's arrows move the picked pieces, its rings (Turn) turn them round an axis.
     setGizmoTool: (tool) => readym.sendArchitectSetGizmoTool(tool),
+    // The owner of the plot: who builds on it with them, by a player's number, a builder's character id, and their faction.
+    inviteBuilder: (number) => readym.sendArchitectInviteBuilder(number),
+    removeBuilder: (character) => readym.sendArchitectRemoveBuilder(character),
+    shareWithFaction: (shared) => readym.sendArchitectShareWithFaction(shared),
     point: (x, y) => readym.sendArchitectPoint(x, y),
     drop: (x, y) => readym.sendArchitectDrop(x, y),
     cancel: () => readym.sendArchitectCancel(),

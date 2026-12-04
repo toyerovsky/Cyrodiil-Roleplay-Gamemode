@@ -119,7 +119,8 @@ const PROPS = Array.from({ length: PROP_PAGE + 12 }, (_, index) => {
 const say = (key, args = {}) => (typeof building[key] === "object" ? building[key].other : building[key]).replace(/\{(\w+)\}/g, (match, name) => (name in args ? String(args[name]) : match));
 
 // #house: the town house on the plot is picked. #choose: /abuild off a plot, the plots near to choose from. #far: none near. #picked: the table on the plot is picked. #mark: the staff mark a new plot. #marked: one is marked, its form open.
-// #player: B gave the player their own view. #polish: the page in Polish. #blank: no picture drawn yet.
+// #player: B gave the player their own view. #polish: the page in Polish. #blank: no picture drawn yet. #own: a player, not
+// the staff, building on their own plot, one builder let build there and a faction to share it with.
 const SCENARIOS = {
   "": { tool: "Build" },
   choose: { tool: "Choose" },
@@ -131,11 +132,16 @@ const SCENARIOS = {
   marked: { tool: "Mark", marked: [12, 8] },
   player: { tool: "Build", player: true },
   polish: { tool: "Build", locale: "pl" },
+  own: { tool: "Build", own: true },
 };
+
+// A plot of a player's own: the most pieces it holds, and who builds on it with them.
+const OWN_PLOT = { mostPieces: 100, owner: true, builders: [{ character: 41, name: "Marcus Varro" }], sharedWithFaction: false, hasFaction: true };
+const NOBODY_ELSE = { mostPieces: 0, owner: false, builders: [], sharedWithFaction: false, hasFaction: false };
 
 export function pretendGame(readym) {
   const scenario = SCENARIOS[location.hash.slice(1)] ?? SCENARIOS[""];
-  const state = { tool: scenario.tool, plot: scenario.tool === "Build" ? { ...PLOT } : null };
+  const state = { tool: scenario.tool, plot: scenario.tool === "Build" ? { ...PLOT, ...(scenario.own ? OWN_PLOT : NOBODY_ELSE) } : null };
   let step = 0;
   let carried = null;
   let fits = false;
@@ -146,6 +152,7 @@ export function pretendGame(readym) {
   const later = (act) => setTimeout(act, ANSWER_MS);
   const view = () => ({
     tool: state.tool,
+    staff: !scenario.own,
     plot: state.plot,
     plots: state.tool === "Choose" && !scenario.far ? NEAR : [],
     kits: KITS,
@@ -306,6 +313,23 @@ export function pretendGame(readym) {
         pickIds(args[0] ? args[0].split(",").map(Number) : []);
         break;
       case "ArchitectShowPiece":
+        break;
+      case "ArchitectInviteBuilder":
+        state.plot = { ...state.plot, builders: [...state.plot.builders, { character: 40 + state.plot.builders.length + 2, name: `Player ${args[0]}` }] };
+        answer(say("building.builder_added", { name: `Player ${args[0]}` }), true);
+        send();
+        break;
+      case "ArchitectRemoveBuilder": {
+        const gone = state.plot.builders.find((builder) => builder.character === args[0]);
+        state.plot = { ...state.plot, builders: state.plot.builders.filter((builder) => builder.character !== args[0]) };
+        answer(say("building.builder_removed", { name: gone?.name ?? "" }), true);
+        send();
+        break;
+      }
+      case "ArchitectShareWithFaction":
+        state.plot = { ...state.plot, sharedWithFaction: args[0] };
+        answer(say(args[0] ? "building.shared_on" : "building.shared_off"), true);
+        send();
         break;
       case "ArchitectSetCollision":
         onPlot = onPlot.map((piece) => (picked.includes(piece.id) ? { ...piece, collides: args[0] } : piece));

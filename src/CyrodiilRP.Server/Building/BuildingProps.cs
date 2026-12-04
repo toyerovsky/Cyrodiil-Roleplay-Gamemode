@@ -7,90 +7,145 @@ using ReadyM.SDK.Attributes;
 
 namespace CyrodiilRP.Server.Building;
 
-// Each player's game stands the plots' signs and pieces of the area its character is in, and only those: a prop placed
-// for everyone (IProps) names no area, and two areas reuse the same coordinates. A player is told them as they come into
-// an area, again as anything there changes, and whenever their game asks.
+// Each player's game stands the signs and pieces of the plots near its character, and only those: a prop placed for
+// everyone (IProps) names no area, and two areas reuse the same coordinates. A player is told the plots near them as they
+// come into an area or walk near one, each plot's pieces once, then only the pieces a change placed, moved or took away,
+// so a change costs the players near that plot alone, by its size.
 [Service]
 internal sealed partial class BuildingProps(RpcHandlers rpc, OnlinePlayers online, Proximity proximity, Plots plots, Timers timers, ILogger logger)
 {
-    // A piece's last number in PiecesHere: whether it blocks whoever walks into it.
+    // A piece's last number in PiecesStood: whether it blocks whoever walks into it.
     private const float Collides = 1f;
     private const float WalksThrough = 0f;
 
-    // A piece's light's reach in PiecesHere when it brings none.
+    // A piece's light's reach in PiecesStood when it brings none.
     private const float NoLight = 0f;
+
+    private const float CentimetresPerMetre = 100f;
+
+    // The most pieces a message carries: a plot of more goes in several, none near the limit of a message.
+    private const int MostPiecesAMessage = 250;
 
     private const string LookJob = "building.areas";
 
-    // The area whose plots each player's game was last told.
-    private readonly Dictionary<OnlinePlayer, AreaId> _told = [];
+    // The area each player's game was last told, and which plots of it.
+    private readonly Dictionary<OnlinePlayer, ToldPlots> _told = [];
 
     private void Start()
     {
         rpc.BuildingAsked += OnAsked;
         online.Left += player => _told.Remove(player);
-        plots.AreaChanged += OnAreaChanged;
+        plots.PlotsChanged += OnPlotsChanged;
+        plots.PiecesChanged += OnPiecesChanged;
         timers.RunEvery(LookJob, BuildingRules.LookEvery, Look);
     }
 
-    // An area changes with a load, which the server sees as it happens and the game only once it is over.
+    // An area changes with a load, which the server sees as it happens and the game only once it is over, and a player
+    // walks near a plot or away from one.
     private void Look()
     {
         foreach (var player in online.All)
-        {
-            if (proximity.TryLocate(player.Id, out var area, out _) && (!_told.TryGetValue(player, out var told) || told != area))
-                Tell(player, area);
-        }
+            Tell(player, ToldAgain.OnlyWhatChanged);
     }
 
+    // The game dropped what it showed: every plot near and its pieces again.
     private void OnAsked(PlayerId id)
     {
-        if (online.TryGet(id, out var player) && proximity.TryLocate(player.Id, out var area, out _))
-            Tell(player, area);
+        if (online.TryGet(id, out var player))
+            Tell(player, ToldAgain.Everything);
     }
 
-    private void OnAreaChanged(AreaId changed)
+    private void OnPlotsChanged(AreaId changed)
     {
         foreach (var (player, told) in _told.ToList())
         {
-            if (told == changed)
-                Tell(player, told);
+            if (told.Area == changed)
+                Tell(player, ToldAgain.ThePlots);
         }
     }
 
-    private void Tell(OnlinePlayer player, AreaId area)
+    private void OnPiecesChanged(PiecesChange change)
     {
-        var here = plots.ListIn(area);
-        var plotNumbers = here.SelectMany(p => new[]
+        foreach (var (player, told) in _told)
+        {
+            if (!told.Plots.Contains(change.Plot.Id))
+                continue;
+
+            SendPieces(player, change.Plot.Id, change.Stood);
+            if (change.Gone.Count > 0)
+                rpc.SendPiecesGone(player.Id, change.Gone.ToArray());
+        }
+    }
+
+    private void Tell(OnlinePlayer player, ToldAgain again)
+    {
+        if (!proximity.TryLocate(player.Id, out var area, out var position))
+            return;
+
+        var told = again != ToldAgain.Everything && _told.TryGetValue(player, out var was) && was.Area == area ? was : null;
+        var reach = plots.Settings.ShowPiecesWithinMetres * CentimetresPerMetre;
+        var near = plots.ListIn(area)
+            .Where(plot => PlotReach.IsNear(plot.Box, position, reach, told is not null && told.Plots.Contains(plot.Id)))
+            .ToList();
+        var ids = near.Select(plot => plot.Id).ToHashSet();
+        if (told is not null && again == ToldAgain.OnlyWhatChanged && ids.SetEquals(told.Plots))
+            return;
+
+        var plotNumbers = near.SelectMany(p => new[]
         {
             p.Box.FirstTileX, p.Box.FirstTileY, p.Box.Width, p.Box.Depth, p.Box.GroundZ, p.Box.Height,
             p.SignPosition.X, p.SignPosition.Y, p.SignPosition.Z, p.SignYaw,
         }).ToArray();
-        rpc.SendPlotsHere(player.Id, plots.Settings.SignAsset, here.Select(p => p.Id).ToArray(), plotNumbers);
+        rpc.SendPlotsHere(player.Id, plots.Settings.SignAsset, ids.ToArray(), plotNumbers);
+        foreach (var plot in near.Where(plot => told is null || !told.Plots.Contains(plot.Id)))
+            SendPieces(player, plot.Id, plots.ListOn(plot.Id));
 
-        var ids = new List<long>();
-        var assets = new List<string>();
-        var numbers = new List<float>();
-        var references = new List<long>();
-        foreach (var piece in here.SelectMany(p => plots.ListOn(p.Id)))
+        _told[player] = new ToldPlots(area, ids);
+    }
+
+    private void SendPieces(OnlinePlayer player, long plotId, IReadOnlyList<PlotObjectRecord> pieces)
+    {
+        foreach (var chunk in pieces.Chunk(MostPiecesAMessage))
         {
-            if (!plots.Pieces.TryFind(piece.Piece, out var found))
+            var ids = new List<long>(chunk.Length);
+            var assets = new List<string>(chunk.Length);
+            var numbers = new List<float>(chunk.Length * BuildingRules.NumbersPerPiece);
+            var references = new List<long>(chunk.Length);
+            foreach (var piece in chunk)
             {
-                // A key the catalogue lost stays in the database, unseen, until the staff put it back or remove the plot.
-                logger.LogError("[CyrodiilRP] Piece #{Piece} on plot #{Plot} is '{Key}', which the building catalogue does not list.",
-                    piece.Id, piece.PlotId, piece.Piece);
-                continue;
+                if (!plots.Pieces.TryFind(piece.Piece, out var found))
+                {
+                    // A key the catalogue lost stays in the database, unseen, until the staff put it back or remove the plot.
+                    logger.LogError("[CyrodiilRP] Piece #{Piece} on plot #{Plot} is '{Key}', which the building catalogue does not list.",
+                        piece.Id, piece.PlotId, piece.Piece);
+                    continue;
+                }
+
+                ids.Add(piece.Id);
+                assets.Add(found.Asset);
+                var light = found.Light;
+                numbers.AddRange([piece.Position.X, piece.Position.Y, piece.Position.Z, piece.Rotation.X, piece.Rotation.Y, piece.Rotation.Z,
+                    found.Scale, piece.Collides ? Collides : WalksThrough, light?.Red ?? 0, light?.Green ?? 0, light?.Blue ?? 0, light?.Reach ?? NoLight]);
+                references.Add(piece.RefId);
             }
 
-            ids.Add(piece.Id);
-            assets.Add(found.Asset);
-            var light = found.Light;
-            numbers.AddRange([piece.Position.X, piece.Position.Y, piece.Position.Z, piece.Rotation.X, piece.Rotation.Y, piece.Rotation.Z, found.Scale,
-                piece.Collides ? Collides : WalksThrough, light?.Red ?? 0, light?.Green ?? 0, light?.Blue ?? 0, light?.Reach ?? NoLight]);
-            references.Add(piece.RefId);
+            if (ids.Count > 0)
+                rpc.SendPiecesStood(player.Id, plotId, ids.ToArray(), assets.ToArray(), numbers.ToArray(), references.ToArray());
         }
+    }
 
-        rpc.SendPiecesHere(player.Id, ids.ToArray(), assets.ToArray(), numbers.ToArray(), references.ToArray());
-        _told[player] = area;
+    private sealed record ToldPlots(AreaId Area, IReadOnlySet<long> Plots);
+
+    // What a player is told when the server looks again.
+    private enum ToldAgain
+    {
+        // Only when they came near another plot, walked away from one or into another area.
+        OnlyWhatChanged,
+
+        // The plots near, a plot of the area having changed, and the pieces of a plot near them for the first time.
+        ThePlots,
+
+        // Every plot near and all its pieces, as for a game that dropped what it showed.
+        Everything,
     }
 }

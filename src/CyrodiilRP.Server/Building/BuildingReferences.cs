@@ -1,5 +1,7 @@
 using System.Numerics;
+using CyrodiilRP.Data.Building;
 using CyrodiilRP.Server.Admin;
+using CyrodiilRP.Server.Infrastructure;
 using CyrodiilRP.Server.Players;
 using Microsoft.Extensions.Logging;
 using OblivionMP.SDK.Common.Archetypes;
@@ -18,13 +20,121 @@ using ReadyM.SDK.Server.Entities;
 namespace CyrodiilRP.Server.Building;
 
 // The pieces that are the game's own objects: furniture to sit on or sleep in, containers to open and doors to swing, made
-// by the server in the cell they stand in under a ref id of its own, and kept by that cell's save. Update thread only.
+// by the server in the cell they stand in under a ref id of its own, and kept by that cell's save. The server holds a
+// cell's objects only while a player is near it, so one whose piece went while its cell was not loaded is a stray: kept
+// in the database and taken away once the cell loads. Update thread only.
 [Service]
-internal sealed partial class BuildingReferences(IEntities entities, WorldRefs refs, ServerRefIds refIds, Plots plots, ILogger logger)
+internal sealed partial class BuildingReferences(
+    IEntities entities,
+    WorldRefs refs,
+    ServerRefIds refIds,
+    Plots plots,
+    Proximity proximity,
+    Persistence persistence,
+    Fire fire,
+    Timers timers,
+    SystemClock clock,
+    ILogger logger)
 {
-    private void Start() => plots.Loaded += SweepDoors;
+    private const string StraysJob = "building.strays";
+    private const string LoadStraysJob = "building.load_strays";
+    private const string StrandJob = "building.strand";
+    private const string UnstrandJob = "building.unstrand";
+
+    // A stray waited for this long is dropped: its cell was taken away, or the object some other way.
+    private static readonly TimeSpan StrayKept = TimeSpan.FromDays(30);
+
+    // The strays to take away once their cell loads.
+    private readonly HashSet<uint> _strays = [];
+
+    private void Start()
+    {
+        plots.Loaded += SweepDoors;
+        fire.Run(LoadStraysJob, LoadStraysAsync);
+        timers.RunEvery(StraysJob, BuildingRules.LookEvery, TakeAwayStrays);
+    }
 
     private void Stop() => plots.Loaded -= SweepDoors;
+
+    private async Task LoadStraysAsync()
+    {
+        List<long> stored;
+        try
+        {
+            stored = await persistence.Writer.EnqueueAsync(LoadStraysJob, (db, ct) => PlotBook.TakeStraysAsync(db, clock.UtcNow - StrayKept, ct));
+        }
+        catch (Exception exception) when (DatabaseFailures.Is(exception))
+        {
+            logger.LogWarning("[CyrodiilRP] The building's strays could not be read ({Problem}), trying again in {Seconds} s.",
+                exception.GetBaseException().Message, BuildingRules.LoadRetry.TotalSeconds);
+            timers.RunAfter(LoadStraysJob, BuildingRules.LoadRetry, () => fire.Run(LoadStraysJob, LoadStraysAsync));
+            return;
+        }
+
+        foreach (var refId in stored)
+            _strays.Add((uint)refId);
+    }
+
+    private void TakeAwayStrays()
+    {
+        if (_strays.Count == 0)
+            return;
+
+        // A ref id a piece holds again is that piece's object, never the stray's
+        var held = plots.ListRefIds();
+        foreach (var refId in _strays.ToList())
+        {
+            var heldAgain = held.Contains(refId);
+            if (!heldAgain && !TryDelete(refId))
+                continue;
+
+            _strays.Remove(refId);
+            if (heldAgain)
+                logger.LogWarning("[CyrodiilRP] The building's stray {RefId:X} is held by a piece again: it stays.", refId);
+            else
+                logger.LogInformation("[CyrodiilRP] The building's stray {RefId:X} is taken away now its cell is loaded.", refId);
+            fire.Run(UnstrandJob, () => persistence.Writer.EnqueueAsync(UnstrandJob, (db, ct) => PlotBook.RemoveStrayAsync(db, refId, ct)));
+        }
+    }
+
+    // The building's objects that no piece holds within reach of the staff member: made by the server, of a form a piece
+    // of the catalogue stands as, in the area the staff member is in. Left by a piece that went before the server kept
+    // strays. Null when the staff member is not in the world.
+    public int? SweepNear(OnlinePlayer staff, float reach)
+    {
+        if (!proximity.TryLocate(staff.Id, out var area, out var position))
+            return null;
+
+        var forms = plots.Pieces.All.Where(piece => piece.Object != PieceObject.Mesh).Select(piece => (NetworkFormId)new FormId(piece.FormId)).ToHashSet();
+        var held = plots.ListRefIds();
+        var loose = new List<uint>();
+        void Look(uint refId, NetworkFormId baseId, EntityHandle entity)
+        {
+            if (ServerRefIds.IsServerMade(refId) && forms.Contains(baseId) && !held.Contains(refId) && entity.TryAs<Transform>(out var transform)
+                && Vector3.Distance(transform.Position, position) <= reach && IsIn(entity, area))
+                loose.Add(refId);
+        }
+
+        foreach (var furniture in entities.Query<Furniture>())
+            Look(furniture.RefId, furniture.BaseId, EntityHandle.Of(furniture));
+        foreach (var container in entities.Query<Container>())
+            Look(container.RefId, container.BaseId, EntityHandle.Of(container));
+        foreach (var door in entities.Query<Door>())
+            Look(door.RefId, door.BaseId, EntityHandle.Of(door));
+
+        foreach (var refId in loose)
+        {
+            logger.LogWarning("[CyrodiilRP] The building's object {RefId:X} near {Staff} was held by no piece: it is taken away.", refId, staff.Ref);
+            TryDelete(refId);
+        }
+
+        return loose.Count;
+    }
+
+    private bool IsIn(EntityHandle entity, AreaId area) =>
+        entity.TryAs<Furniture>(out var furniture) ? entities.TryGetScope(furniture, out Area at) && at.FullAreaId.Area == area
+        : entity.TryAs<Container>(out var container) ? entities.TryGetScope(container, out Area inside) && inside.FullAreaId.Area == area
+        : entity.TryAs<Door>(out var door) && entities.TryGetScope(door, out Area by) && by.FullAreaId.Area == area;
 
     // A door taken away before Delete knew doors stayed in its cell's save with no piece to hold it: a door the server made
     // of a door the catalogue lists, that no piece holds, goes.
@@ -102,8 +212,23 @@ internal sealed partial class BuildingReferences(IEntities entities, WorldRefs r
         return true;
     }
 
-    // False when there is no such object any more.
+    // True when it went at once, false when its cell is not loaded: it goes once it is (a stray).
     public bool Delete(uint refId)
+    {
+        if (TryDelete(refId))
+            return true;
+
+        if (_strays.Add(refId))
+        {
+            logger.LogInformation("[CyrodiilRP] The building's object {RefId:X} is in a cell not loaded: it goes once the cell is.", refId);
+            var at = clock.UtcNow;
+            fire.Run(StrandJob, () => persistence.Writer.EnqueueAsync(StrandJob, (db, ct) => PlotBook.AddStraysAsync(db, [refId], at, ct)));
+        }
+
+        return false;
+    }
+
+    private bool TryDelete(uint refId)
     {
         if (!TryFindEntity(refId, out var entity))
             return false;
@@ -124,7 +249,7 @@ internal sealed partial class BuildingReferences(IEntities entities, WorldRefs r
     private bool TryFindEntity(uint refId, out EntityHandle entity)
     {
         entity = default;
-        if (!refs.TryFind<RefIdMixin>(refId, out var found))
+        if (!refs.TryFind<Transform>(refId, DimensionId.Main, out var found))
             return false;
 
         entity = EntityHandle.Of(found);
@@ -138,10 +263,10 @@ internal sealed partial class BuildingReferences(IEntities entities, WorldRefs r
         if (!entities.TryLookup(near.Id, out MainCharacter main) || !entities.TryGetScope(main, out Area area))
             return false;
 
-        var outside = new FullCellId(area.AreaId, GameSpace.ToExteriorCell(position));
+        var outside = new FullCellId(area.FullAreaId, GameSpace.ToExteriorCell(position));
         if (entities.TryLookup(outside, out cell) && cell.MasterClient != PlayerId.Invalid)
             return true;
 
-        return entities.TryLookup(main.As<ParentCell>().ToFullCellId(area.AreaId), out cell) && cell.MasterClient != PlayerId.Invalid;
+        return entities.TryLookup(main.As<ParentCell>().ToFullCellId(area.FullAreaId), out cell) && cell.MasterClient != PlayerId.Invalid;
     }
 }

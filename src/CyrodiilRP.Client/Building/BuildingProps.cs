@@ -7,9 +7,10 @@ using ReadyM.SDK.Attributes;
 
 namespace CyrodiilRP.Client.Building;
 
-// The plots' signs and the pieces on them in the character's area, as meshes this game alone stands: the server says
-// which, and only for the area the character is in. A mesh this game stands stays through a load, so after every new pawn
-// the server is asked again, and what it no longer lists comes down. A piece of furniture or a container is the game's own
+// The plots' signs and the pieces on them near the character, as meshes this game alone stands: the server says which
+// plots are near, each one's pieces once and then only the pieces a change placed, moved or took away. A piece moved is
+// moved, not stood again. A mesh this game stands stays through a load, so after every new pawn the server is asked
+// again, and a plot it no longer lists comes down with its pieces. A piece of furniture or a container is the game's own
 // object, which the game shows: it is only known here by its ref id. Architect mode hides a mesh while it is carried. A
 // piece of the game's lights shines and burns as its blueprint does: the SDK's prop stands its light and flame. A piece
 // that brings a light of its own (a fire of the remaster's) stands it too.
@@ -78,8 +79,9 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
         return false;
     }
 
-    // Raised once the server's pieces here are stood, so what points at one finds it again.
-    public event Action? Changed;
+    // Raised once the server's pieces are stood, with the ids of those that came, changed or went, so what points at one
+    // finds it again.
+    public event Action<IReadOnlyCollection<long>>? Changed;
 
     public bool TryFindHandle(long id, out LocalPropHandle handle)
     {
@@ -125,6 +127,24 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
         return false;
     }
 
+    // Where the piece shows while architect mode carries it with others, its place kept until the server moves it.
+    public void ShowAt(long id, Vector3 position, Vector3 rotation)
+    {
+        if (!_pieces.TryGetValue(id, out var piece) || piece.Handle is not { } handle)
+            return;
+
+        props.Move(handle, position, rotation);
+        if (piece.LightHandle is { } light)
+            props.Move(light, position + new Vector3(0f, 0f, LightOverOrigin), Vector3.Zero);
+    }
+
+    // Back where the server last stood it.
+    public void ShowWhereItStands(long id)
+    {
+        if (_pieces.TryGetValue(id, out var piece))
+            ShowAt(id, piece.Prop.Position, piece.Prop.Rotation);
+    }
+
     // A piece of furniture, a container or a door: the game's own object, not a mesh of this game's.
     public bool IsGameObject(long id) => _pieces.TryGetValue(id, out var piece) && piece.RefId != 0;
 
@@ -152,9 +172,11 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
 
     private sealed record StandingPlot(PlotBox Box, Prop Sign, LocalPropHandle Handle);
 
-    // Handle: null while architect mode carries it, and for the game's own object (RefId). Collides: it blocks whoever walks
-    // into it. Light: the light it brings, null for none, and LightHandle that light while it stands.
-    private sealed record StandingPiece(Prop Prop, LocalPropHandle? Handle, uint RefId, bool Collides, PropLight? Light, LocalPropHandle? LightHandle);
+    // PlotId: the plot it stands on. Handle: null while architect mode carries it, and for the game's own object (RefId).
+    // Collides: it blocks whoever walks into it. Light: the light it brings, null for none, and LightHandle that light while
+    // it stands.
+    private sealed record StandingPiece(long PlotId, Prop Prop, LocalPropHandle? Handle, uint RefId, bool Collides, PropLight? Light,
+        LocalPropHandle? LightHandle);
 
     private StandingPiece Stand(StandingPiece piece) => piece with
     {
@@ -174,13 +196,15 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
     private void Start()
     {
         rpc.PlotsArrived += OnPlotsArrived;
-        rpc.PiecesArrived += OnPiecesArrived;
+        rpc.PiecesStood += OnPiecesStood;
+        rpc.PiecesGone += OnPiecesGone;
     }
 
     private void Stop()
     {
         rpc.PlotsArrived -= OnPlotsArrived;
-        rpc.PiecesArrived -= OnPiecesArrived;
+        rpc.PiecesStood -= OnPiecesStood;
+        rpc.PiecesGone -= OnPiecesGone;
         foreach (var plot in _plots.Values)
             props.Remove(plot.Handle);
 
@@ -233,9 +257,19 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
 
         foreach (var (id, plot) in wanted.Where(pair => !_plots.ContainsKey(pair.Key)))
             _plots[id] = plot with { Handle = props.Place(plot.Sign, collides: true) };
+
+        var gone = _pieces.Where(pair => !wanted.ContainsKey(pair.Value.PlotId)).Select(pair => pair.Key).ToList();
+        foreach (var id in gone)
+        {
+            TakeDown(_pieces[id]);
+            _pieces.Remove(id);
+        }
+
+        if (gone.Count > 0)
+            Changed?.Invoke(gone);
     }
 
-    private void OnPiecesArrived(long[] ids, string[] assets, float[] numbers, long[] references)
+    private void OnPiecesStood(long plot, long[] ids, string[] assets, float[] numbers, long[] references)
     {
         if (assets.Length != ids.Length || references.Length != ids.Length || numbers.Length != ids.Length * NumbersPerPiece)
         {
@@ -244,7 +278,7 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
             return;
         }
 
-        var wanted = new Dictionary<long, StandingPiece>();
+        var changed = new List<long>(ids.Length);
         for (var index = 0; index < ids.Length; index++)
         {
             var at = index * NumbersPerPiece;
@@ -255,22 +289,58 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
                 ? new PropLight(prop.Position + new Vector3(0f, 0f, LightOverOrigin), (byte)numbers[at + 8], (byte)numbers[at + 9], (byte)numbers[at + 10],
                     reach * CandelasPerCentimetre, reach, LightShadows)
                 : null;
-            wanted[ids[index]] = new StandingPiece(prop, null, (uint)references[index], numbers[at + 7] > 0f, light, null);
+            var wanted = new StandingPiece(plot, prop, null, (uint)references[index], numbers[at + 7] > 0f, light, null);
+            if (Apply(ids[index], wanted))
+                changed.Add(ids[index]);
         }
 
-        foreach (var (id, piece) in _pieces.ToList())
+        if (changed.Count > 0)
+            Changed?.Invoke(changed);
+    }
+
+    // False when it stands so already. A piece only moved or turned is moved, and one architect mode carries stays down.
+    private bool Apply(long id, StandingPiece wanted)
+    {
+        if (!_pieces.TryGetValue(id, out var standing))
         {
-            if (wanted.TryGetValue(id, out var still) && still.Prop == piece.Prop && still.RefId == piece.RefId && still.Collides == piece.Collides
-                && still.Light == piece.Light)
+            _pieces[id] = wanted.RefId == 0 ? Stand(wanted) : wanted;
+            return true;
+        }
+
+        if (standing with { Handle = null, LightHandle = null } == wanted)
+            return false;
+
+        if (IsAlike(standing, wanted))
+        {
+            _pieces[id] = wanted with { Handle = standing.Handle, LightHandle = standing.LightHandle };
+            ShowWhereItStands(id);
+            return true;
+        }
+
+        var carried = standing.RefId == 0 && standing.Handle is null;
+        TakeDown(standing);
+        _pieces[id] = wanted.RefId == 0 && !carried ? Stand(wanted) : wanted;
+        return true;
+    }
+
+    // The same piece in another place or turn: its mesh, size, collision, game object and light all as they were.
+    private static bool IsAlike(StandingPiece one, StandingPiece other) =>
+        one.PlotId == other.PlotId && one.Prop.Asset == other.Prop.Asset && one.Prop.Scale == other.Prop.Scale && one.RefId == other.RefId
+        && one.Collides == other.Collides && (one.Light is { } light ? other.Light is { } next && light with { Position = next.Position } == next : other.Light is null);
+
+    private void OnPiecesGone(long[] ids)
+    {
+        var gone = new List<long>(ids.Length);
+        foreach (var id in ids)
+        {
+            if (!_pieces.Remove(id, out var piece))
                 continue;
 
             TakeDown(piece);
-            _pieces.Remove(id);
+            gone.Add(id);
         }
 
-        foreach (var (id, piece) in wanted.Where(pair => !_pieces.ContainsKey(pair.Key)))
-            _pieces[id] = piece.RefId == 0 ? Stand(piece) : piece;
-
-        Changed?.Invoke();
+        if (gone.Count > 0)
+            Changed?.Invoke(gone);
     }
 }

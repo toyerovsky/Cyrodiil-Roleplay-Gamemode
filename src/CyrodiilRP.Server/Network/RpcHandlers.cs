@@ -77,6 +77,8 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
 
     public event Action<PlayerId, string>? MentorChosen;
 
+    public event Action<PlayerId>? MentorPermitBought;
+
     public event Action<PlayerId>? MentorLeft;
 
     public event Action<PlayerId>? MenuAsked;
@@ -118,6 +120,14 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
     public event Action<PlayerId, long>? BoardTakenDown;
 
     public event Action<PlayerId>? BoardLeft;
+
+    public event Action<PlayerId, long>? NotebookOpened;
+
+    public event Action<PlayerId, string>? NotebookCreated;
+
+    public event Action<PlayerId, long, string>? NotebookWritten;
+
+    public event Action<PlayerId>? NotebookLeft;
 
     partial void OnSubmitMessage(RpcContext context, string text) =>
         callbacks.Raise("rpc.submit_message", MessageSubmitted, context.Sender, text);
@@ -193,6 +203,8 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
 
     partial void OnMentorClose(RpcContext context) => callbacks.Raise("rpc.mentor_close", MentorLeft, context.Sender);
 
+    partial void OnMentorBuyPermit(RpcContext context) => callbacks.Raise("rpc.mentor_buy_permit", MentorPermitBought, context.Sender);
+
     partial void OnOpenMenu(RpcContext context) => callbacks.Raise("rpc.open_menu", MenuAsked, context.Sender);
 
 
@@ -239,6 +251,15 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
     partial void OnBoardTakeDown(RpcContext context, long notice) => callbacks.Raise("rpc.board_take_down", BoardTakenDown, context.Sender, notice);
 
     partial void OnBoardClose(RpcContext context) => callbacks.Raise("rpc.board_close", BoardLeft, context.Sender);
+
+    partial void OnNotebookOpen(RpcContext context, long notebook) => callbacks.Raise("rpc.notebook_open", NotebookOpened, context.Sender, notebook);
+
+    partial void OnNotebookCreate(RpcContext context, string title) => callbacks.Raise("rpc.notebook_create", NotebookCreated, context.Sender, title);
+
+    partial void OnNotebookWrite(RpcContext context, long notebook, string text) =>
+        callbacks.Raise("rpc.notebook_write", NotebookWritten, context.Sender, notebook, text);
+
+    partial void OnNotebookClose(RpcContext context) => callbacks.Raise("rpc.notebook_close", NotebookLeft, context.Sender);
 
     public event Action<PlayerId, int, bool>? GamblingOpened;
     public event Action<PlayerId>? GamblingHidden;
@@ -379,6 +400,21 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
 
     partial void OnArchitectSetCollision(RpcContext context, long[] pieces, bool collides) =>
         callbacks.Raise("rpc.architect_set_collision", ArchitectCollisionAsked, context.Sender, pieces, collides);
+
+    public event Action<PlayerId, int>? ArchitectInviteAsked;
+
+    public event Action<PlayerId, long>? ArchitectBuilderRemoveAsked;
+
+    public event Action<PlayerId, bool>? ArchitectShareAsked;
+
+    partial void OnArchitectInviteBuilder(RpcContext context, int player) =>
+        callbacks.Raise("rpc.architect_invite_builder", ArchitectInviteAsked, context.Sender, player);
+
+    partial void OnArchitectRemoveBuilder(RpcContext context, long character) =>
+        callbacks.Raise("rpc.architect_remove_builder", ArchitectBuilderRemoveAsked, context.Sender, character);
+
+    partial void OnArchitectShareWithFaction(RpcContext context, bool shared) =>
+        callbacks.Raise("rpc.architect_share_with_faction", ArchitectShareAsked, context.Sender, shared);
 
     partial void OnArchitectRemoveMany(RpcContext context, long[] pieces) =>
         callbacks.Raise("rpc.architect_remove_many", ArchitectRemovedMany, context.Sender, pieces);

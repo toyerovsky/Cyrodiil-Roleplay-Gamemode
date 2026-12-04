@@ -20,5 +20,6 @@
   "ui.plot.most_note": "A character owns at most {most} plot, and you own as many already.",
   "ui.plot.waiting": "The deed is being written...",
   "ui.plot.hint": "Esc leaves.",
-  "ui.plot.close": "Leave"
+  "ui.plot.close": "Leave",
+  "ui.plot.lead.NotForSale": "This plot is not for sale."
 }

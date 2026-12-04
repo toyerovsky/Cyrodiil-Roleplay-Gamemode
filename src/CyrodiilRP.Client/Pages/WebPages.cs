@@ -42,6 +42,9 @@ internal sealed partial class WebPages(CefHost cef, PawnWatch pawn, ILogger logg
     // Beside the bank's: a window at a thing in the world, and one of them open at a time.
     public const int BoardLayer = 9;
 
+    // Beside the board's: one of the windows a player opens for themselves, one at a time.
+    public const int NotebookLayer = BoardLayer;
+
     public const int StableLayer = 10;
 
     // A mentor's window, beside the stable's: the two never open together.

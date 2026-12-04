@@ -25,7 +25,8 @@ path or at the Imperial Registrar, and can change it later for gold, once a cool
   anything else is not drunk.
 - **Mentors:** the "Services" topic in the game's dialogue with a mentor opens its window: the three specializations
   of its path with what each masters and trains, the character's own, the gold carried, and Choose. The Imperial
-  Registrar teaches all nine.
+  Registrar teaches all nine, and its window has a second tab, the Imperial office's freelance trade permit (see
+  `docs/features/trade-permits.md`).
 - **The first choice** is free and taken at once. **A change** costs 1000 gold, waits the cooldown (`changeCooldownSeconds`, see 4) after the last
   choice, and asks first (Change it, or Keep mine). Skills and attributes above the new caps drop to them for good.
 - **Where it shows:** the character's slot on the welcome screen, the character tab of the player's menu (F10, with
@@ -46,7 +47,7 @@ path or at the Imperial Registrar, and can change it later for gold, once a cool
 | `/acap <player> <stat> <0-100\|clear>` | Staff: a cap on one attribute or skill in place of the specialization's, kept over restarts, or taken off | `Specializations/SpecializationCommands.cs` |
 | `/astat <player> <stat> <0-100>` | Staff: sets an attribute's or a skill's value, at most its cap, for a character in the world | `Specializations/SpecializationCommands.cs` |
 | Staff panel, a player's card | Specialization and caps: a chip per specialization (asked twice), every stat with its value and cap, Value, Cap and Clear | `ui/admin/SpecializationSection.vue` |
-| The window | Choose, Change it or Keep mine, Esc or Leave | `ui/mentor`, `Specializations/MentorOverlay.cs` (client) |
+| The window | Choose, Change it or Keep mine, Esc or Leave. At the registrar, Q and E turn to the Trade permit tab and its Buy | `ui/mentor`, `Specializations/MentorOverlay.cs` (client) |
 
 There is no player command.
 

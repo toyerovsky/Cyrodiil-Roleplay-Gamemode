@@ -86,7 +86,7 @@ public sealed class AuctionBookTests(PostgresFixture pg) : IClassFixture<Postgre
         var buyer = await Seeds.CreateCharacterAsync(pg.Factory);
         await BidAsync(lot.Id, bidder.Id, Start);
 
-        var bought = await pg.RunAsync(db => AuctionBook.BuyAsync(db, lot.Id, buyer.Id, Buyout, Cut, Seeds.Now, default));
+        var bought = await pg.RunAsync(db => AuctionBook.BuyAsync(db, lot.Id, buyer.Id, Buyout, Seeds.Now, default));
 
         Assert.Equal(AuctionBuyOutcome.Bought, bought.Outcome);
         Assert.Equal(bidder.Id, bought.OutbidCharacterId);
@@ -104,10 +104,10 @@ public sealed class AuctionBookTests(PostgresFixture pg) : IClassFixture<Postgre
         var lot = await PostedAsync(Start, Buyout);
         var buyer = await Seeds.CreateCharacterAsync(pg.Factory);
 
-        Assert.Equal(AuctionBuyOutcome.PriceChanged, (await pg.RunAsync(db => AuctionBook.BuyAsync(db, lot.Id, buyer.Id, Buyout - 1, Cut, Seeds.Now, default))).Outcome);
-        Assert.Equal(AuctionBuyOutcome.OwnLot, (await pg.RunAsync(db => AuctionBook.BuyAsync(db, lot.Id, lot.SellerCharacterId, Buyout, Cut, Seeds.Now, default))).Outcome);
+        Assert.Equal(AuctionBuyOutcome.PriceChanged, (await pg.RunAsync(db => AuctionBook.BuyAsync(db, lot.Id, buyer.Id, Buyout - 1, Seeds.Now, default))).Outcome);
+        Assert.Equal(AuctionBuyOutcome.OwnLot, (await pg.RunAsync(db => AuctionBook.BuyAsync(db, lot.Id, lot.SellerCharacterId, Buyout, Seeds.Now, default))).Outcome);
         var auctionOnly = await PostedAsync(Start, null);
-        Assert.Equal(AuctionBuyOutcome.NoBuyout, (await pg.RunAsync(db => AuctionBook.BuyAsync(db, auctionOnly.Id, buyer.Id, Buyout, Cut, Seeds.Now, default))).Outcome);
+        Assert.Equal(AuctionBuyOutcome.NoBuyout, (await pg.RunAsync(db => AuctionBook.BuyAsync(db, auctionOnly.Id, buyer.Id, Buyout, Seeds.Now, default))).Outcome);
         Assert.Empty(await ParcelsAsync(buyer.Id));
     }
 
@@ -121,7 +121,7 @@ public sealed class AuctionBookTests(PostgresFixture pg) : IClassFixture<Postgre
         await BidAsync(bidOn.Id, bidder.Id, Start);
         var due = Seeds.Now + TimeSpan.FromHours(2);
 
-        var closed = await pg.RunAsync(db => AuctionBook.CloseDueAsync(db, Cut, due, default));
+        var closed = await pg.RunAsync(db => AuctionBook.CloseDueAsync(db, due, default));
 
         Assert.Contains(closed, lot => lot.Id == bidOn.Id && lot.Status == AuctionLotStatus.Sold && lot.BuyerCharacterId == bidder.Id);
         Assert.Contains(closed, lot => lot.Id == unsold.Id && lot.Status == AuctionLotStatus.Expired);
@@ -129,7 +129,7 @@ public sealed class AuctionBookTests(PostgresFixture pg) : IClassFixture<Postgre
         Assert.Equal(AuctionParcelReason.Won, Assert.Single(await ParcelsAsync(bidder.Id)).Reason);
         Assert.Equal(Start - AuctionRules.Cut(Start, Cut), Assert.Single(await ParcelsAsync(bidOn.SellerCharacterId)).Gold);
         Assert.Equal(AuctionParcelReason.Unsold, Assert.Single(await ParcelsAsync(unsold.SellerCharacterId)).Reason);
-        Assert.DoesNotContain(await pg.RunAsync(db => AuctionBook.CloseDueAsync(db, Cut, due, default)), lot => lot.Id == bidOn.Id || lot.Id == unsold.Id);
+        Assert.DoesNotContain(await pg.RunAsync(db => AuctionBook.CloseDueAsync(db, due, default)), lot => lot.Id == bidOn.Id || lot.Id == unsold.Id);
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class AuctionBookTests(PostgresFixture pg) : IClassFixture<Postgre
         var buyer = await Seeds.CreateCharacterAsync(pg.Factory);
 
         Assert.Equal(AuctionBidOutcome.Gone, (await BidAsync(lot.Id, buyer.Id, Start)).Outcome);
-        Assert.Equal(AuctionBuyOutcome.Gone, (await pg.RunAsync(db => AuctionBook.BuyAsync(db, lot.Id, buyer.Id, Buyout, Cut, Seeds.Now, default))).Outcome);
+        Assert.Equal(AuctionBuyOutcome.Gone, (await pg.RunAsync(db => AuctionBook.BuyAsync(db, lot.Id, buyer.Id, Buyout, Seeds.Now, default))).Outcome);
     }
 
     [Fact]
@@ -182,7 +182,7 @@ public sealed class AuctionBookTests(PostgresFixture pg) : IClassFixture<Postgre
         var leader = await Seeds.CreateCharacterAsync(pg.Factory);
         await BidAsync(lot.Id, leader.Id, Start);
 
-        var bought = await pg.RunAsync(db => AuctionBook.BuyAsync(db, lot.Id, leader.Id, Buyout, Cut, Seeds.Now, default));
+        var bought = await pg.RunAsync(db => AuctionBook.BuyAsync(db, lot.Id, leader.Id, Buyout, Seeds.Now, default));
 
         Assert.Equal(AuctionBuyOutcome.Bought, bought.Outcome);
         var parcels = await ParcelsAsync(leader.Id);
@@ -329,6 +329,42 @@ public sealed class AuctionBookTests(PostgresFixture pg) : IClassFixture<Postgre
         Assert.Equal("ck_auction_lots_custom_item", Assert.IsType<Npgsql.PostgresException>(refused.InnerException).ConstraintName);
     }
 
+    [Fact]
+    public async Task A_lot_sells_at_the_cut_it_was_put_up_at_and_keeps_its_sellers_permit()
+    {
+        var seller = await Seeds.CreateCharacterAsync(pg.Factory);
+        var buyer = await Seeds.CreateCharacterAsync(pg.Factory);
+        var guildCut = 2;
+        var lot = NewLot(seller.Id, null, Buyout, Seeds.Now + Runs);
+        lot.SellerTier = MerchantTier.Guild;
+        lot.SellerCity = MerchantCity.Bravil;
+        lot.CutPercent = guildCut;
+        lot.Id = (await pg.RunAsync(db => AuctionBook.PostAsync(db, lot, MaxOpen, default)))!.Value;
+
+        await pg.RunAsync(db => AuctionBook.BuyAsync(db, lot.Id, buyer.Id, Buyout, Seeds.Now, default));
+
+        var sold = await pg.RunAsync(db => db.AuctionLots.AsNoTracking().SingleAsync(l => l.Id == lot.Id));
+        Assert.Equal(AuctionRules.Cut(Buyout, guildCut), sold.Cut);
+        Assert.Equal(MerchantTier.Guild, sold.SellerTier);
+        Assert.Equal(MerchantCity.Bravil, sold.SellerCity);
+    }
+
+    [Theory]
+    [InlineData(MerchantTier.Guild, MerchantCity.None, 2)]
+    [InlineData(MerchantTier.Freelance, MerchantCity.Anvil, 3)]
+    [InlineData(MerchantTier.Free, MerchantCity.None, 51)]
+    public async Task A_guild_lot_names_its_city_alone_and_a_cut_stays_up_to_half(MerchantTier tier, MerchantCity city, int cut)
+    {
+        var seller = await Seeds.CreateCharacterAsync(pg.Factory);
+        var lot = NewLot(seller.Id, Start, null, Seeds.Now + Runs);
+        lot.SellerTier = tier;
+        lot.SellerCity = city;
+        lot.CutPercent = cut;
+
+        var refused = await Assert.ThrowsAsync<DbUpdateException>(() => pg.RunAsync(db => AuctionBook.PostAsync(db, lot, MaxOpen, default)));
+        Assert.Equal("ck_auction_lots_seller", Assert.IsType<Npgsql.PostgresException>(refused.InnerException).ConstraintName);
+    }
+
     private Task<AuctionLot> PostedAsync(int? start, int? buyout) => PostedAsync(start, buyout, Seeds.Now + Runs);
 
     private Task<AuctionLot> PostedAsync(int? start, int? buyout, DateTimeOffset endsAt) => PostedAsync(start, buyout, endsAt, "Iron Dagger");
@@ -364,6 +400,7 @@ public sealed class AuctionBookTests(PostgresFixture pg) : IClassFixture<Postgre
         StartPrice = start,
         BuyoutPrice = buyout,
         Fee = 1,
+        CutPercent = Cut,
         Status = AuctionLotStatus.Open,
         CreatedAt = Seeds.Now,
         EndsAt = endsAt,

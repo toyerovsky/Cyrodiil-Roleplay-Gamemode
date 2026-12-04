@@ -53,6 +53,10 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
     private const float FreeTurnStep = 1f;
     private const float LeastFacing = 0.05f;
 
+    // Pieces picked together, up to this many, show their own meshes moving with the gizmo's drag. A larger group shows
+    // their outlines, as each mesh moved is a call into the engine a frame.
+    private const int MostMovedWhole = 50;
+
     private const float SignFacing = 180f;
 
     // The game's own houses are built of forms under this path, whose parts teach how each kit mesh stands upright.
@@ -118,6 +122,8 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
     // Pieces carried together along the gizmo's axis: how far they went, and their boxes where they would go.
     private Vector3 _groupShift;
     private readonly List<LocalPropHandle> _groupGhosts = [];
+    // The drag of pieces picked together ended where the server is asked to stand them: they stay shown there meanwhile.
+    private bool _groupLanded;
     // The piece picked by a click, carried only once the mouse moves with its button down.
     private PendingMove? _pending;
     // Where the mouse last was over the world, so what it carries follows when the view moves under it.
@@ -872,11 +878,15 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
     }
 
     // The boxes of the pieces carried together, where they would go, green where every one fits and red where one does not.
+    // A group of a few shows its own meshes moving, a larger one its outlines, and the game's objects (furniture, a
+    // container, a door) always their outlines. The outlines placed at the drag's start are moved after.
     private void ShowGroupGhosts()
     {
-        RemoveAll(_groupGhosts);
         var worst = GhostFit.Fits;
-        foreach (var id in Picked)
+        var picked = Picked;
+        var whole = picked.Count <= MostMovedWhole;
+        var outlines = 0;
+        foreach (var id in picked)
         {
             if (!TryFindPicked(id, out var prop) || KeyOf(prop) is not { } key)
                 continue;
@@ -885,8 +895,21 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
             var fit = Judge(_catalogue[key], spot.Position, spot.Rotation.Y);
             if (fit != GhostFit.Fits)
                 worst = fit;
-            if (_catalogue[key].Bounds is { } bounds)
-                _groupGhosts.Add(props.PlaceBox(PieceOutline(bounds, spot.Position, spot.Rotation.Y, Colour.Picked)));
+            if (whole && !building.IsGameObject(id))
+            {
+                building.ShowAt(id, spot.Position, spot.Rotation);
+                continue;
+            }
+
+            if (_catalogue[key].Bounds is not { } bounds)
+                continue;
+
+            var outline = PieceOutline(bounds, spot.Position, spot.Rotation.Y, Colour.Picked);
+            if (outlines < _groupGhosts.Count)
+                props.Move(_groupGhosts[outlines], outline.Center, new Vector3(0f, outline.Yaw, 0f));
+            else
+                _groupGhosts.Add(props.PlaceBox(outline));
+            outlines++;
         }
 
         _spot = _drag == ArchitectDrag.AxisTurn ? _turnPivot : _axisFrom + _groupShift;
@@ -962,11 +985,13 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
                 var spots = GroupSpots();
                 var fits = _fit == GhostFit.Fits;
                 var copiesGroup = _axisCopies;
+                _groupLanded = fits && spots is not null && !copiesGroup;
                 Cancel();
                 if (fits && spots is not null && copiesGroup)
                     CopyGroup(spots);
-                else if (fits && spots is not null)
-                    SendGroup(spots);
+                else if (spots is not null && _groupLanded && !SendGroup(spots))
+                    ShowPickedWhereTheyStand();
+                _groupLanded = false;
                 return;
             case ArchitectDrag.AxisMove or ArchitectDrag.AxisTurn when _axisCopies:
                 if (_fit == GhostFit.Fits && _spot is { } copied && _carried is { } original)
@@ -996,6 +1021,8 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
     {
         if (_drag is ArchitectDrag.MovePiece or ArchitectDrag.AxisMove or ArchitectDrag.AxisTurn && _moving != 0)
             building.Show(_moving);
+        if (_drag is ArchitectDrag.AxisMove or ArchitectDrag.AxisTurn && IsGroup && !_groupLanded)
+            ShowPickedWhereTheyStand();
         if (_drag == ArchitectDrag.BoxSelect)
             BoxChanged?.Invoke(null);
 
@@ -1321,6 +1348,7 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
     {
         _expected = null;
         _groupExpected.Clear();
+        ShowPickedWhereTheyStand();
     }
 
     // Rotation: pitch, yaw and roll.
@@ -1433,27 +1461,34 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
     }
 
     // The picked pieces to these spots together, refused whole when one of them would not fit.
-    private void SendGroup(Dictionary<long, PieceSpot> moves)
+    private bool SendGroup(Dictionary<long, PieceSpot> moves)
     {
         foreach (var (id, spot) in moves)
         {
             if (!TryFindPicked(id, out var prop) || KeyOf(prop) is not { } key)
             {
                 Refused?.Invoke(GhostFit.NoGround);
-                return;
+                return false;
             }
 
             var fit = Judge(_catalogue[key], spot.Position, spot.Rotation.Y);
             if (fit != GhostFit.Fits)
             {
                 Refused?.Invoke(fit);
-                return;
+                return false;
             }
         }
 
         rpc.SendArchitectMoveMany([.. moves.Keys], [.. moves.Values.SelectMany(spot => MoveNumbers(spot))]);
         foreach (var (id, spot) in moves)
             _groupExpected[id] = spot;
+        return true;
+    }
+
+    private void ShowPickedWhereTheyStand()
+    {
+        foreach (var id in Picked)
+            building.ShowWhereItStands(id);
     }
 
     // A copy of each picked piece where the drag put it, each placed as a piece out of the drawer is: the originals stay
@@ -1862,7 +1897,7 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
 
     // The picked piece's outline and box follow it after the server moved it, and go with it. A piece just placed is
     // picked once it stands.
-    private void RefreshSelection()
+    private void RefreshSelection(IReadOnlyCollection<long> changed)
     {
         if (_pickWhenPlaced is { } placed && _pickAsset is { } asset && building.TryFindAt(asset, placed.Position, SameSpot, _pickAbove, out var id)
             && FindKey(asset) is { } key)
@@ -1877,6 +1912,10 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
         }
 
         if (_selected == 0 || _drag is ArchitectDrag.MovePiece or ArchitectDrag.AxisMove or ArchitectDrag.AxisTurn)
+            return;
+
+        // A change to pieces not picked leaves the picked ones, and their outlines, as they are
+        if (!Picked.Any(changed.Contains))
             return;
 
         // Pieces another change took away are picked no more

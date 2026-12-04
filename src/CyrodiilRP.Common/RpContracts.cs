@@ -265,6 +265,10 @@ public static partial class RpContracts
     [ClientToServer]
     public static partial void MentorChoose(string specialization);
 
+    // The registrar's freelance trade permit, bought for the price the window showed.
+    [ClientToServer]
+    public static partial void MentorBuyPermit();
+
     [ClientToServer]
     public static partial void MentorClose();
 
@@ -446,6 +450,30 @@ public static partial class RpContracts
     [ClientToServer]
     public static partial void BoardClose();
 
+    // A NotebookWindowView as JSON: opens the notebooks' window or brings it up to date.
+    [ServerToClient]
+    public static partial void NotebookState(string json);
+
+    // What buying or writing a notebook came to, in the player's language: done or refused.
+    [ServerToClient]
+    public static partial void NotebookAnswer(string text, bool done);
+
+    [ServerToClient]
+    public static partial void NotebookClosed();
+
+    // One of the notebooks the window lists, by its id, to read and write in.
+    [ClientToServer]
+    public static partial void NotebookOpen(long notebook);
+
+    [ClientToServer]
+    public static partial void NotebookCreate(string title);
+
+    [ClientToServer]
+    public static partial void NotebookWrite(long notebook, string text);
+
+    [ClientToServer]
+    public static partial void NotebookClose();
+
     [ClientToServer]
     public static partial void GamblingOpen(int opponent, bool rules);
 
@@ -618,19 +646,25 @@ public static partial class RpContracts
     [ServerToClient]
     public static partial void FisherRecords(string json);
 
-    // The plots of the player's area: the asset their signs stand as, each plot's id, then ten numbers a plot: its first
-    // tile x and y, width and depth in tiles, ground and height in centimetres, and its sign's x, y, z and yaw.
+    // The plots near the player: the asset their signs stand as, each plot's id, then ten numbers a plot: its first tile x
+    // and y, width and depth in tiles, ground and height in centimetres, and its sign's x, y, z and yaw. A plot not listed
+    // any more takes its pieces with it.
     [ServerToClient]
     public static partial void PlotsHere(string signAsset, long[] plots, float[] numbers);
 
-    // The pieces standing on the plots of the player's area: each one's id and asset, then twelve numbers a piece: x, y
-    // and z in centimetres, pitch, yaw and roll in degrees, its scale, 1 where it collides (0 where it is walked through),
-    // and the light it brings, red, green and blue (0 to 255) and its reach in centimetres (0 for none), and each one's game
-    // object (its ref id, 0 for a mesh the player's game stands itself).
+    // Pieces of one plot near the player that came or changed, the rest of the plot as it was: each one's id and asset,
+    // then twelve numbers a piece: x, y and z in centimetres, pitch, yaw and roll in degrees, its scale, 1 where it
+    // collides (0 where it is walked through), and the light it brings, red, green and blue (0 to 255) and its reach in
+    // centimetres (0 for none), and each one's game object (its ref id, 0 for a mesh the player's game stands itself). A
+    // big plot comes in several.
     [ServerToClient]
-    public static partial void PiecesHere(long[] pieces, string[] assets, float[] numbers, long[] references);
+    public static partial void PiecesStood(long plot, long[] pieces, string[] assets, float[] numbers, long[] references);
 
-    // The game dropped what it showed with its last pawn: the server answers with PlotsHere and PiecesHere.
+    // Pieces taken away, by their ids.
+    [ServerToClient]
+    public static partial void PiecesGone(long[] pieces);
+
+    // The game dropped what it showed with its last pawn: the server answers with PlotsHere and the pieces of each plot.
     [ClientToServer]
     public static partial void AskBuilding();
 
@@ -713,6 +747,18 @@ public static partial class RpContracts
     // The pieces picked block whoever walks into them, or not: a mesh only, the game's own objects collide in their own way.
     [ClientToServer]
     public static partial void ArchitectSetCollision(long[] pieces, bool collides);
+
+    // The owner of the plot built on lets the player of this number build on it with them.
+    [ClientToServer]
+    public static partial void ArchitectInviteBuilder(int player);
+
+    // The owner of the plot built on stops a builder, by the builder's character id.
+    [ClientToServer]
+    public static partial void ArchitectRemoveBuilder(long character);
+
+    // The owner of the plot built on shares it with their faction's ranks that hold Build, or stops.
+    [ClientToServer]
+    public static partial void ArchitectShareWithFaction(bool shared);
 
     // A piece's box as the game measured its mesh at its scale: min x, y, z, then max x, y, z, in centimetres.
     [ClientToServer]

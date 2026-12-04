@@ -19,6 +19,7 @@ namespace CyrodiilRP.Server.Admin;
 [JsonSerializable(typeof(List<StaffFactionView>))]
 [JsonSerializable(typeof(StaffFactionLookupView))]
 [JsonSerializable(typeof(List<AdminNoticeView>))]
+[JsonSerializable(typeof(List<AdminPlotView>))]
 internal sealed partial class AdminJson : JsonSerializerContext
 {
     // A whole lore card in letters as they are: in escapes six bytes long one written in Polish would not fit a message.

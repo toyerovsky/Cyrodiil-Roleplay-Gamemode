@@ -12,5 +12,9 @@
   "feeding.err.not_carried": "Nie masz już tego przy sobie.",
   "feeding.err.water": "Wodę pije się samemu, z jeziora albo rzeki.",
   "feeding.err.too_far": "Postać {name} jest za daleko.",
-  "feeding.err.other": "Nie udało się nakarmić postaci {name}."
+  "feeding.err.other": "Nie udało się nakarmić postaci {name}.",
+  "feeding.drink.option": "Napij się wody",
+  "feeding.drink.still": "Jeszcze pijesz.",
+  "feeding.drink.no_water": "Nie ma tu wody do picia.",
+  "feeding.drink.failed": "Nie udało się napić."
 }

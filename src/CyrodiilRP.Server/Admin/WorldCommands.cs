@@ -41,7 +41,7 @@ internal sealed partial class WorldCommands(CommandRegistry commands, IEntities 
     [EventHandler(Stage.Validate)]
     public void CheckWeather(in WeatherChangeEvent change, EventContext context)
     {
-        if (_weathers.RefusesWeather(change.Area.AreaId.ToString(), change.WeatherFormId.Value))
+        if (_weathers.RefusesWeather(change.Area.FullAreaId.Area.ToString(), change.WeatherFormId.Value))
             context.Cancel();
     }
 
@@ -72,9 +72,9 @@ internal sealed partial class WorldCommands(CommandRegistry commands, IEntities 
 
         area.SetWeatherFormId(new FormId(form));
         area.SetTransitionRatio(WholeTransition);
-        _weathers.HoldWeather(area.AreaId.ToString(), form);
-        audit.Log(WeatherAction, call.Sender.Ref, details: new AreaDetails(area.AreaId.ToString(), call.Words[0]));
-        call.Reply(AdminText.WeatherSet(area: area.AreaId.ToString(), weather: call.Words[0]));
+        _weathers.HoldWeather(area.FullAreaId.Area.ToString(), form);
+        audit.Log(WeatherAction, call.Sender.Ref, details: new AreaDetails(area.FullAreaId.Area.ToString(), call.Words[0]));
+        call.Reply(AdminText.WeatherSet(area: area.FullAreaId.Area.ToString(), weather: call.Words[0]));
     }
 
     // The world's clock only goes forward, so a time of day already gone by is the next day's.

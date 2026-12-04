@@ -63,6 +63,11 @@ internal static class ColumnLengths
     // The server allows 300 by default, the column leaves the server owner room to allow more.
     public const int NoticeText = 1000;
 
+    // The server allows 40 and 4000 by default, the columns leave the server owner room to allow more.
+    public const int NotebookTitle = 64;
+
+    public const int NotebookText = 8000;
+
     // The catalogue's longest item name is 37.
     public const int ItemName = 64;
 

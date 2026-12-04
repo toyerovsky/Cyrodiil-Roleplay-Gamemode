@@ -11,6 +11,7 @@ using CyrodiilRP.Server.Exchange;
 using CyrodiilRP.Server.Infrastructure;
 using CyrodiilRP.Server.Localization;
 using CyrodiilRP.Server.Network;
+using CyrodiilRP.Server.Permits;
 using CyrodiilRP.Server.Players;
 using CyrodiilRP.Server.Talk;
 using CyrodiilRP.Server.Traders;
@@ -33,6 +34,7 @@ internal sealed partial class AuctionHouse(
     ExchangeInventory carried,
     AuctionInventory goods,
     KnownItems known,
+    MerchantPermits permits,
     Wallet wallet,
     GoldDeliveries deliveries,
     Persistence persistence,
@@ -178,7 +180,8 @@ internal sealed partial class AuctionHouse(
 
         var held = ReadGoods(player.Id);
         var item = held.Find(request.Item);
-        if (AuctionChecks.CheckPost(request, item, held.Gold, open.Lists?.Selling.Count ?? 0, Settings, MaxPrice) is { } refused)
+        var terms = FindTerms(player.Id);
+        if (AuctionChecks.CheckPost(request, item, held.Gold, open.Lists?.Selling.Count ?? 0, terms.MaxLots, Settings, MaxPrice) is { } refused)
         {
             Answer(player, refused, false);
             return;
@@ -200,6 +203,9 @@ internal sealed partial class AuctionHouse(
             StartPrice = request.StartPrice > 0 ? request.StartPrice : null,
             BuyoutPrice = request.BuyoutPrice > 0 ? request.BuyoutPrice : null,
             Fee = fee,
+            SellerTier = terms.Tier,
+            SellerCity = terms.City,
+            CutPercent = terms.CutPercent,
             Status = AuctionLotStatus.Open,
             CreatedAt = now,
             EndsAt = now + TimeSpan.FromHours(request.Hours),
@@ -223,7 +229,7 @@ internal sealed partial class AuctionHouse(
             long? lotId;
             try
             {
-                lotId = await persistence.Writer.EnqueueAsync(PostAction, (db, ct) => AuctionBook.PostAsync(db, lot, Settings.MaxLots, ct));
+                lotId = await persistence.Writer.EnqueueAsync(PostAction, (db, ct) => AuctionBook.PostAsync(db, lot, terms.MaxLots, ct));
             }
             catch (Exception exception)
             {
@@ -236,7 +242,7 @@ internal sealed partial class AuctionHouse(
             _busy.Remove(player);
             if (lotId is not { } posted)
             {
-                Finish(player, HandBack(player, open.CharacterId, lot, fee) ? AuctionText.TooMany(Settings.MaxLots) : AuctionText.Kept, false);
+                Finish(player, HandBack(player, open.CharacterId, lot, fee) ? AuctionText.TooMany(terms.MaxLots) : AuctionText.Kept, false);
                 return;
             }
 
@@ -316,7 +322,7 @@ internal sealed partial class AuctionHouse(
             AuctionBuyResult result;
             try
             {
-                result = await persistence.Writer.EnqueueAsync(BuyAction, (db, ct) => AuctionBook.BuyAsync(db, lotId, open.CharacterId, price, Settings.CutPercent, now, ct));
+                result = await persistence.Writer.EnqueueAsync(BuyAction, (db, ct) => AuctionBook.BuyAsync(db, lotId, open.CharacterId, price, now, ct));
             }
             catch (Exception exception)
             {
@@ -461,9 +467,17 @@ internal sealed partial class AuctionHouse(
         ? wallet.TryGive(player.Id, parcel.Gold)
         : TryStack(parcel.Form, parcel.CustomItem, parcel.Health, parcel.Charge, out var stack) && goods.TryGive(player.Id, stack, parcel.Count);
 
-    // What the carried items a lot can be made of are: those the mode names and the house sorts into a kind of goods.
+    // What the carried items a lot can be made of are: those the mode names and the house sorts into a kind of goods, but
+    // a trade permit.
     private ExchangeHoldings ReadGoods(PlayerId player) =>
-        carried.Read(player, item => known.Describe(item) is { } found && AuctionCategories.IsGoods(found.Type) ? found : null);
+        carried.Read(player, item => !permits.IsPermit(item) && known.Describe(item) is { } found && AuctionCategories.IsGoods(found.Type) ? found : null);
+
+    // By the permit the seller carries now.
+    private AuctionTerms FindTerms(PlayerId player)
+    {
+        var standing = permits.Read(player);
+        return Settings.FindTerms(standing.Tier, standing.City);
+    }
 
     // The stack a lot keeps. False for a custom item no mod defines in this run: what holds it waits, as it would for a
     // character out of the world, until one defines it again.
@@ -496,7 +510,7 @@ internal sealed partial class AuctionHouse(
             List<AuctionLot> closed;
             try
             {
-                closed = await persistence.Writer.EnqueueAsync(SettleJob, (db, ct) => AuctionBook.CloseDueAsync(db, Settings.CutPercent, now, ct));
+                closed = await persistence.Writer.EnqueueAsync(SettleJob, (db, ct) => AuctionBook.CloseDueAsync(db, now, ct));
             }
             catch (Exception exception)
             {
@@ -673,7 +687,7 @@ internal sealed partial class AuctionHouse(
 
         var held = ReadGoods(player.Id);
         _open[player] = open with { Seen = held };
-        var json = JsonSerializer.Serialize(AuctionViews.Build(lists, open.Query, held, open.CharacterId, Settings, MaxPrice, clock.UtcNow), AuctionJson.Default.AuctionView);
+        var json = JsonSerializer.Serialize(AuctionViews.Build(lists, open.Query, held, open.CharacterId, FindTerms(player.Id), Settings, MaxPrice, clock.UtcNow), AuctionJson.Default.AuctionView);
         if (open.Seen is null)
             rpc.SendAuctionOpened(player.Id, json);
         else

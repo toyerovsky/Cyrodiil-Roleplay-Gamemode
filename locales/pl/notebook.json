@@ -1,0 +1,32 @@
+{
+  "notebook.cmd.notebook": "/notebook - otwórz lub zamknij swoje notatniki: czytaj je, pisz w nich, kup nowy",
+  "notebook.option": "Notatniki",
+  "notebook.created": "Kupujesz notatnik „{title}” za {price} sztuk złota. Jest w twoim plecaku.",
+  "notebook.written": "Zapisano „{title}”.",
+  "notebook.title_empty": "Notatnik potrzebuje tytułu.",
+  "notebook.title_too_long": {
+    "one": "Tytuł może mieć najwyżej {count} znak.",
+    "few": "Tytuł może mieć najwyżej {count} znaki.",
+    "many": "Tytuł może mieć najwyżej {count} znaków.",
+    "other": "Tytuł może mieć najwyżej {count} znaku."
+  },
+  "notebook.text_too_long": {
+    "one": "Notatnik mieści najwyżej {count} znak.",
+    "few": "Notatnik mieści najwyżej {count} znaki.",
+    "many": "Notatnik mieści najwyżej {count} znaków.",
+    "other": "Notatnik mieści najwyżej {count} znaku."
+  },
+  "notebook.too_many_lines": {
+    "one": "Notatnik mieści najwyżej {count} wiersz.",
+    "few": "Notatnik mieści najwyżej {count} wiersze.",
+    "many": "Notatnik mieści najwyżej {count} wierszy.",
+    "other": "Notatnik mieści najwyżej {count} wiersza."
+  },
+  "notebook.markup": "Notatnik nie przyjmuje znaku '<'.",
+  "notebook.control_character": "Pisz zwykłymi znakami: bez tabulatorów i innych znaków specjalnych.",
+  "notebook.poor": "Notatnik kosztuje {price} sztuk złota, a masz przy sobie mniej.",
+  "notebook.not_carried": "Nie masz już przy sobie tego notatnika.",
+  "notebook.not_ready": "Notatniki nie są jeszcze gotowe. Spróbuj za chwilę.",
+  "notebook.unknown_picture": "Nie ma tu takiego obrazka. Wybierz go zakładką Obrazek.",
+  "notebook.picture_changed": "Obrazek na zapisanym papierze można tylko zeskrobać w całości, a w jego miejscu nic się nie zapisze."
+}
