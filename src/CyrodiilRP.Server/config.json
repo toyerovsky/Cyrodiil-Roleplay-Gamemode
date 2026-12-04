@@ -569,6 +569,46 @@
       { "note": "Road guard 4 of 4", "npc": "0018B118", "cell": [29, 24], "position": [172987.7, -144246.9, 10102.9], "radius": 2000,
         "outfit": ["00028ADF", "00028AE1", "00028ADE", "00028AE0", "00028AE2", "000352D3", "000229BA"] }
     ],
+    // Where a character comes back after dying: the nearest of these that lies in a zone beginning at or below the
+    // character's level. All are in the outside world: villages, inns and the stables at a city's gate. Positions
+    // are the map markers of the catalog (places.json, "ue"), in centimetres.
+    // The note of one place everybody comes back at, whatever the level. Empty: the rule by level.
+    "fixedSafePlace": "",
+    "safePlaces": [
+      { "note": "Black Waterside Stables, from level 1", "position": [160503.1, -131547.4, 10212.8], "yaw": -129.27 },
+      { "note": "Harlun's Watch, from level 1", "position": [171197.0, -114671.5, 9094.1], "yaw": -10.75 },
+      { "note": "Drakelowe, from level 1", "position": [180245.5, -62894.9, 2536.6], "yaw": -67.08 },
+      { "note": "Cropsford, from level 1", "position": [126671.4, -29946.7, 1839.1], "yaw": -21.25 },
+      { "note": "Weye, from level 1", "position": [1645.7, -90697.1, 1187.3], "yaw": -204.59 },
+      { "note": "Wawnet Inn, from level 1", "position": [-2982.2, -89985.3, 1595.4], "yaw": -26.97 },
+      { "note": "Roxey Inn, from level 1", "position": [69255.5, -146769.8, 4336.6], "yaw": -153.03 },
+      { "note": "Pell's Gate, from level 11", "position": [30496.5, -35006.2, 797.0], "yaw": -90 },
+      { "note": "Chestnut Handy Stables, from level 1", "position": [24482.4, -90656.8, 4009.9], "yaw": -45 },
+      { "note": "Bay Roan Stables, from level 8", "position": [94152.7, 40394.8, 1282.8], "yaw": -225 },
+      { "note": "Imperial Bridge Inn, from level 1", "position": [192557.1, 31560.5, 1037.8], "yaw": -129.27 },
+      { "note": "Aleswell, from level 1", "position": [18584.6, -147070.2, 12937.1], "yaw": 81.89 },
+      { "note": "Bleaker's Way, from level 11", "position": [40722.3, -170146.8, 13958.3], "yaw": 7.4 },
+      { "note": "Weynon Priory, from level 11", "position": [-81426.1, -122724.0, 19016.1], "yaw": -95.73 },
+      { "note": "North Country Stables, from level 11", "position": [-91766.7, -126494.1, 20102.9], "yaw": -135 },
+      { "note": "Faregyl Inn, from level 11", "position": [31511.4, -1982.9, 2001.5], "yaw": -90 },
+      { "note": "Inn of Ill Omen, from level 11", "position": [43427.9, 3685.8, 5642.7], "yaw": -26.97 },
+      { "note": "Brindle Home, from level 11", "position": [-78721.3, -61471.1, 11242.7], "yaw": -90 },
+      { "note": "Wildeye Stables, from level 11", "position": [43648.9, -212443.7, 36839.8], "yaw": -180 },
+      { "note": "Border Watch, from level 11", "position": [103000.6, 161155.9, 3149.6], "yaw": -90 },
+      { "note": "Water's Edge, from level 11", "position": [116972.9, 161045.9, 69.0], "yaw": -90 },
+      { "note": "Blankenmarch, from level 11", "position": [155948.7, 172652.9, 2985.8], "yaw": -90 },
+      { "note": "Five Riders Stables, from level 11", "position": [118618.1, 197417.9, 706.7], "yaw": 0 },
+      { "note": "The Drunken Dragon Inn, from level 11", "position": [182714.3, 127942.8, 8897.4], "yaw": -112.92 },
+      { "note": "Grateful Pass Stables, from level 14", "position": [-105730.9, -5928.7, 8144.8], "yaw": 90 },
+      { "note": "Gottshaw Inn, from level 14", "position": [-231963.7, 22922.9, 9128.1], "yaw": -49.89 },
+      { "note": "Shardrock, from level 14", "position": [-154724.3, -13454.4, 9716.0], "yaw": -110.05 },
+      { "note": "Shetcombe Farm, from level 14", "position": [-186562.1, 6041.3, 12037.7], "yaw": -204.82 },
+      { "note": "Priory of the Nine, from level 14", "position": [-21542.9, 24605.5, 1734.9], "yaw": 60.52 },
+      { "note": "Horse Whisperer Stables, from level 18", "position": [-273157.9, 36819.9, 806.0], "yaw": 90 },
+      { "note": "Brina Cross Inn, from level 18", "position": [-265778.4, 14817.1, 9872.7], "yaw": -130.11 },
+      { "note": "Gweden Farm, from level 18", "position": [-242411.9, 61154.2, 6339.8], "yaw": 64.7 },
+      { "note": "Whitmond Farm, from level 18", "position": [-272845.1, 33051.1, 1640.6], "yaw": -26.97 }
+    ],
     "entries": [
       {
         "id": "imperial-city",

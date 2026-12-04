@@ -22,6 +22,13 @@ internal sealed class ZoneSettings
     public int RespawnSeconds { get; set; } = 240;
     public ZoneFixedStrength FixedStrength { get; set; } = new();
     public List<ZonePatrol> Patrols { get; set; } = [];
+
+    // Where a character comes back after dying: the nearest of these in a zone that begins at or below its level.
+    public List<ZoneSafePlace> SafePlaces { get; set; } = [];
+
+    // The note of the one safe place everybody comes back at, whatever the level and the place of death. Empty: the
+    // nearest by level.
+    public string FixedSafePlace { get; set; } = string.Empty;
     public List<ZoneDefinition> Entries { get; set; } = [];
 
     private HashSet<uint>? _kept;
@@ -64,6 +71,12 @@ internal sealed class ZoneSettings
             throw new InvalidOperationException("Zone fixed strength needs a level, positive multipliers and creature form ids in hex.");
         if (Patrols.FirstOrDefault(patrol => !patrol.IsValid()) is { } badPatrol)
             throw new InvalidOperationException($"Zone patrol '{badPatrol.Note}' needs an NPC form id, a cell, a position, a radius and outfit form ids.");
+
+        if (SafePlaces.FirstOrDefault(place => !place.IsValid()) is { } badPlace)
+            throw new InvalidOperationException($"Zone safe place '{badPlace.Note}' needs a position of three numbers and a yaw.");
+
+        if (FixedSafePlace.Length > 0 && SafePlaces.All(place => place.Note != FixedSafePlace))
+            throw new InvalidOperationException($"Zone fixed safe place '{FixedSafePlace}' must be the note of one of zones.safePlaces.");
 
         var identifiers = new HashSet<string>(StringComparer.Ordinal);
         foreach (var zone in Entries)

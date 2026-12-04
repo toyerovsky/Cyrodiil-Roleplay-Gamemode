@@ -125,6 +125,11 @@ All of it runs on the server before the SDK's respawn pass, from `ZoneSpawns`:
 
    A companion of another form gets the items the SDK gives a creature it rolls itself: those of its template, the
    leveled ones rolled. `"enabled": false` turns companions off.
+9. **Safe places** (`zones.safePlaces`, `ZoneHomes`). The server keeps each character's spawn point on the place it
+   comes back at after dying: the nearest safe place that lies in a zone beginning at or below the character's
+   level, so nobody comes back among creatures above them. The places are villages, inns and the stables at a
+   city's gate, all in the outside world. Inside a cave or a house the distance counts from the last spot
+   outside. `zones.fixedSafePlace` names one place for everybody instead.
 
 Spawned creatures keep the level their spawner rolled (`ZoneSpawnCorrections`), also after respawns.
 
@@ -186,7 +191,7 @@ client masters its cell.
 
 ## Configuration
 
-`zones` in the mod's `server/config.json`: `enabled`, `companions`, `groupHealthPerPlayer`, `lists`, `remove`, `keepLists`,
+`zones` in the mod's `server/config.json`: `enabled`, `companions`, `safePlaces`, `groupHealthPerPlayer`, `lists`, `remove`, `keepLists`,
 `refill`, `ownLists`, `registerLists`, `fixedStrength`, `patrols` and `entries`. Edit the deployed config and restart to tune it without a build.
 Startup refuses a form id that is not hex, a share outside (0, 1], a refill with tries but no list or with more than
 10 tries, an own list with an id below `FF000000`, without entries or with a weight outside 1 to 64, a zone whose
