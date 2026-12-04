@@ -35,7 +35,7 @@ public sealed class JobAreasTests : IDisposable
         var quarry = Assert.Single(Registry().Quarries);
 
         Assert.Equal("Great Forest Quarry", quarry.Name);
-        Assert.True(Vector3.Distance(new Vector3(1000f, -2000f, 100f), quarry.Center) < 0.01f, $"{quarry.Center}"); // 100/70 cm a unit, Y flipped
+        Assert.True(Vector3.Distance(new Vector3(1000.125f, -2000.25f, 100.0125f), quarry.Center) < 0.01f, $"{quarry.Center}"); // 91.44/64 cm a unit, Y flipped
         Assert.Equal(4000f, quarry.Radius);
         Assert.True(quarry.Holds(new Vector3(4500f, -2000f, 100f)));
         Assert.False(quarry.Holds(new Vector3(5001f, -2000f, 100f)));
@@ -102,7 +102,7 @@ public sealed class JobAreasTests : IDisposable
 
         Assert.Equal(["Old Mill", "Pell's Gate Lumber Camp"], camps.Select(camp => camp.Name));
         Assert.Equal(3000f, camps[0].Radius); // 0 in the config takes lumberCampRadius
-        Assert.True(Vector3.Distance(new Vector3(1000f, -2000f, 100f), camps[1].Center) < 0.01f, $"{camps[1].Center}");
+        Assert.True(Vector3.Distance(new Vector3(1000.125f, -2000.25f, 100.0125f), camps[1].Center) < 0.01f, $"{camps[1].Center}");
         Assert.Equal(3000f, camps[1].Radius);
         Assert.Empty(_logger.Warnings);
     }
