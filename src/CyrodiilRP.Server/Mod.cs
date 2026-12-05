@@ -23,6 +23,7 @@ internal sealed partial class Mod(Persistence persistence, StaffRoles roles, Fac
         config.Permits.Check();
         config.Notebooks.Check();
         config.Dungeons.RequireValid();
+        config.Ground.RequireValid();
         var migration = persistence.RequireSchema();
         roles.Load();
         factions.Load();

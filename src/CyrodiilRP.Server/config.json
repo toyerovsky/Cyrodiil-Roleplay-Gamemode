@@ -21,6 +21,13 @@
     "afterMinutes": 5
   },
 
+  // Every clearEveryMinutes the items players dropped are cleared from the ground (0: never), after a warning in
+  // everyone's chat warnSeconds before. The world's own items stay.
+  "ground": {
+    "clearEveryMinutes": 60,
+    "warnSeconds": [60, 10]
+  },
+
   // The most gold one trade or /agold moves.
   "economy": {
     "maxPayment": 100000

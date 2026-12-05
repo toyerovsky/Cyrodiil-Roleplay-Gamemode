@@ -50,6 +50,8 @@ client half (`client/`) and a server half (`server/`), built on the platform's S
   it, lines centred with a tab, the game's painted capitals as `{M}` and the pictures of its books as
   `{picture:name}` (a server may escape them, or hide some pictures). Whoever carries one
   may write in it, so a stolen ledger can be read and forged. See `docs/features/notebooks.md`.
+- **Clearing the ground:** once an hour what players dropped is cleared from the ground, after a warning in everyone's
+  chat a minute and ten seconds before. The world's own items stay. See `docs/features/ground-clearing.md`.
 - **Stable:** a stablemaster NPC sells the game's five horses, one a character, called from the G wheel in the open world
   and ridden by its owner alone. See `docs/features/stable.md`.
 - **Specializations:** nine, three in each of the warrior's, the mage's and the support's path, cap how far a
