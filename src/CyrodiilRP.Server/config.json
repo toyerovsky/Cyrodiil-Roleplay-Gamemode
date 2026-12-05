@@ -28,6 +28,17 @@
     "warnSeconds": [60, 10]
   },
 
+  // The goodie box: its name, value and weight, how often (0 to 1) an enemy a player kills drops one, and its table.
+  // A line of the table names an item of the catalogue by its id (or a custom item as "custom:<key>"), how many come
+  // (min to max), how often it falls compared with the other lines (weight) and how rare the page shows it
+  // (Common, Uncommon, Rare, Legendary). Without a table here the mode's own is used.
+  "goodies": {
+    "name": "Goodie Box",
+    "value": 25,
+    "weight": 1,
+    "dropChance": 0.05
+  },
+
   // The most gold one trade or /agold moves.
   "economy": {
     "maxPayment": 100000

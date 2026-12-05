@@ -43,4 +43,6 @@ internal sealed partial class RpConfig
     public DungeonSettings Dungeons { get; set; } = new();
 
     public GroundSettings Ground { get; set; } = new();
+
+    public GoodieSettings Goodies { get; set; } = new();
 }

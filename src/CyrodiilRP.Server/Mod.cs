@@ -1,3 +1,4 @@
+using CyrodiilRP.Server.Admin;
 using CyrodiilRP.Server.Faction;
 using CyrodiilRP.Server.Infrastructure;
 using CyrodiilRP.Server.Staff;
@@ -24,6 +25,7 @@ internal sealed partial class Mod(Persistence persistence, StaffRoles roles, Fac
         config.Notebooks.Check();
         config.Dungeons.RequireValid();
         config.Ground.RequireValid();
+        config.Goodies.RequireValid(ItemCatalog.Shipped);
         var migration = persistence.RequireSchema();
         roles.Load();
         factions.Load();
