@@ -175,9 +175,8 @@ does not regrow the forest.
 `value`, `weight`, `damage`, `armor`, `mesh`, `scale`, `icon` (another item's inventory icon) and `enchantment` it sets
 in place of the base's (the config's comment shows an enchantment's shape). A felled tree gives **Firewood** (a Stone
 Brick shown with a static mesh and Gnarl Bark's icon, so it drops, bounces and sounds like what it looks like), and the **Lumber Axe** is an
-Iron Battle Axe that does 1 damage in a fight and chops as a tier 1 axe. A drop, an axe or `giveOnJoin` names one as
-`"custom:"` and its `key`; `giveOnJoin` gives each player one of each on joining when they carry none (nothing by
-default: the lumber axe is bought). Custom items last one server session: a restart loses those in saved inventories.
+Iron Battle Axe that does 1 damage in a fight and chops as a tier 1 axe. A drop or an axe names one as `"custom:"` and
+its `key`; the staff give one through the admin panel, and the lumber axe is bought. Custom items last one server session: a restart loses those in saved inventories.
 
 ## Not done yet
 
