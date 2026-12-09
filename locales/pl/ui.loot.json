@@ -1,0 +1,11 @@
+{
+  "ui.loot.lead": "Masz to już w plecaku.",
+  "ui.loot.prizes": "Co dostajesz",
+  "ui.loot.close": "Zamknij",
+  "ui.loot.title.GoodieBox": "Skrzynka z łupem",
+  "ui.loot.title.DelveChest": "Łupy z wyprawy",
+  "ui.loot.rarity.Common": "Pospolite",
+  "ui.loot.rarity.Uncommon": "Niepospolite",
+  "ui.loot.rarity.Rare": "Rzadkie",
+  "ui.loot.rarity.Legendary": "Legendarne"
+}

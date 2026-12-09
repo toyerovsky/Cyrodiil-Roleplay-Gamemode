@@ -1,0 +1,5 @@
+{
+  "ui.delve.banner.Waiting": "Oczyść loch, by otworzyć jego skrzynię",
+  "ui.delve.banner.Slain": "Pokonane stworzenia: {slain} / {total}",
+  "ui.delve.banner.Open": "Loch oczyszczony: skrzynia jest otwarta"
+}

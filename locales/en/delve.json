@@ -1,0 +1,9 @@
+{
+  "delve.chest_name_epic": "Epic Dungeon Chest",
+  "delve.chest_name_legendary": "Legendary Dungeon Chest",
+  "delve.chest_name": "Dungeon Chest",
+  "delve.unlocked": "The last creature fell, and the spoils of the delve with it.",
+  "delve.not_yours": "These spoils are not for the taking.",
+  "delve.not_counted": "You were not part of this delve, so its spoils are not yours.",
+  "delve.taken": "You already took your share of these spoils."
+}

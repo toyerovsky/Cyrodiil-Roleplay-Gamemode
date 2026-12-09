@@ -41,4 +41,10 @@ internal sealed partial class RpConfig
 
     public NotebookSettings Notebooks { get; set; } = new();
     public DungeonSettings Dungeons { get; set; } = new();
+
+    public GroundSettings Ground { get; set; } = new();
+
+    public GoodieSettings Goodies { get; set; } = new();
+
+    public DelveSettings Delve { get; set; } = new();
 }

@@ -1,0 +1,11 @@
+{
+  "ui.loot.lead": "It is in your pack now.",
+  "ui.loot.prizes": "What you got",
+  "ui.loot.close": "Close",
+  "ui.loot.title.GoodieBox": "Goodie Box",
+  "ui.loot.title.DelveChest": "Spoils of the Delve",
+  "ui.loot.rarity.Common": "Common",
+  "ui.loot.rarity.Uncommon": "Uncommon",
+  "ui.loot.rarity.Rare": "Rare",
+  "ui.loot.rarity.Legendary": "Legendary"
+}

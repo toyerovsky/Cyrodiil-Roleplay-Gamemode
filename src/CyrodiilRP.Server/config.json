@@ -21,6 +21,38 @@
     "afterMinutes": 5
   },
 
+  // Every clearEveryMinutes the items players dropped are cleared from the ground (0: never), after a warning in
+  // everyone's chat warnSeconds before. The world's own items stay.
+  "ground": {
+    "clearEveryMinutes": 60,
+    "warnSeconds": [60, 10]
+  },
+
+  // The goodie box: its name, value and weight, how often (0 to 1) an enemy a player kills drops one, and its table.
+  // A line of the table names an item of the catalogue by its id (a custom item as "custom:<key>", one of the game's
+  // leveled item lists as "list:<editor id>" rolled at "level"), how many come (min to max), how often it falls
+  // compared with the other lines (weight) and how rare the page shows it (Common, Uncommon, Rare, Legendary).
+  // Without a table here the mode's own is used.
+  "goodies": {
+    "name": "Goodie Box",
+    "value": 25,
+    "weight": 1,
+    "dropChance": 0.05
+  },
+
+  // The reward chest of a dungeon run: dropped where the run's last creature fell or, if none ever showed, at a
+  // character of the run after openAfterSeconds. Each character of the run then takes prizesEach prizes from it, once
+  // (one more from an epic chest, two more from a legendary one), of the table of its tier, rolled on the odds of the
+  // zone the run belongs to. The mode's own tables (a band of zone levels and a tier, low-standard to
+  // elite-legendary) and odds are used unless tables and zones are written here, lines as the goodie box's, see
+  // docs/features/delve-chest.md.
+  "delve": {
+    "enabled": true,
+    "tokenName": "Spoils of the Delve",
+    "prizesEach": 3,
+    "openAfterSeconds": 120
+  },
+
   // The most gold one trade or /agold moves.
   "economy": {
     "maxPayment": 100000

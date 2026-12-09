@@ -17,7 +17,7 @@ internal static class AdminActions
     ];
 
     private static readonly string[] SanctionsTab = [StaffPermissions.Unban, StaffPermissions.Unmute, StaffPermissions.Unfreeze];
-    private static readonly string[] WorldTab = [StaffPermissions.Teleport, StaffPermissions.Time, StaffPermissions.Weather, StaffPermissions.Spawn, StaffPermissions.Notice];
+    private static readonly string[] WorldTab = [StaffPermissions.Teleport, StaffPermissions.Time, StaffPermissions.Weather, StaffPermissions.Kill, StaffPermissions.Clear, StaffPermissions.Spawn, StaffPermissions.Notice];
 
     // Players and the audit for every role, the others only for a role that may use something on them.
     public static IReadOnlyList<string> ListTabs(Func<string, bool> allows)

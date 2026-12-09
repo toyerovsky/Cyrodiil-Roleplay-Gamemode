@@ -29,6 +29,27 @@ public sealed class AdminRulesTests
     }
 
     [Theory]
+    [InlineData("1", 1)]
+    [InlineData("40", 40)]
+    [InlineData("500", CreatureCommands.MostMetres)]
+    public void A_kill_reaches_from_1_to_500_metres(string text, int metres)
+    {
+        Assert.True(CreatureCommands.TryMetres(text, out var parsed));
+        Assert.Equal(metres, parsed);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("501")]
+    [InlineData("-5")]
+    [InlineData("2.5")]
+    [InlineData("far")]
+    public void Any_other_reach_is_refused(string text)
+    {
+        Assert.False(CreatureCommands.TryMetres(text, out _));
+    }
+
+    [Theory]
     [InlineData(90f, 780f, 690f)]
     [InlineData(720f, 720f, 0f)]
     [InlineData(1428f, 720f, 732f)]

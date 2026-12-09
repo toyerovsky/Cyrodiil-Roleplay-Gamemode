@@ -20,6 +20,9 @@ internal sealed partial class WebPages(CefHost cef, PawnWatch pawn, ILogger logg
     // The zone's name, beside the party's panel: both are only read, and they stand in different places.
     public const int ZoneLayer = PartyLayer;
 
+    // A dungeon run's progress over the health bar, beside the zone's name under the compass: both are only read.
+    public const int DelveLayer = PartyLayer;
+
     public const int FrozenLayer = 2;
 
     public const int AsksLayer = 3;
@@ -47,6 +50,10 @@ internal sealed partial class WebPages(CefHost cef, PawnWatch pawn, ILogger logg
 
     // Beside the board's: one of the windows a player opens for themselves, one at a time.
     public const int NotebookLayer = BoardLayer;
+
+    // Beside the notebooks': a goodie box is opened from the pack and a delve chest is the game's own window, so no
+    // window of the mode is open under the card.
+    public const int LootLayer = BoardLayer;
 
     public const int StableLayer = 10;
 

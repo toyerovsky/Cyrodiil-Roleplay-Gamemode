@@ -9,6 +9,7 @@ namespace CyrodiilRP.Tests.Database;
 public sealed class LevelZonesMigrationTests(PostgresFixture pg) : IClassFixture<PostgresFixture>
 {
     private const string BeforeZones = "20261125170241_FishingProgress";
+    private const string Zones = "20261126211635_LevelZones";
     private const string CustomPermission = "custom.permission";
 
     [Fact]
@@ -22,7 +23,7 @@ public sealed class LevelZonesMigrationTests(PostgresFixture pg) : IClassFixture
             WHERE name = {StaffRole.Admin}
             """);
 
-        await db.Database.MigrateAsync();
+        await db.GetService<IMigrator>().MigrateAsync(Zones);
 
         var permissions = await db.StaffRoles.AsNoTracking().Where(role => role.Name == StaffRole.Admin).Select(role => role.Permissions).SingleAsync();
         Assert.Equal([StaffPermissions.Kick, CustomPermission, StaffPermissions.Zone], permissions);

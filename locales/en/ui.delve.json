@@ -1,0 +1,5 @@
+{
+  "ui.delve.banner.Waiting": "Clear the dungeon to open its chest",
+  "ui.delve.banner.Slain": "Creatures slain: {slain} / {total}",
+  "ui.delve.banner.Open": "Dungeon clear: the chest is open"
+}

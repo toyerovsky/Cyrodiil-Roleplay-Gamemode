@@ -55,6 +55,12 @@
         <EmbeddedResource Include="Zones\game-people.json" LogicalName="zone-game-people.json" />
     </ItemGroup>
 
+    <!-- The game's leveled item lists a loot line may roll (tools/generate-loot-lists.py writes loot-lists.json). -->
+    <ItemGroup>
+        <EmbeddedResource Include="Goodies\loot-lists.json" LogicalName="loot-lists.json" />
+        <EmbeddedResource Include="Dungeons\delve-loot.json" LogicalName="delve-loot.json" />
+    </ItemGroup>
+
     <!-- What every item of the game is to the crafting: a trade's product, a material, a relic or exempt. -->
     <ItemGroup>
         <EmbeddedResource Include="Crafting\classification.json" LogicalName="classification.json" />

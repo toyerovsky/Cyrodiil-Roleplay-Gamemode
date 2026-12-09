@@ -24,6 +24,9 @@ public static class StaffPermissions
     public const string Item = "aitem";
     public const string Time = "atime";
     public const string Weather = "aweather";
+    public const string Kill = "akill";
+    public const string Delve = "adelve";
+    public const string Clear = "aclear";
     public const string Kick = "akick";
     public const string Ban = "aban";
     public const string Unban = "aunban";
