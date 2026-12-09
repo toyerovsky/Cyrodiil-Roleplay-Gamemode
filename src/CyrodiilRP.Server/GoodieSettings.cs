@@ -1,3 +1,4 @@
+using CyrodiilRP.Common.Goodies;
 using CyrodiilRP.Server.Admin;
 using CyrodiilRP.Server.Goodies;
 
@@ -42,23 +43,6 @@ internal sealed class GoodieSettings
         if (DropChance is < 0 or > 1)
             throw new InvalidOperationException($"server/config.json: goodies.dropChance is {DropChance}, not between 0 and 1.");
 
-        if (Loot.Count == 0)
-            throw new InvalidOperationException("server/config.json: goodies.loot is empty, so a box would hold nothing.");
-
-        foreach (var loot in Loot)
-        {
-            if (!loot.Item.StartsWith(KnownItems.CustomPrefix, StringComparison.Ordinal)
-                && !catalog.All.Any(item => item.Id.Equals(loot.Item, StringComparison.Ordinal)))
-                throw new InvalidOperationException($"server/config.json: goodies.loot names {loot.Item}, which the item catalogue does not have.");
-
-            if (loot.Weight < 1)
-                throw new InvalidOperationException($"server/config.json: goodies.loot {loot.Item} has weight {loot.Weight}, below 1.");
-
-            if (loot.Min < 1)
-                throw new InvalidOperationException($"server/config.json: goodies.loot {loot.Item} has min {loot.Min}, below 1.");
-
-            if (loot.Max < loot.Min)
-                throw new InvalidOperationException($"server/config.json: goodies.loot {loot.Item} has max {loot.Max}, below its min {loot.Min}.");
-        }
+        LootTableRules.RequireValid("goodies.loot", Loot, catalog, LootLists.Shipped);
     }
 }

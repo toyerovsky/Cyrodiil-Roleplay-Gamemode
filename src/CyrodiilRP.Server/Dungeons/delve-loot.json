@@ -1,0 +1,1470 @@
+{
+  "tables": {
+    "low-standard": [
+      {
+        "item": "Gold001",
+        "min": 30,
+        "max": 80,
+        "weight": 24,
+        "rarity": "Common"
+      },
+      {
+        "item": "PotionRestoreHealthW",
+        "min": 2,
+        "max": 3,
+        "weight": 14,
+        "rarity": "Common"
+      },
+      {
+        "item": "PotionRestoreMagickaW",
+        "min": 2,
+        "max": 3,
+        "weight": 10,
+        "rarity": "Common"
+      },
+      {
+        "item": "Lockpick",
+        "min": 4,
+        "max": 8,
+        "weight": 10,
+        "rarity": "Common"
+      },
+      {
+        "item": "Arrow2Steel",
+        "min": 10,
+        "max": 20,
+        "weight": 8,
+        "rarity": "Common"
+      },
+      {
+        "item": "SoulGemEmpty1Petty",
+        "min": 1,
+        "max": 2,
+        "weight": 8,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "Gem2Topaz",
+        "min": 1,
+        "max": 1,
+        "weight": 7,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "RepairHammer",
+        "min": 2,
+        "max": 3,
+        "weight": 7,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "WeapSteelLongsword",
+        "min": 1,
+        "max": 1,
+        "weight": 4,
+        "rarity": "Rare"
+      },
+      {
+        "item": "WeapSteelBow",
+        "min": 1,
+        "max": 1,
+        "weight": 3,
+        "rarity": "Rare"
+      },
+      {
+        "item": "LeatherCuirass",
+        "min": 1,
+        "max": 1,
+        "weight": 3,
+        "rarity": "Rare"
+      },
+      {
+        "item": "SteelHelmet",
+        "min": 1,
+        "max": 1,
+        "weight": 2,
+        "rarity": "Rare"
+      }
+    ],
+    "low-epic": [
+      {
+        "item": "Gold001",
+        "min": 80,
+        "max": 160,
+        "weight": 22,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "PotionRestoreHealth",
+        "min": 1,
+        "max": 2,
+        "weight": 12,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "PotionRestoreMagicka",
+        "min": 1,
+        "max": 2,
+        "weight": 10,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "SoulGemEmpty2Lesser",
+        "min": 1,
+        "max": 2,
+        "weight": 10,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "JewelryRing3Jade",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "Arrow3Silver",
+        "min": 10,
+        "max": 15,
+        "weight": 8,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "WeapSilverLongsword",
+        "min": 1,
+        "max": 1,
+        "weight": 7,
+        "rarity": "Rare"
+      },
+      {
+        "item": "WeapSilverDagger",
+        "min": 1,
+        "max": 1,
+        "weight": 6,
+        "rarity": "Rare"
+      },
+      {
+        "item": "ChainmailCuirass",
+        "min": 1,
+        "max": 1,
+        "weight": 6,
+        "rarity": "Rare"
+      },
+      {
+        "item": "DwarvenHelmet",
+        "min": 1,
+        "max": 1,
+        "weight": 5,
+        "rarity": "Rare"
+      },
+      {
+        "item": "list:LL0LootWeapon0Magic3Silver100",
+        "min": 1,
+        "max": 1,
+        "weight": 4,
+        "rarity": "Legendary",
+        "level": 7
+      },
+      {
+        "item": "list:LL0LootClothingMagic100",
+        "min": 1,
+        "max": 1,
+        "weight": 2,
+        "rarity": "Legendary",
+        "level": 7
+      }
+    ],
+    "low-legendary": [
+      {
+        "item": "Gold001",
+        "min": 200,
+        "max": 350,
+        "weight": 22,
+        "rarity": "Rare"
+      },
+      {
+        "item": "Gem3RubyFlawless",
+        "min": 1,
+        "max": 1,
+        "weight": 12,
+        "rarity": "Rare"
+      },
+      {
+        "item": "SoulGemEmpty3Common",
+        "min": 1,
+        "max": 2,
+        "weight": 12,
+        "rarity": "Rare"
+      },
+      {
+        "item": "PotionRestoreHealthS",
+        "min": 1,
+        "max": 2,
+        "weight": 10,
+        "rarity": "Rare"
+      },
+      {
+        "item": "WeapDwarvenWarAxe",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Rare"
+      },
+      {
+        "item": "WeapDwarvenBow",
+        "min": 1,
+        "max": 1,
+        "weight": 7,
+        "rarity": "Rare"
+      },
+      {
+        "item": "DwarvenCuirass",
+        "min": 1,
+        "max": 1,
+        "weight": 7,
+        "rarity": "Rare"
+      },
+      {
+        "item": "list:LL0LootArmor0MagicLight3Chainmail100",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Legendary",
+        "level": 7
+      },
+      {
+        "item": "list:LL0LootWeapon0Magic4Dwarven100",
+        "min": 1,
+        "max": 1,
+        "weight": 7,
+        "rarity": "Legendary",
+        "level": 7
+      },
+      {
+        "item": "list:LL0LootJewelry100",
+        "min": 1,
+        "max": 1,
+        "weight": 7,
+        "rarity": "Legendary",
+        "level": 10
+      }
+    ],
+    "mid-standard": [
+      {
+        "item": "Gold001",
+        "min": 60,
+        "max": 140,
+        "weight": 24,
+        "rarity": "Common"
+      },
+      {
+        "item": "PotionRestoreHealth",
+        "min": 1,
+        "max": 3,
+        "weight": 14,
+        "rarity": "Common"
+      },
+      {
+        "item": "PotionRestoreMagicka",
+        "min": 1,
+        "max": 3,
+        "weight": 10,
+        "rarity": "Common"
+      },
+      {
+        "item": "Lockpick",
+        "min": 5,
+        "max": 10,
+        "weight": 8,
+        "rarity": "Common"
+      },
+      {
+        "item": "Arrow3Silver",
+        "min": 10,
+        "max": 20,
+        "weight": 8,
+        "rarity": "Common"
+      },
+      {
+        "item": "SoulGemEmpty3Common",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "Gem4Sapphire",
+        "min": 1,
+        "max": 1,
+        "weight": 7,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "RepairHammer",
+        "min": 2,
+        "max": 4,
+        "weight": 7,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "WeapSilverClaymore",
+        "min": 1,
+        "max": 1,
+        "weight": 4,
+        "rarity": "Rare"
+      },
+      {
+        "item": "WeapDwarvenMace",
+        "min": 1,
+        "max": 1,
+        "weight": 4,
+        "rarity": "Rare"
+      },
+      {
+        "item": "ChainmailGreaves",
+        "min": 1,
+        "max": 1,
+        "weight": 3,
+        "rarity": "Rare"
+      },
+      {
+        "item": "DwarvenGauntlets",
+        "min": 1,
+        "max": 1,
+        "weight": 3,
+        "rarity": "Rare"
+      }
+    ],
+    "mid-epic": [
+      {
+        "item": "Gold001",
+        "min": 150,
+        "max": 260,
+        "weight": 22,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "PotionRestoreHealthS",
+        "min": 1,
+        "max": 2,
+        "weight": 12,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "PotionRestoreMagickaS",
+        "min": 1,
+        "max": 2,
+        "weight": 10,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "SoulGemEmpty4Greater",
+        "min": 1,
+        "max": 1,
+        "weight": 10,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "JewelryRing4Silver4Sapphire",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "Arrow4Dwarven",
+        "min": 10,
+        "max": 15,
+        "weight": 8,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "WeapElvenShortsword",
+        "min": 1,
+        "max": 1,
+        "weight": 6,
+        "rarity": "Rare"
+      },
+      {
+        "item": "WeapElvenBow",
+        "min": 1,
+        "max": 1,
+        "weight": 6,
+        "rarity": "Rare"
+      },
+      {
+        "item": "MithrilCuirass",
+        "min": 1,
+        "max": 1,
+        "weight": 6,
+        "rarity": "Rare"
+      },
+      {
+        "item": "OrcishHelmet",
+        "min": 1,
+        "max": 1,
+        "weight": 5,
+        "rarity": "Rare"
+      },
+      {
+        "item": "list:LL0LootWeapon0Magic4Dwarven100",
+        "min": 1,
+        "max": 1,
+        "weight": 4,
+        "rarity": "Legendary",
+        "level": 10
+      },
+      {
+        "item": "list:LL0LootArmor0MagicHeavy3Dwarven100",
+        "min": 1,
+        "max": 1,
+        "weight": 3,
+        "rarity": "Legendary",
+        "level": 10
+      }
+    ],
+    "mid-legendary": [
+      {
+        "item": "Gold001",
+        "min": 350,
+        "max": 550,
+        "weight": 22,
+        "rarity": "Rare"
+      },
+      {
+        "item": "Gem5EmeraldFlawless",
+        "min": 1,
+        "max": 1,
+        "weight": 12,
+        "rarity": "Rare"
+      },
+      {
+        "item": "SoulGem4Greater4GreaterSoul",
+        "min": 1,
+        "max": 1,
+        "weight": 12,
+        "rarity": "Rare"
+      },
+      {
+        "item": "PotionFortifyHealthS",
+        "min": 1,
+        "max": 2,
+        "weight": 9,
+        "rarity": "Rare"
+      },
+      {
+        "item": "WeapElvenClaymore",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Rare"
+      },
+      {
+        "item": "OrcishCuirass",
+        "min": 1,
+        "max": 1,
+        "weight": 7,
+        "rarity": "Rare"
+      },
+      {
+        "item": "WeapGlassDagger",
+        "min": 1,
+        "max": 1,
+        "weight": 7,
+        "rarity": "Legendary"
+      },
+      {
+        "item": "list:LL0LootWeapon0Magic5Elven100",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Legendary",
+        "level": 10
+      },
+      {
+        "item": "list:LL0LootArmor0MagicLight4Mithril100",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Legendary",
+        "level": 10
+      },
+      {
+        "item": "list:LL0LootJewelry100",
+        "min": 1,
+        "max": 1,
+        "weight": 7,
+        "rarity": "Legendary",
+        "level": 13
+      }
+    ],
+    "high-standard": [
+      {
+        "item": "Gold001",
+        "min": 100,
+        "max": 200,
+        "weight": 24,
+        "rarity": "Common"
+      },
+      {
+        "item": "PotionRestoreHealthS",
+        "min": 1,
+        "max": 2,
+        "weight": 14,
+        "rarity": "Common"
+      },
+      {
+        "item": "PotionRestoreMagickaS",
+        "min": 1,
+        "max": 2,
+        "weight": 10,
+        "rarity": "Common"
+      },
+      {
+        "item": "Arrow5Elven",
+        "min": 10,
+        "max": 20,
+        "weight": 8,
+        "rarity": "Common"
+      },
+      {
+        "item": "SoulGemEmpty4Greater",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "Gem5Emerald",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "RepairHammer",
+        "min": 3,
+        "max": 5,
+        "weight": 7,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "JewelryRing5Gold",
+        "min": 1,
+        "max": 1,
+        "weight": 6,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "WeapElvenWarAxe",
+        "min": 1,
+        "max": 1,
+        "weight": 4,
+        "rarity": "Rare"
+      },
+      {
+        "item": "WeapElvenBow",
+        "min": 1,
+        "max": 1,
+        "weight": 4,
+        "rarity": "Rare"
+      },
+      {
+        "item": "MithrilBoots",
+        "min": 1,
+        "max": 1,
+        "weight": 4,
+        "rarity": "Rare"
+      },
+      {
+        "item": "OrcishGreaves",
+        "min": 1,
+        "max": 1,
+        "weight": 3,
+        "rarity": "Rare"
+      }
+    ],
+    "high-epic": [
+      {
+        "item": "Gold001",
+        "min": 220,
+        "max": 380,
+        "weight": 22,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "PotionFortifyHealthS",
+        "min": 1,
+        "max": 2,
+        "weight": 10,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "PotionFortifyMagickaS",
+        "min": 1,
+        "max": 2,
+        "weight": 10,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "SoulGemEmpty5Grand",
+        "min": 1,
+        "max": 1,
+        "weight": 10,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "Gem6DiamondFlawed",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "Arrow6Glass",
+        "min": 10,
+        "max": 15,
+        "weight": 8,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "WeapGlassShortsword",
+        "min": 1,
+        "max": 1,
+        "weight": 6,
+        "rarity": "Rare"
+      },
+      {
+        "item": "WeapGlassBow",
+        "min": 1,
+        "max": 1,
+        "weight": 6,
+        "rarity": "Rare"
+      },
+      {
+        "item": "ElvenCuirass",
+        "min": 1,
+        "max": 1,
+        "weight": 6,
+        "rarity": "Rare"
+      },
+      {
+        "item": "EbonyHelmet",
+        "min": 1,
+        "max": 1,
+        "weight": 5,
+        "rarity": "Rare"
+      },
+      {
+        "item": "list:LL0LootWeapon0Magic5Elven100",
+        "min": 1,
+        "max": 1,
+        "weight": 5,
+        "rarity": "Legendary",
+        "level": 13
+      },
+      {
+        "item": "list:LL0LootArmor0MagicHeavy4Orcish100",
+        "min": 1,
+        "max": 1,
+        "weight": 4,
+        "rarity": "Legendary",
+        "level": 13
+      }
+    ],
+    "high-legendary": [
+      {
+        "item": "Gold001",
+        "min": 500,
+        "max": 800,
+        "weight": 22,
+        "rarity": "Rare"
+      },
+      {
+        "item": "Gem6Diamond",
+        "min": 1,
+        "max": 1,
+        "weight": 12,
+        "rarity": "Rare"
+      },
+      {
+        "item": "SoulGem5Grand4GreaterSoul",
+        "min": 1,
+        "max": 1,
+        "weight": 12,
+        "rarity": "Rare"
+      },
+      {
+        "item": "WeapGlassLongsword",
+        "min": 1,
+        "max": 1,
+        "weight": 9,
+        "rarity": "Rare"
+      },
+      {
+        "item": "EbonyCuirass",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Rare"
+      },
+      {
+        "item": "GlassGauntlets",
+        "min": 1,
+        "max": 1,
+        "weight": 7,
+        "rarity": "Rare"
+      },
+      {
+        "item": "list:LL0LootWeapon0Magic6Glass100",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Legendary",
+        "level": 13
+      },
+      {
+        "item": "list:LL0LootArmor0MagicLight5Elven100",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Legendary",
+        "level": 13
+      },
+      {
+        "item": "JewelryRing6Ebony",
+        "min": 1,
+        "max": 1,
+        "weight": 7,
+        "rarity": "Legendary"
+      },
+      {
+        "item": "list:LL0LootJewelry100",
+        "min": 1,
+        "max": 1,
+        "weight": 7,
+        "rarity": "Legendary",
+        "level": 17
+      }
+    ],
+    "veteran-standard": [
+      {
+        "item": "Gold001",
+        "min": 150,
+        "max": 300,
+        "weight": 24,
+        "rarity": "Common"
+      },
+      {
+        "item": "PotionRestoreHealthS",
+        "min": 2,
+        "max": 3,
+        "weight": 14,
+        "rarity": "Common"
+      },
+      {
+        "item": "PotionRestoreMagickaS",
+        "min": 2,
+        "max": 3,
+        "weight": 10,
+        "rarity": "Common"
+      },
+      {
+        "item": "Arrow6Glass",
+        "min": 10,
+        "max": 20,
+        "weight": 8,
+        "rarity": "Common"
+      },
+      {
+        "item": "SoulGemEmpty5Grand",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "Gem6DiamondFlawed",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "RepairHammer",
+        "min": 4,
+        "max": 6,
+        "weight": 7,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "JewelryRing5Gold5Emerald",
+        "min": 1,
+        "max": 1,
+        "weight": 6,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "WeapGlassWarAxe",
+        "min": 1,
+        "max": 1,
+        "weight": 4,
+        "rarity": "Rare"
+      },
+      {
+        "item": "WeapGlassMace",
+        "min": 1,
+        "max": 1,
+        "weight": 4,
+        "rarity": "Rare"
+      },
+      {
+        "item": "ElvenGreaves",
+        "min": 1,
+        "max": 1,
+        "weight": 4,
+        "rarity": "Rare"
+      },
+      {
+        "item": "EbonyBoots",
+        "min": 1,
+        "max": 1,
+        "weight": 3,
+        "rarity": "Rare"
+      }
+    ],
+    "veteran-epic": [
+      {
+        "item": "Gold001",
+        "min": 320,
+        "max": 520,
+        "weight": 22,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "PotionFortifyHealthS",
+        "min": 2,
+        "max": 3,
+        "weight": 10,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "PotionFortifyStrengthS",
+        "min": 1,
+        "max": 2,
+        "weight": 5,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "PotionFortifyIntelligenceS",
+        "min": 1,
+        "max": 2,
+        "weight": 5,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "SoulGem5Grand4GreaterSoul",
+        "min": 1,
+        "max": 1,
+        "weight": 10,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "Gem6Diamond",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "Arrow7Ebony",
+        "min": 10,
+        "max": 15,
+        "weight": 8,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "WeapEbonyLongsword",
+        "min": 1,
+        "max": 1,
+        "weight": 6,
+        "rarity": "Rare"
+      },
+      {
+        "item": "WeapEbonyBow",
+        "min": 1,
+        "max": 1,
+        "weight": 6,
+        "rarity": "Rare"
+      },
+      {
+        "item": "GlassCuirass",
+        "min": 1,
+        "max": 1,
+        "weight": 6,
+        "rarity": "Rare"
+      },
+      {
+        "item": "EbonyShield",
+        "min": 1,
+        "max": 1,
+        "weight": 5,
+        "rarity": "Rare"
+      },
+      {
+        "item": "list:LL0LootWeapon0Magic6Glass100",
+        "min": 1,
+        "max": 1,
+        "weight": 5,
+        "rarity": "Legendary",
+        "level": 17
+      },
+      {
+        "item": "list:LL0LootArmor0MagicHeavy5Ebony100",
+        "min": 1,
+        "max": 1,
+        "weight": 4,
+        "rarity": "Legendary",
+        "level": 17
+      }
+    ],
+    "veteran-legendary": [
+      {
+        "item": "Gold001",
+        "min": 700,
+        "max": 1100,
+        "weight": 22,
+        "rarity": "Rare"
+      },
+      {
+        "item": "Gem6DiamondFlawless",
+        "min": 1,
+        "max": 1,
+        "weight": 12,
+        "rarity": "Rare"
+      },
+      {
+        "item": "SoulGem5Grand5GrandSoul",
+        "min": 1,
+        "max": 1,
+        "weight": 12,
+        "rarity": "Rare"
+      },
+      {
+        "item": "WeapEbonyClaymore",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Rare"
+      },
+      {
+        "item": "GlassHelmet",
+        "min": 1,
+        "max": 1,
+        "weight": 7,
+        "rarity": "Rare"
+      },
+      {
+        "item": "WeapDaedricDagger",
+        "min": 1,
+        "max": 1,
+        "weight": 7,
+        "rarity": "Legendary"
+      },
+      {
+        "item": "list:LL0LootWeapon0Magic7Ebony100",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Legendary",
+        "level": 17
+      },
+      {
+        "item": "list:LL0LootArmor0MagicLight6Glass100",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Legendary",
+        "level": 17
+      },
+      {
+        "item": "JewelryRing6Ebony6Diamond",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Legendary"
+      },
+      {
+        "item": "list:LL0LootJewelry100",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Legendary",
+        "level": 20
+      }
+    ],
+    "elite-standard": [
+      {
+        "item": "Gold001",
+        "min": 200,
+        "max": 400,
+        "weight": 24,
+        "rarity": "Common"
+      },
+      {
+        "item": "PotionRestoreHealthS",
+        "min": 2,
+        "max": 4,
+        "weight": 14,
+        "rarity": "Common"
+      },
+      {
+        "item": "PotionRestoreMagickaS",
+        "min": 2,
+        "max": 4,
+        "weight": 10,
+        "rarity": "Common"
+      },
+      {
+        "item": "Arrow7Ebony",
+        "min": 10,
+        "max": 20,
+        "weight": 8,
+        "rarity": "Common"
+      },
+      {
+        "item": "SoulGem5Grand3CommonSoul",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "Gem6Diamond",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "RepairHammer",
+        "min": 5,
+        "max": 8,
+        "weight": 7,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "JewelryRing6Ebony",
+        "min": 1,
+        "max": 1,
+        "weight": 6,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "WeapEbonyWarAxe",
+        "min": 1,
+        "max": 1,
+        "weight": 4,
+        "rarity": "Rare"
+      },
+      {
+        "item": "WeapEbonyMace",
+        "min": 1,
+        "max": 1,
+        "weight": 4,
+        "rarity": "Rare"
+      },
+      {
+        "item": "GlassBoots",
+        "min": 1,
+        "max": 1,
+        "weight": 4,
+        "rarity": "Rare"
+      },
+      {
+        "item": "EbonyGreaves",
+        "min": 1,
+        "max": 1,
+        "weight": 3,
+        "rarity": "Rare"
+      }
+    ],
+    "elite-epic": [
+      {
+        "item": "Gold001",
+        "min": 450,
+        "max": 700,
+        "weight": 22,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "PotionFortifyHealthS",
+        "min": 2,
+        "max": 4,
+        "weight": 10,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "PotionFortifyMagickaS",
+        "min": 2,
+        "max": 4,
+        "weight": 10,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "SoulGem5Grand5GrandSoul",
+        "min": 1,
+        "max": 1,
+        "weight": 10,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "Gem6DiamondFlawless",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "Arrow8Daedric",
+        "min": 10,
+        "max": 15,
+        "weight": 8,
+        "rarity": "Uncommon"
+      },
+      {
+        "item": "WeapDaedricLongsword",
+        "min": 1,
+        "max": 1,
+        "weight": 6,
+        "rarity": "Rare"
+      },
+      {
+        "item": "WeapDaedricBow",
+        "min": 1,
+        "max": 1,
+        "weight": 6,
+        "rarity": "Rare"
+      },
+      {
+        "item": "DaedricHelmet",
+        "min": 1,
+        "max": 1,
+        "weight": 6,
+        "rarity": "Rare"
+      },
+      {
+        "item": "GlassCuirass",
+        "min": 1,
+        "max": 1,
+        "weight": 5,
+        "rarity": "Rare"
+      },
+      {
+        "item": "list:LL0LootWeapon0Magic7Ebony100",
+        "min": 1,
+        "max": 1,
+        "weight": 5,
+        "rarity": "Legendary",
+        "level": 20
+      },
+      {
+        "item": "list:LL0LootArmor0MagicLight6Glass100",
+        "min": 1,
+        "max": 1,
+        "weight": 4,
+        "rarity": "Legendary",
+        "level": 20
+      }
+    ],
+    "elite-legendary": [
+      {
+        "item": "Gold001",
+        "min": 1000,
+        "max": 1500,
+        "weight": 22,
+        "rarity": "Rare"
+      },
+      {
+        "item": "SoulGem5Grand5GrandSoul",
+        "min": 2,
+        "max": 2,
+        "weight": 12,
+        "rarity": "Rare"
+      },
+      {
+        "item": "Gem6DiamondFlawless",
+        "min": 2,
+        "max": 3,
+        "weight": 12,
+        "rarity": "Rare"
+      },
+      {
+        "item": "WeapDaedricClaymore",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Rare"
+      },
+      {
+        "item": "DaedricCuirass",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Rare"
+      },
+      {
+        "item": "list:LL0LootWeapon0Magic8Daedric100",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Legendary",
+        "level": 25
+      },
+      {
+        "item": "list:LL0LootArmor0MagicHeavy6Daedric100",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Legendary",
+        "level": 25
+      },
+      {
+        "item": "list:LL0LootClothingMagic100",
+        "min": 1,
+        "max": 1,
+        "weight": 7,
+        "rarity": "Legendary",
+        "level": 25
+      },
+      {
+        "item": "list:LL0LootJewelry100",
+        "min": 1,
+        "max": 1,
+        "weight": 8,
+        "rarity": "Legendary",
+        "level": 25
+      },
+      {
+        "item": "list:LL0LootArmor0MagicLight6Glass100",
+        "min": 1,
+        "max": 1,
+        "weight": 7,
+        "rarity": "Legendary",
+        "level": 25
+      }
+    ]
+  },
+  "zones": {
+    "default": {
+      "standard": {
+        "weight": 80,
+        "table": "low-standard"
+      },
+      "epic": {
+        "weight": 17,
+        "table": "low-epic"
+      },
+      "legendary": {
+        "weight": 3,
+        "table": "low-legendary"
+      }
+    },
+    "imperial-city": {
+      "standard": {
+        "weight": 80,
+        "table": "low-standard"
+      },
+      "epic": {
+        "weight": 17,
+        "table": "low-epic"
+      },
+      "legendary": {
+        "weight": 3,
+        "table": "low-legendary"
+      }
+    },
+    "blue-road": {
+      "standard": {
+        "weight": 80,
+        "table": "low-standard"
+      },
+      "epic": {
+        "weight": 17,
+        "table": "low-epic"
+      },
+      "legendary": {
+        "weight": 3,
+        "table": "low-legendary"
+      }
+    },
+    "heartlands": {
+      "standard": {
+        "weight": 80,
+        "table": "low-standard"
+      },
+      "epic": {
+        "weight": 17,
+        "table": "low-epic"
+      },
+      "legendary": {
+        "weight": 3,
+        "table": "low-legendary"
+      }
+    },
+    "cheydinhal": {
+      "standard": {
+        "weight": 80,
+        "table": "low-standard"
+      },
+      "epic": {
+        "weight": 17,
+        "table": "low-epic"
+      },
+      "legendary": {
+        "weight": 3,
+        "table": "low-legendary"
+      }
+    },
+    "nibenay": {
+      "standard": {
+        "weight": 70,
+        "table": "mid-standard"
+      },
+      "epic": {
+        "weight": 24,
+        "table": "mid-epic"
+      },
+      "legendary": {
+        "weight": 6,
+        "table": "mid-legendary"
+      }
+    },
+    "imperial-sewers": {
+      "standard": {
+        "weight": 70,
+        "table": "mid-standard"
+      },
+      "epic": {
+        "weight": 24,
+        "table": "mid-epic"
+      },
+      "legendary": {
+        "weight": 6,
+        "table": "mid-legendary"
+      }
+    },
+    "blackwood": {
+      "standard": {
+        "weight": 60,
+        "table": "high-standard"
+      },
+      "epic": {
+        "weight": 30,
+        "table": "high-epic"
+      },
+      "legendary": {
+        "weight": 10,
+        "table": "high-legendary"
+      }
+    },
+    "jerall": {
+      "standard": {
+        "weight": 60,
+        "table": "high-standard"
+      },
+      "epic": {
+        "weight": 30,
+        "table": "high-epic"
+      },
+      "legendary": {
+        "weight": 10,
+        "table": "high-legendary"
+      }
+    },
+    "great-forest": {
+      "standard": {
+        "weight": 60,
+        "table": "high-standard"
+      },
+      "epic": {
+        "weight": 30,
+        "table": "high-epic"
+      },
+      "legendary": {
+        "weight": 10,
+        "table": "high-legendary"
+      }
+    },
+    "colovian-highlands": {
+      "standard": {
+        "weight": 50,
+        "table": "veteran-standard"
+      },
+      "epic": {
+        "weight": 36,
+        "table": "veteran-epic"
+      },
+      "legendary": {
+        "weight": 14,
+        "table": "veteran-legendary"
+      }
+    },
+    "west-weald": {
+      "standard": {
+        "weight": 50,
+        "table": "veteran-standard"
+      },
+      "epic": {
+        "weight": 36,
+        "table": "veteran-epic"
+      },
+      "legendary": {
+        "weight": 14,
+        "table": "veteran-legendary"
+      }
+    },
+    "kvatch": {
+      "standard": {
+        "weight": 50,
+        "table": "veteran-standard"
+      },
+      "epic": {
+        "weight": 36,
+        "table": "veteran-epic"
+      },
+      "legendary": {
+        "weight": 14,
+        "table": "veteran-legendary"
+      }
+    },
+    "gold-coast": {
+      "standard": {
+        "weight": 40,
+        "table": "elite-standard"
+      },
+      "epic": {
+        "weight": 42,
+        "table": "elite-epic"
+      },
+      "legendary": {
+        "weight": 18,
+        "table": "elite-legendary"
+      }
+    },
+    "shivering-isles": {
+      "standard": {
+        "weight": 40,
+        "table": "elite-standard"
+      },
+      "epic": {
+        "weight": 42,
+        "table": "elite-epic"
+      },
+      "legendary": {
+        "weight": 18,
+        "table": "elite-legendary"
+      }
+    }
+  }
+}

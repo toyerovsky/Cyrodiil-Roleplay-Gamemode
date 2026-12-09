@@ -1,0 +1,59 @@
+/* A small plate at the bottom in the middle, just over the game's health bar, which starts about 91% down the screen:
+   its bottom 10% up, as the game places its HUD by the screen's height. The bar takes the colour of the chest's glow: a
+   blue haze, a violet glow, a golden orb. It fades in on a change and out when nothing happens (App.vue). */
+.delve {
+  --delve-fill: #6fb3e8;
+  --delve-glow: rgba(111, 179, 232, 0.55);
+
+  position: fixed;
+  bottom: 10vh;
+  left: 50%;
+  width: 360px;
+  margin: 0;
+  padding: 10px 22px 14px;
+  transform: translateX(-50%);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 1.2s ease-in;
+}
+
+.delve[data-shown="true"] {
+  opacity: 1;
+  transition: opacity 0.35s ease-out;
+}
+
+.delve[data-tier="Epic"] {
+  --delve-fill: #b28ae6;
+  --delve-glow: rgba(178, 138, 230, 0.55);
+}
+
+.delve[data-tier="Legendary"] {
+  --delve-fill: #e8bf55;
+  --delve-glow: rgba(232, 191, 85, 0.6);
+}
+
+.delve__line {
+  margin: 0 0 8px;
+  font-family: var(--font-body);
+  font-size: 20px;
+  line-height: 26px;
+  color: var(--night-text);
+  text-shadow: 0 1px 2px rgba(8, 6, 5, 0.95);
+}
+
+.delve__bar {
+  height: 8px;
+  border: 1px solid var(--night-line);
+  background: rgba(8, 6, 5, 0.75);
+  overflow: hidden;
+}
+
+.delve__fill {
+  height: 100%;
+  background: var(--delve-fill);
+  transition: width var(--duration-enter) ease-out;
+}
+
+.delve[data-banner="Open"] .delve__fill {
+  box-shadow: 0 0 10px var(--delve-glow);
+}

@@ -1,0 +1,9 @@
+{
+  "delve.chest_name_epic": "Epicka skrzynia z lochu",
+  "delve.chest_name_legendary": "Legendarna skrzynia z lochu",
+  "delve.chest_name": "Skrzynia z lochu",
+  "delve.unlocked": "Padło ostatnie stworzenie, a z nim łupy z wyprawy.",
+  "delve.not_yours": "Tych łupów nie można zabrać.",
+  "delve.not_counted": "Nie było cię na tej wyprawie, więc te łupy nie są twoje.",
+  "delve.taken": "Swoją część tych łupów już zabrano."
+}

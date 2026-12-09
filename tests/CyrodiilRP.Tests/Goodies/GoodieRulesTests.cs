@@ -1,3 +1,4 @@
+using CyrodiilRP.Common.Goodies;
 using CyrodiilRP.Server.Goodies;
 
 namespace CyrodiilRP.Tests.Goodies;
@@ -39,7 +40,7 @@ public sealed class GoodieRulesTests
     {
         var rolls = new Queue<double>([0.5, 0.9999]);
 
-        Assert.Equal(new GoodieCard(Picks, 8), GoodieRules.Roll(Table, rolls.Dequeue));
+        Assert.Equal(new GoodieCard(Picks, 8), GoodieRules.Roll(Table, rolls.Dequeue, LootLists.Shipped));
         Assert.Empty(rolls);
     }
 }

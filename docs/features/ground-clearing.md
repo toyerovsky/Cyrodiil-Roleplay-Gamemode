@@ -23,6 +23,7 @@ every player near it, and a custom item nobody holds any more can later be freed
 | Way in | What it does | Code |
 |---|---|---|
 | The round's timer | The warnings, then the clearing, then the next round | `Ground/GroundClearing.cs` |
+| `/aclear` (staff, administrators) | The same clearing at once, without the warnings, with its chat line, the count told to the staff member and audited; the round goes on as it was | `Ground/GroundClearing.cs` |
 | `ground` in `server/config.json` | How often and when the warnings come, checked at start | `GroundSettings.cs` |
 
 ## 4. How it works

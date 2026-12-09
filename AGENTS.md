@@ -52,8 +52,11 @@ client half (`client/`) and a server half (`server/`), built on the platform's S
   may write in it, so a stolen ledger can be read and forged. See `docs/features/notebooks.md`.
 - **Clearing the ground:** once an hour what players dropped is cleared from the ground, after a warning in everyone's
   chat a minute and ten seconds before. The world's own items stay. See `docs/features/ground-clearing.md`.
-- **Goodie box:** a small chest an enemy a player kills sometimes carries. Looted, dropped and picked up again, it
-  opens: its prize appears above where it lay. See `docs/features/goodie-box.md`.
+- **Goodie box:** a small chest an enemy a player kills sometimes carries. Dropped from the inventory it opens: the
+  prizes go into the pack, a show by the rarest plays for everyone near and a card lists them. See
+  `docs/features/goodie-box.md`.
+- **Delve chest:** a chest that drops where a dungeon run's last creature fell, walked through by everyone; each
+  character of the run then takes a share of their own from it, once. See `docs/features/delve-chest.md`.
 - **Stable:** a stablemaster NPC sells the game's five horses, one a character, called from the G wheel in the open world
   and ridden by its owner alone. See `docs/features/stable.md`.
 - **Specializations:** nine, three in each of the warrior's, the mage's and the support's path, cap how far a
@@ -106,7 +109,9 @@ client half (`client/`) and a server half (`server/`), built on the platform's S
   (kick, ban, mute, freeze, warning, lifting them also for offline players), care of a character (healing, health,
   reviving, gold, the game's items and the mods' custom items by name and kind, for oneself and for players), a
   message to a player, teleports (to a player, to the gates of cities and settlements, back, a step through a wall)
-  and a flight as a camera nobody sees (`docs/features/staff-movement.md`), the world's time and the area's weather.
+  and a flight as a camera nobody sees (`docs/features/staff-movement.md`), the world's time and the area's weather,
+  `/akill <metres>`, which kills the creatures and bandits the spawners made around the staff member, and `/adelve`,
+  which sets the tier of the delve chest of the staff member's run for testing.
   The `/admin` panel (also from the G and H wheels
   for the staff): players with a card and their lore card (`/alore` clears a field), items, sanctions in force, the
   audit log by pages, the world, the roll log, the factions.

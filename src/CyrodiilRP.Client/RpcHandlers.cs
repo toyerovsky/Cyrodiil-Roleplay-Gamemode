@@ -148,6 +148,16 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     public event Action? NotebookClosed;
 
+    public event Action<Vector3, string>? LootShown;
+
+    public event Action<string>? LootCardShown;
+
+    public event Action<Vector3, string, string, uint, string>? DelveMarked;
+
+    public event Action<string, int, int, string>? DelveProgressed;
+
+    public event Action<string, Vector3, float, float>? DelveRestAsked;
+
     // A short notice in the corner, as the server's own.
     public void ShowNotice(string text) => ui.ShowMessage(text, MessagePosition.TopLeft, NoticeSeconds);
 
@@ -294,6 +304,19 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
     partial void OnNotebookAnswer(string text, bool done) => NotebookAnswered?.Invoke(text, done);
 
     partial void OnNotebookClosed() => NotebookClosed?.Invoke();
+
+    partial void OnLootShow(float x, float y, float z, string rarity) => LootShown?.Invoke(new Vector3(x, y, z), rarity);
+
+    partial void OnLootCard(string json) => LootCardShown?.Invoke(json);
+
+    partial void OnDelveMark(float x, float y, float z, string mark, string tier, uint chestBase, string name) =>
+        DelveMarked?.Invoke(new Vector3(x, y, z), mark, tier, chestBase, name);
+
+    partial void OnDelveProgress(string banner, int slain, int creatures, string tier) =>
+        DelveProgressed?.Invoke(banner, slain, creatures, tier);
+
+    partial void OnDelveFindRest(string asset, float x, float y, float z, float drop, float yaw) =>
+        DelveRestAsked?.Invoke(asset, new Vector3(x, y, z), drop, yaw);
 
     public event Action? GamblingInvitationShown;
     public event Action<string>? GamblingChanged;

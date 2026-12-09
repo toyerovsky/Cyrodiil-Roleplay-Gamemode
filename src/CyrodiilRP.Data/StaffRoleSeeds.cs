@@ -18,7 +18,7 @@ internal static class StaffRoleSeeds
         .. ModeratorPermissions, StaffPermissions.Gold, StaffPermissions.Item, StaffPermissions.Time, StaffPermissions.Weather,
         StaffPermissions.Ban, StaffPermissions.Unban, StaffPermissions.Roles, StaffPermissions.Npc, StaffPermissions.Spawn,
         StaffPermissions.FactionManage, StaffPermissions.Board, StaffPermissions.Specialization, StaffPermissions.Cap, StaffPermissions.Stat, StaffPermissions.Table,
-        StaffPermissions.Auction, StaffPermissions.Plot, StaffPermissions.Build, StaffPermissions.Zone,
+        StaffPermissions.Auction, StaffPermissions.Plot, StaffPermissions.Build, StaffPermissions.Zone, StaffPermissions.Kill, StaffPermissions.Delve, StaffPermissions.Clear,
     ];
 
     public static readonly StaffRole[] All =

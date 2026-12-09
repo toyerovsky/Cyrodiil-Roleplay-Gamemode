@@ -15,6 +15,7 @@ export const PAGES = [
   { name: "plot", title: "Plot sign", scenarios: ["", "poor", "yours", "taken", "many", "polish"], game: "Building/PlotSaleOverlay.cs" },
   { name: "mentor", title: "Mentor", scenarios: ["", "chosen", "wait", "registrar"], game: "Specializations/MentorOverlay.cs" },
   { name: "notices", title: "Notice board", scenarios: ["", "empty", "full", "limit", "wait"], game: "Notices/BoardOverlay.cs" },
+  { name: "loot", title: "Loot", scenarios: ["", "delve", "many", "custom"], game: "Goodies/LootOverlay.cs" },
   { name: "notebook", title: "Notebooks", scenarios: ["", "book", "plain", "poster", "new", "poor", "full", "many"], game: "Notebooks/NotebookOverlay.cs" },
   { name: "menu", title: "Player menu", scenarios: ["", "help", "account", "dice", "lore", "faction", "factionmember", "factionless"], game: "PlayerMenu/PlayerMenuOverlay.cs" },
   { name: "architect", title: "Architect", scenarios: ["", "blank", "picked", "mark", "marked", "player", "polish"], game: "Building/ArchitectOverlay.cs" },
@@ -26,6 +27,7 @@ export const PAGES = [
   { name: "guides", title: "Guide", scenarios: ["", "welcome", "read", "trader", "stable", "mentor", "foreman", "noticeboard", "gambling", "dice", "lore", "exchange"], game: "Guide/GuideOverlay.cs" },
   { name: "away", title: "Away", scenarios: ["", "away", "long"], game: "Away/AwayOverlay.cs" },
   { name: "zone", title: "Zone", scenarios: ["", "label", "plain", "polish", "move"], game: "Zones/ZoneOverlay.cs" },
+  { name: "delve", title: "Dungeon progress", scenarios: ["", "waiting", "epic", "open", "polish", "many"], game: "Goodies/DelveOverlay.cs" },
   {
     name: "fishing",
     title: "Fishing",

@@ -24,10 +24,16 @@ internal static class GoodieRules
         return Math.Min(loot.Max, loot.Min + (int)(roll * (loot.Max - loot.Min + 1)));
     }
 
-    public static GoodieCard Roll(IReadOnlyList<GoodieLoot> table, Func<double> next)
+    // A line naming a leveled list gives what the list rolls, as many times the line's count.
+    public static GoodieCard Roll(IReadOnlyList<GoodieLoot> table, Func<double> next, IReadOnlyDictionary<string, LootList> lists)
     {
         var loot = Pick(table, next());
-        return new GoodieCard(loot, CountOf(loot, next()));
+        var count = CountOf(loot, next());
+        if (LootLists.ListOf(loot.Item) is not { } list)
+            return new GoodieCard(loot, count);
+
+        var drawn = LootLists.Draw(lists, list, loot.Level, next);
+        return new GoodieCard(loot with { Item = drawn.Item }, drawn.Count * count);
     }
 
     private static void RequireRoll(double roll)

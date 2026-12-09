@@ -797,4 +797,31 @@ public static partial class RpContracts
 
     [ClientToServer]
     public static partial void ArchitectClose();
+
+    // A prize's show at a point of the world, for a GoodieRarity by its name.
+    [ServerToClient]
+    public static partial void LootShow(float x, float y, float z, string rarity);
+
+    // The reward chest of the player's run at a point of the world, marked as a DelveMark by its name, of a DelveTier by
+    // its name, with the base form of the chest and the name its crosshair shows, in the player's language.
+    [ServerToClient]
+    public static partial void DelveMark(float x, float y, float z, string mark, string tier, uint chestBase, string name);
+
+    // The progress of the player's run: a DelveBanner by its name, the run's spawned creatures slain and in all, and the
+    // chest's DelveTier by its name. It goes with the chest's mark, which takes it down.
+    [ServerToClient]
+    public static partial void DelveProgress(string banner, int slain, int creatures, string tier);
+
+    // Where the run's chest comes to rest: the asset's box dropped from the point, turned by yaw, at most drop down.
+    [ServerToClient]
+    public static partial void DelveFindRest(string asset, float x, float y, float z, float drop, float yaw);
+
+    // The answer to DelveFindRest: where the chest's origin rests, rests false when it starts inside something or has
+    // no floor within the drop.
+    [ClientToServer]
+    public static partial void DelveRestFound(float x, float y, float z, bool rests);
+
+    // A LootCardView as JSON: what a goodie box or a delve chest just gave the player.
+    [ServerToClient]
+    public static partial void LootCard(string json);
 }

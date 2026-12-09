@@ -45,4 +45,6 @@ internal sealed partial class RpConfig
     public GroundSettings Ground { get; set; } = new();
 
     public GoodieSettings Goodies { get; set; } = new();
+
+    public DelveSettings Delve { get; set; } = new();
 }
