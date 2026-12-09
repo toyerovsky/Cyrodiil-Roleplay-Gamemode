@@ -5,6 +5,7 @@ using CyrodiilRP.Server.Commands;
 using CyrodiilRP.Server.Conditions;
 using CyrodiilRP.Server.Infrastructure;
 using CyrodiilRP.Server.Localization;
+using CyrodiilRP.Server.Movement;
 using CyrodiilRP.Server.Network;
 using CyrodiilRP.Server.Players;
 using Microsoft.Extensions.Logging;
@@ -25,6 +26,7 @@ internal sealed partial class Freezes(
     OnlinePlayers online,
     Proximity proximity,
     IEntities entities,
+    PlayerMoves moves,
     RpcHandlers rpc,
     RpChat chat,
     Audit audit,
@@ -41,7 +43,7 @@ internal sealed partial class Freezes(
 
     private static readonly TimeSpan PinEvery = TimeSpan.FromSeconds(1);
 
-    private readonly PositionHold _hold = new(proximity, entities);
+    private readonly PositionHold _hold = new(proximity, entities, moves);
 
     // It lets the character speak: the page holding the player's input is the hold.
     private readonly ConditionDefinition _freeze = conditions.Define(FreezeKey, SanctionsText.ConditionFreeze);

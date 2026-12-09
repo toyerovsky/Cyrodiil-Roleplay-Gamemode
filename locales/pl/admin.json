@@ -5,7 +5,6 @@
   "admin.went_to": "Stoisz obok: {name}.",
   "admin.brought": "{name} jest teraz obok ciebie.",
   "admin.same_character": "To ta sama postać.",
-  "admin.other_area": "{name} jest w innym obszarze ({area}), a teleport działa tylko w obrębie jednego.",
   "admin.not_enough_gold": "{name} nie ma przy sobie tyle złota.",
   "admin.gold_range": "Podaj kwotę od 1 do {max} albo ujemną, żeby zabrać złoto.",
   "admin.gold_changed": "Zmieniono złoto ({name}) o {amount}.",

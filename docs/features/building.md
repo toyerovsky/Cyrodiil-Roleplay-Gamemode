@@ -134,7 +134,8 @@ they share it, their faction's ranks that hold Build. Everything placed stands f
   away. A click on the ground lets go of them. Pieces picked together show their boxes, and the gizmo stands at the
   middle of them all: WASD and the arrows, the gizmo's arrows, Z+W and Z+S, Q and E move and turn them together, by the
   selected piece's step (the one picked last), turned round their middle, so they keep how they stand to each other.
-  Delete removes them all. Every one must fit, or the change is refused whole, and the server writes them in one go
+  Delete removes them all. Every one must fit, and none may go past the 3x3 cells around where it stands (the SDK
+  writes an object's position only there, `MoveRules`: a far one is moved there in steps), or the change is refused whole, and the server writes them in one go
   (`PlotBook.MoveObjectsAsync`, `RemoveObjectsAsync`). Copying, duplicating, letting fall and taking apart are for one
   piece. Dragged on the gizmo, a group of up to 50 shows its own meshes moving (and a refused drop puts them back), a
   larger one its outlines, as each mesh moved costs a call into the engine a frame. The game's objects (furniture, a

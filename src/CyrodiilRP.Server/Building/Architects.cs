@@ -8,6 +8,7 @@ using CyrodiilRP.Server.Chat;
 using CyrodiilRP.Server.Faction;
 using CyrodiilRP.Server.Infrastructure;
 using CyrodiilRP.Server.Localization;
+using CyrodiilRP.Server.Movement;
 using CyrodiilRP.Server.Network;
 using CyrodiilRP.Server.Players;
 using CyrodiilRP.Server.Staff;
@@ -199,7 +200,7 @@ internal sealed partial class Architects(
             return;
         }
 
-        if (RefuseMove(plot, piece, position, rotation) is { } refusal)
+        if (RefuseMove(plot, placed, piece, position, rotation) is { } refusal)
         {
             Answer(player, refusal, done: false);
             return;
@@ -225,8 +226,8 @@ internal sealed partial class Architects(
                 return;
             }
 
-            if (moved.RefId != 0 && !references.Move(moved.RefId, position, rotation.Y))
-                logger.LogWarning("[CyrodiilRP] Piece #{Piece} moved, but its game object {RefId:X} is not in the world to move.", moved.Id, moved.RefId);
+            if (moved.RefId != 0)
+                references.Move(moved, position, rotation.Y);
 
             audit.Log(MoveAction, player.Ref, null, new PieceDetails(placed.Id, plot.Id, piece.Key, position.X, position.Y, position.Z, rotation.Y));
             _changes.Record(player.Ref, new ArchitectChange(ArchitectChangeKind.Moved, plot.Id, placed.Id, piece.Key, placed.Position, placed.Rotation, []));
@@ -300,7 +301,7 @@ internal sealed partial class Architects(
                 return;
             }
 
-            if (RefuseMove(plot, piece, target.Position, target.Rotation) is { } refusal)
+            if (RefuseMove(plot, placed, piece, target.Position, target.Rotation) is { } refusal)
             {
                 Answer(player, refusal, done: false);
                 return;
@@ -330,10 +331,7 @@ internal sealed partial class Architects(
             }
 
             foreach (var piece in moved.Where(piece => piece.RefId != 0))
-            {
-                if (!references.Move(piece.RefId, piece.Position, piece.Rotation.Y))
-                    logger.LogWarning("[CyrodiilRP] Piece #{Piece} moved, but its game object {RefId:X} is not in the world to move.", piece.Id, piece.RefId);
-            }
+                references.Move(piece, piece.Position, piece.Rotation.Y);
 
             audit.Log(MoveGroupAction, player.Ref, null, new GroupDetails(plot.Id, moves.Select(move => move.Piece.Id).ToList()));
             _changes.Record(player.Ref, moves.Select(move => new ArchitectChange(ArchitectChangeKind.Moved, plot.Id, move.Piece.Id, move.Piece.Piece,
@@ -747,7 +745,7 @@ internal sealed partial class Architects(
                     return BuildingText.Gone;
 
                 foreach (var piece in moved.Where(piece => piece.RefId != 0))
-                    references.Move(piece.RefId, piece.Position, piece.Rotation.Y);
+                    references.Move(piece, piece.Position, piece.Rotation.Y);
                 audit.Log(MoveGroupAction, player.Ref, null, new GroupDetails(plot.Id, moved.Select(piece => piece.Id).ToList()));
                 return BuildingText.UndoneMany(moved.Count);
             case ArchitectChangeKind.Removed:
@@ -773,9 +771,8 @@ internal sealed partial class Architects(
                     || await plots.MoveObjectAsync(plot, moving, change.Position, change.Rotation) is not { } moved)
                     return BuildingText.Gone;
 
-                if (moved.RefId != 0 && !references.Move(moved.RefId, change.Position, change.Rotation.Y))
-                    logger.LogWarning("[CyrodiilRP] Piece #{Piece} moved back, but its game object {RefId:X} is not in the world to move.", moved.Id,
-                        moved.RefId);
+                if (moved.RefId != 0)
+                    references.Move(moved, change.Position, change.Rotation.Y);
                 audit.Log(MoveAction, player.Ref, null, new PieceDetails(moved.Id, plot.Id, piece.Key, change.Position.X, change.Position.Y,
                     change.Position.Z, change.Rotation.Y));
                 return BuildingText.UndoneMove(piece.Name);
@@ -1118,8 +1115,10 @@ internal sealed partial class Architects(
         return plots.TryFindObject(pieceId, out placed) && placed.PlotId == plot.Id && plots.Pieces.TryFind(placed.Piece, out piece);
     }
 
-    private static Phrase? RefuseMove(PlotRecord plot, Piece piece, Vector3 position, Vector3 rotation) =>
-        ArchitectRules.IsTiltAllowed(piece, rotation) ? Refuse(plot, piece, position, rotation.Y) : BuildingText.OnlyTurnsRound;
+    private static Phrase? RefuseMove(PlotRecord plot, PlotObjectRecord placed, Piece piece, Vector3 position, Vector3 rotation) =>
+        !MoveRules.IsWithinLoaded(plot.AreaId, placed.Position, plot.AreaId, position) ? BuildingText.TooFar
+        : ArchitectRules.IsTiltAllowed(piece, rotation) ? Refuse(plot, piece, position, rotation.Y)
+        : BuildingText.OnlyTurnsRound;
 
     private static Phrase? Refuse(PlotRecord plot, Piece piece, Vector3 position, float yaw) => ArchitectRules.Judge(plot.Box, piece, position, yaw) switch
     {

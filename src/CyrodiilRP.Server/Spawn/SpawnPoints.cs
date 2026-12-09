@@ -3,18 +3,16 @@ using CyrodiilRP.Data;
 using CyrodiilRP.Data.Spawn;
 using CyrodiilRP.Server.Admin;
 using CyrodiilRP.Server.Infrastructure;
+using CyrodiilRP.Server.Movement;
 using CyrodiilRP.Server.Players;
 using Microsoft.Extensions.Logging;
-using OblivionMP.SDK.Common.Archetypes;
-using ReadyM.SDK.Archetypes.Core;
 using ReadyM.SDK.Attributes;
-using ReadyM.SDK.Server.Entities;
 
 namespace CyrodiilRP.Server.Spawn;
 
 // Without a spawn, new characters stay where the game put them.
 [Service]
-internal sealed partial class SpawnPoints(Persistence persistence, IEntities entities, Fire fire, Timers timers, ILogger logger)
+internal sealed partial class SpawnPoints(Persistence persistence, PlayerMoves moves, Fire fire, Timers timers, ILogger logger)
 {
     private const string LoadJob = "spawn.load";
     private const string SetJob = "spawn.write";
@@ -65,19 +63,7 @@ internal sealed partial class SpawnPoints(Persistence persistence, IEntities ent
 
     public void MoveNew(OnlinePlayer player)
     {
-        if (Current is not { } spawn
-            || !entities.TryLookup(player.Id, out MainCharacter main)
-            || !entities.TryGetScope(main, out Area area))
-            return;
-
-        if (!SpawnRules.Allows(area.FullAreaId.Area))
-        {
-            logger.LogInformation("[CyrodiilRP] {Player} began in {Area}, outside the spawn's world, and stays there.",
-                player.Id, area.FullAreaId.Area);
-            return;
-        }
-
-        main.Position = spawn.Position + Teleports.Lift;
-        main.Rotation = spawn.Yaw;
+        if (Current is { } spawn)
+            moves.Teleport(player.Id, GameSpace.Outside, spawn.Position + Teleports.Lift, spawn.Yaw);
     }
 }

@@ -3,6 +3,7 @@ using System.Numerics;
 using CyrodiilRP.Server.Commands;
 using CyrodiilRP.Server.Infrastructure;
 using CyrodiilRP.Server.Localization;
+using CyrodiilRP.Server.Movement;
 using CyrodiilRP.Server.Players;
 using OblivionMP.SDK.Common.Archetypes;
 using ReadyM.Api.Idents;
@@ -12,7 +13,7 @@ using ReadyM.SDK.Server.Entities;
 namespace CyrodiilRP.Server.Admin;
 
 [Service]
-internal sealed partial class Teleports(IEntities entities, Proximity proximity, OnlinePlayers online, Audit audit)
+internal sealed partial class Teleports(IEntities entities, Proximity proximity, PlayerMoves moves, OnlinePlayers online, Audit audit)
 {
     private const string TeleportAction = "admin.teleport";
 
@@ -36,8 +37,7 @@ internal sealed partial class Teleports(IEntities entities, Proximity proximity,
         return false;
     }
 
-    // A little above the spot. The server moves a character only within the area it stands in. Destination: what the
-    // audit says it went to.
+    // A little above the spot, in this area or another. Destination: what the audit says it went to.
     public bool TryMove(CommandCall call, OnlinePlayer moved, AreaId area, Vector3 position, string destination) =>
         TryPut(call, moved, area, position + Lift, destination);
 
@@ -47,14 +47,8 @@ internal sealed partial class Teleports(IEntities entities, Proximity proximity,
         if (!TryLocate(call, moved, out var from) || !entities.TryLookup(moved.Id, out MainCharacter main))
             return false;
 
-        if (from.Area != area)
-        {
-            call.Refuse(AdminText.OtherArea(name: moved.Name, area: from.Area.ToString()));
-            return false;
-        }
-
         _before[moved.Id] = from;
-        main.Position = position;
+        moves.Teleport(moved.Id, area, position, main.Rotation);
         audit.Log(TeleportAction, call.Sender.Ref, moved.Ref, new TeleportDetails(destination));
         return true;
     }

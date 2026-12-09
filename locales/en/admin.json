@@ -5,7 +5,6 @@
   "admin.went_to": "You are next to {name}.",
   "admin.brought": "{name} is next to you.",
   "admin.same_character": "That is the same character.",
-  "admin.other_area": "{name} is in another area ({area}), and a teleport only works within one.",
   "admin.not_enough_gold": "{name} does not carry that much gold.",
   "admin.gold_range": "Give an amount from 1 to {max}, or a negative one to take gold.",
   "admin.gold_changed": "Changed {name}'s gold by {amount}.",

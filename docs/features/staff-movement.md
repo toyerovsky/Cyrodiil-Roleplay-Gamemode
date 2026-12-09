@@ -24,6 +24,9 @@ short teleport. `/afly` is a flight: the staff member becomes a camera nobody se
 - A flight ends with the duty, when the player leaves, and when the staff freeze the flyer. A frozen player does not
   take off.
 - `/aback` returns from a step, as from any teleport, and from a flight to where it began.
+- Every teleport of the staff (to a player, a place, a plot, the spawn, back, a step) goes through
+  `PlayerMoves.Teleport`: within the 3x3 cells around the character it is at once, farther or into another area (an
+  interior, a city) the game loads the destination behind a loading screen.
 
 ## 3. Ways in
 

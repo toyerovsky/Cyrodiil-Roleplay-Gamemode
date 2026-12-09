@@ -2,6 +2,7 @@ using System.Numerics;
 using CyrodiilRP.Data.Building;
 using CyrodiilRP.Server.Admin;
 using CyrodiilRP.Server.Infrastructure;
+using CyrodiilRP.Server.Movement;
 using CyrodiilRP.Server.Players;
 using Microsoft.Extensions.Logging;
 using OblivionMP.SDK.Common.Archetypes;
@@ -201,15 +202,24 @@ internal sealed partial class BuildingReferences(
         return refId;
     }
 
-    // False when there is no such object any more.
-    public bool Move(uint refId, Vector3 position, float yaw)
+    // The architect is refused a move past the cells loaded around the piece before it is kept, so one here is a bug.
+    public void Move(PlotObjectRecord piece, Vector3 position, float yaw)
     {
-        if (!TryFindEntity(refId, out var entity) || !entity.TryAs<Transform>(out var transform))
-            return false;
+        if (!TryFindEntity(piece.RefId, out var entity) || !entity.TryAs<Transform>(out var transform) || !entities.TryGetScope(entity, out Area area))
+        {
+            logger.LogWarning("[CyrodiilRP] Piece #{Piece} moved, but its game object {RefId:X} is not in the world to move.", piece.Id, piece.RefId);
+            return;
+        }
+
+        if (!MoveRules.IsWithinLoaded(area.FullAreaId.Area, transform.Position, area.FullAreaId.Area, position))
+        {
+            logger.LogError("[CyrodiilRP] Piece #{Piece} would go from {From} to {To}, past the cells loaded around it: its game object {RefId:X} stays.",
+                piece.Id, transform.Position, position, piece.RefId);
+            return;
+        }
 
         transform.Position = position;
         transform.Rotation = yaw + ObjectYawOffset;
-        return true;
     }
 
     // True when it went at once, false when its cell is not loaded: it goes once it is (a stray).

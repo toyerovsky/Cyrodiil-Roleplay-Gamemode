@@ -8,6 +8,7 @@ public sealed partial class CodeRulesTests
 {
     private const char EmDash = '\u2014';
     private const string PackScript = "pack.ps1";
+    private const string PlayerMovesFile = "src/CyrodiilRP.Server/Movement/PlayerMoves.cs";
 
     private static readonly string[] TextPatterns =
         ["*.cs", "*.csproj", "*.props", "*.slnx", "*.json", "*.md", "*.ps1", "*.yml", "*.vue", "*.js", "*.mjs", "*.css", "*.html"];
@@ -52,6 +53,22 @@ public sealed partial class CodeRulesTests
 
         Assert.Empty(wrong);
     }
+
+    // A position written past the cells loaded around a character parts the game from the server, so PlayerMoves decides
+    // between a write and a teleport with a load. The mode names a player's character `main` throughout.
+    [Fact]
+    public void Only_PlayerMoves_writes_a_characters_position()
+    {
+        var writers = SourceFiles.In("src", "*.cs")
+            .Where(file => CharacterTransformWrite().IsMatch(File.ReadAllText(file)))
+            .Select(SourceFiles.Relative)
+            .ToList();
+
+        Assert.Equal([PlayerMovesFile], writers);
+    }
+
+    [GeneratedRegex(@"\bmain\.(?:Position|Rotation)\s*=[^=>]")]
+    private static partial Regex CharacterTransformWrite();
 
     // At the start of a line, under a file-scoped namespace: a nested type is indented.
     [GeneratedRegex(@"^(?:(?:public|internal|file|sealed|static|abstract|partial|readonly)\s+)*(?:class|record struct|record|struct|interface|enum)\s+(\w+)", RegexOptions.Multiline)]

@@ -66,9 +66,13 @@ Each fact below was checked in this repo.
   and the game reads it all back after the creator's race, class and birthsign menus. So write the name only once a mismatch
   holds for a second check: a write landing before the new race reached the server would take that race back
   (`Nicknames`).
-- The server moves a character (`main.Position`) only within the area it stands in (`IEntities.TryGetScope`). An area is
-  an interior (`L_PersistentDungeon-<cell>`) or a whole world space (`L_Tamriel`, and each city is its own,
-  `OblivionAreaIds`). There is no teleport to another area and no kill.
+- A character moves only through `Movement/PlayerMoves.Teleport` (`CodeRulesTests` refuses a `main.Position` or
+  `main.Rotation` write anywhere else). The SDK is to let the server write a position only within the 3x3 cells around
+  where it stands (`MoveRules`, an interior being one cell): there `Teleport` writes it, farther or in another area it
+  raises the SDK's `PlayerTeleportEvent` (SDK 1.3), which loads behind a loading screen. An area is an interior
+  (`L_PersistentDungeon-<cell>`) or a whole world space (`L_Tamriel`, and each city is its own, `OblivionAreaIds`). A
+  server-made object is placed by writing its Transform when it is made, and moved by a write within the same 3x3
+  cells. There is no kill.
 - Three properties of a `Player` are the server's to set and every client's to read (SDK 1.1.0-rp.0f821c38):
   `IsHidden`, `IgnoresCollision` and `IsFrozen`. They go with the connection. No client draws a hidden player's
   character, the player's own included, and its `Hidden` (`LocalVisibility`) reads 1, which `Nameplates` already fades
