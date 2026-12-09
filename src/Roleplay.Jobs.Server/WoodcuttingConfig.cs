@@ -130,10 +130,9 @@ public sealed class WoodcuttingConfig : IHitRules
     ];
 
     // What every player is given, one of each, on joining when they carry none: a form id or "custom:" and a key of
-    // Items. The test.* items, for trying custom items out; the lumber axe is bought from the lumber camp leader
-    // (Docks.Foremen).
-    public List<string> GiveOnJoin { get; set; } =
-        ["custom:test.barrel", "custom:test.crate", "custom:test.sack", "custom:test.log", "custom:test.log-axe", "custom:test.fire-axe", "custom:test.cuirass"];
+    // Items. Nothing by default: a test server lists the test.* items here to try custom items out, and the lumber axe
+    // is bought from the lumber camp leader (Docks.Foremen).
+    public List<string> GiveOnJoin { get; set; } = [];
 
     // Real minutes until a felled tree grows back.
     public float RespawnMinutes { get; set; } = 2f;
