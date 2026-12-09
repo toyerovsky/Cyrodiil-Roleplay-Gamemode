@@ -84,8 +84,8 @@ public sealed partial class WoodcuttingService(
             else
                 _axes.Add(new FormId(ParseFormId(axe.Item)), axe);
         }
-        foreach (var gift in Settings.GiveOnJoin)
-            CheckItem(gift);
+        if (Settings.GiveOnJoin.Count > 0)
+            logger.LogWarning("Jobs: giveOnJoin lists {Count} items, but nothing is given on joining any more: the staff give items through the admin panel.", Settings.GiveOnJoin.Count);
         foreach (var item in Settings.Items)
             DefineItem(item);
         foreach (var drop in Settings.Drops)
@@ -146,7 +146,6 @@ public sealed partial class WoodcuttingService(
     private void OnReady(PlayerId player)
     {
         _ready.Add(player);
-        GiveOnJoin(player);
         rpc.SendWoodcuttingRules(player, TreeFilter.Join(_filter.TreeMeshes), TreeFilter.Join(_filter.ExcludedMeshes),
             Settings.HitRadius, Settings.LumberCampsOnly, Settings.TreesFall,
             Settings.FallSeconds, Settings.FallDegrees, Settings.FallLieSeconds, Settings.FallSinkSeconds, Settings.FallSinkDepth,
@@ -454,30 +453,6 @@ public sealed partial class WoodcuttingService(
                 continue;
             _axes.Add(item, _customAxesWaiting[i]);
             _customAxesWaiting.RemoveAt(i);
-        }
-    }
-
-    private void GiveOnJoin(PlayerId player)
-    {
-        if (Settings.GiveOnJoin.Count == 0)
-            return;
-        if (!entities.TryLookup<MainCharacter, PlayerId>(player, out var character))
-        {
-            logger.LogWarning("Jobs: {Player} is ready but has no character, so is given nothing on joining.", player);
-            return;
-        }
-
-        var inventory = character.As<Equipment>();
-        foreach (var gift in Settings.GiveOnJoin)
-        {
-            var item = ResolveItem(gift);
-            var carried = false;
-            for (var i = 0; i < inventory.ItemsCount && !carried; i++)
-                carried = inventory.GetItems(i).FormId == item;
-            if (carried)
-                continue;
-            _inventories.Add(inventory, new InventoryEntry(item, 1, 0));
-            logger.LogInformation("Jobs: {Player} was given {Item} on joining.", player, gift);
         }
     }
 

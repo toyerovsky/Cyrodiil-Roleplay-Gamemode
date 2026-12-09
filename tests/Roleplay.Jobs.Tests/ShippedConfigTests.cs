@@ -26,4 +26,15 @@ public sealed class ShippedConfigTests
 
         Assert.Equal(JsonSerializer.Serialize(new JobsConfig()), JsonSerializer.Serialize(shipped));
     }
+
+    // Servers keep their config across updates, and one written before giving on joining went still lists giveOnJoin.
+    [Fact]
+    public void A_config_that_still_lists_items_to_give_on_joining_loads()
+    {
+        const string written = """{ "woodcutting": { "giveOnJoin": [ "custom:test.barrel" ] } }""";
+
+        var config = JsonSerializer.Deserialize<JobsConfig>(written, SdkConfigOptions)!;
+
+        Assert.Equal(["custom:test.barrel"], config.Woodcutting.GiveOnJoin);
+    }
 }

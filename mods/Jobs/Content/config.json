@@ -137,11 +137,6 @@
       { "key": "test.log-axe", "base": "0x00000D7F", "name": "Log Battle Axe", "mesh": "/Game/Forms/worldobjects/static/LandscapeLogBirch01.LandscapeLogBirch01", "scale": 0.25 }
     ],
 
-    // What every player is given, one of each, on joining when they carry none: a form id or "custom:" and a key of items.
-    // The test.* items above, for trying custom items out; the lumber axe is bought from the lumber camp leader
-    // (docks.foremen).
-    "giveOnJoin": [ "custom:test.barrel", "custom:test.crate", "custom:test.sack", "custom:test.log", "custom:test.log-axe", "custom:test.fire-axe", "custom:test.cuirass" ],
-
     // Real minutes until a felled tree grows back.
     "respawnMinutes": 2,
 

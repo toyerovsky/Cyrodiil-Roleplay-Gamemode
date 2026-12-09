@@ -77,7 +77,6 @@ public sealed class WoodShareTests
         Assert.Equal(1, lumberAxe.Damage);
         Assert.Null(lumberAxe.Value);
         Assert.Null(lumberAxe.Weight);
-        Assert.All(config.GiveOnJoin, item => Assert.StartsWith("custom:test.", item)); // the lumber axe is bought from the lumber camp leader
         Assert.Equal("custom:jobs.lumber-axe", config.Axes[0].Item);
         Assert.False(config.LumberCampsOnly);
         Assert.True(config.LumberCampsFromMarkers);

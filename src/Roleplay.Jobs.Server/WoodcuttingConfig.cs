@@ -129,11 +129,9 @@ public sealed class WoodcuttingConfig : IHitRules
         new() { Key = "test.log-axe", Base = "0x00000D7F", Name = "Log Battle Axe", Mesh = "/Game/Forms/worldobjects/static/LandscapeLogBirch01.LandscapeLogBirch01", Scale = 0.25f },
     ];
 
-    // What every player is given, one of each, on joining when they carry none: a form id or "custom:" and a key of
-    // Items. The test.* items, for trying custom items out; the lumber axe is bought from the lumber camp leader
-    // (Docks.Foremen).
-    public List<string> GiveOnJoin { get; set; } =
-        ["custom:test.barrel", "custom:test.crate", "custom:test.sack", "custom:test.log", "custom:test.log-axe", "custom:test.fire-axe", "custom:test.cuirass"];
+    // No longer used: the staff give items, custom ones too, through the admin panel. Read so that a config written
+    // before still loads (the SDK refuses a key it does not know), and a list left in it is warned of at start.
+    public List<string> GiveOnJoin { get; set; } = [];
 
     // Real minutes until a felled tree grows back.
     public float RespawnMinutes { get; set; } = 2f;
