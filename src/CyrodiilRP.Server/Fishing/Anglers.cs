@@ -7,6 +7,7 @@ using CyrodiilRP.Server.Chat;
 using CyrodiilRP.Server.Infrastructure;
 using CyrodiilRP.Server.Interactions;
 using CyrodiilRP.Server.Localization;
+using CyrodiilRP.Server.Movement;
 using CyrodiilRP.Server.Network;
 using CyrodiilRP.Server.Players;
 using CyrodiilRP.Server.Sanctions;
@@ -31,6 +32,7 @@ internal sealed partial class Anglers(
     OnlinePlayers online,
     Proximity proximity,
     IEntities entities,
+    PlayerMoves moves,
     Freezes freezes,
     FishItems items,
     FishingStock stock,
@@ -155,8 +157,7 @@ internal sealed partial class Anglers(
         if (_anglers.Contains(player))
             return;
 
-        if (!entities.TryLookup(player.Id, out Player entity) || !entities.TryLookup(player.Id, out MainCharacter main)
-            || !proximity.TryLocate(player.Id, out var area, out var stand))
+        if (!entities.TryLookup(player.Id, out Player entity) || !proximity.TryLocate(player.Id, out var area, out var stand))
         {
             chat.Notify(player, FishingText.NotInWorld);
             return;
@@ -176,7 +177,7 @@ internal sealed partial class Anglers(
         }
 
         entity.IsFrozen = true;
-        main.Rotation = yaw;
+        moves.Turn(player.Id, yaw);
         var angler = new Angler(player, area, stand, yaw, waterZ, new FishingLine(_random.NextDouble), rod, BaitKind.None, CountBait(player),
             Quarry: null, Float: null, FloatShown: null, FishShown: false, DipEndsAtMs: 0, NextThrashAtMs: 0, Nibbles: 0, Bites: 0, Outcome: null,
             Held: null, Twitches: 0, TwitchResult.None, RodShown.AtRest, Seers: new HashSet<PlayerId>());

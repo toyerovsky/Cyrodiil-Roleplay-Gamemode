@@ -28,6 +28,7 @@
   "building.undone_break": "{name} is whole again.",
   "building.outside": "That does not fit on the plot.",
   "building.too_high": "That reaches above the plot's height of {metres} m.",
+  "building.too_far": "That is too far from where it stands to move in one go: move it there in steps.",
   "building.unknown_piece": "The catalogue has no such piece.",
   "building.gone": "That piece is not there any more.",
   "building.change_failed": "That could not be saved. Try again in a moment.",

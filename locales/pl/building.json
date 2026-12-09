@@ -30,6 +30,7 @@
   "building.undone_break": "{name} jest znowu w całości.",
   "building.outside": "To nie mieści się na działce.",
   "building.too_high": "To sięga ponad wysokość działki, {metres} m.",
+  "building.too_far": "To za daleko od miejsca, w którym stoi, by przesunąć to za jednym razem: przesuń to tam w kilku krokach.",
   "building.unknown_piece": "W katalogu nie ma takiego elementu.",
   "building.gone": "Tego elementu już tam nie ma.",
   "building.change_failed": "Nie udało się tego zapisać. Spróbuj za chwilę.",

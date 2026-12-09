@@ -5,6 +5,7 @@ using CyrodiilRP.Server.Chat;
 using CyrodiilRP.Server.Economy;
 using CyrodiilRP.Server.Infrastructure;
 using CyrodiilRP.Server.Localization;
+using CyrodiilRP.Server.Movement;
 using CyrodiilRP.Server.Network;
 using CyrodiilRP.Server.Players;
 using CyrodiilRP.Server.Specializations;
@@ -23,6 +24,7 @@ internal sealed partial class Welcomes(
     GoldDeliveries gold,
     Proximity proximity,
     IEntities entities,
+    PlayerMoves moves,
     CharacterSpecializations specializations,
     Timers timers)
 {
@@ -34,7 +36,7 @@ internal sealed partial class Welcomes(
 
     private static readonly TimeSpan HoldEvery = TimeSpan.FromSeconds(1);
 
-    private readonly PositionHold _hold = new(proximity, entities);
+    private readonly PositionHold _hold = new(proximity, entities, moves);
 
     // The players whose welcome is up: a specialization read after it went out is sent again.
     private readonly HashSet<OnlinePlayer> _showing = [];
