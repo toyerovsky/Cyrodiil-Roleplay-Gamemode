@@ -39,13 +39,10 @@ internal sealed partial class GoodieDrops(GoodieBoxes boxes, Inventories invento
         if (!change.Victim.TryAs(out Npc npc) || !_aliveWhenHit.Remove(npc.RefId) || !change.Victim.IsDead)
             return;
 
-        if (change.Attacker is not { } attacker || !attacker.TryAs(out MainCharacter killer) || TraderRules.IsOurs(npc.SpawnerRefId))
+        if (change.Attacker is not { } attacker || !attacker.TryAs(out MainCharacter _) || TraderRules.IsOurs(npc.SpawnerRefId))
             return;
 
-        var roll = Random.Shared.NextDouble();
-        logger.LogInformation("[CyrodiilRP] Enemy {RefId:X8} fell to {Player}: rolled {Roll:0.000} for a goodie box, under {Chance} carries one.",
-            npc.RefId, killer.PlayerId, roll, config.Goodies.DropChance);
-        if (roll >= config.Goodies.DropChance)
+        if (Random.Shared.NextDouble() >= config.Goodies.DropChance)
             return;
 
         var refId = npc.RefId;
