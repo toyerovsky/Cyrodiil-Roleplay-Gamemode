@@ -31,7 +31,6 @@ public sealed partial class HerbsClient(
     public const string UnknownName = "???";
 
     private const double LookEverySeconds = 0.5;
-    private const double CountEverySeconds = 10;
 
     private static readonly MarkerColor KnownColor = new(0.62f, 0.86f, 0.45f);
     private static readonly MarkerColor RecognisedColor = new(0.86f, 0.84f, 0.78f);
@@ -54,7 +53,6 @@ public sealed partial class HerbsClient(
     private HerbTier? _alchemy;
     private bool _askedForRules;
     private double _nextLook;
-    private double _nextCount;
 
     /// <summary>What the player sees over a plant: its name, "???", or nothing.</summary>
     public static string? TextFor(HerbKnowledge knowledge, string name) => knowledge switch
@@ -115,8 +113,9 @@ public sealed partial class HerbsClient(
 
     private void OnAlchemy(HerbTier tier)
     {
+        if (_alchemy is { } before && before != tier)
+            logger.LogInformation("Jobs: Alchemy reaches {Tier} for herbs.", tier);
         _alchemy = tier;
-        logger.LogInformation("Jobs: Alchemy reaches {Tier} for herbs.", tier);
         ApplyCrosshair();
         ClearMarkers();
     }
@@ -153,22 +152,10 @@ public sealed partial class HerbsClient(
 
         var from = local.Position;
         var reach = rules.MarkerDistance * rules.MarkerDistance;
-        var count = _clock.Elapsed.TotalSeconds >= _nextCount;
-        int known = 0, near = 0, mapped = 0, herbs = 0;
         _seen.Clear();
         foreach (var plant in entities.Query<Flora>())
         {
-            known++;
             var inReach = Vector3.DistanceSquared(from, plant.Position) <= reach;
-            if (count && inReach)
-            {
-                near++;
-                if (plant.Pawn != IntPtr.Zero)
-                    mapped++;
-                if (rules.Herbs.ContainsKey(plant.BaseId.FormId.Value))
-                    herbs++;
-            }
-
             if (plant.IsHarvested || !rules.Herbs.TryGetValue(plant.BaseId.FormId.Value, out var herb) || !inReach)
                 continue;
 
@@ -198,13 +185,6 @@ public sealed partial class HerbsClient(
         {
             markers.DestroyMarker(_shown[refId].Handle);
             _shown.Remove(refId);
-        }
-
-        if (count)
-        {
-            _nextCount = _clock.Elapsed.TotalSeconds + CountEverySeconds;
-            logger.LogInformation("Jobs: {Known} server plants known; {Near} within {Distance:0} cm, {Mapped} of them on a game object, {Herbs} in the herb list.",
-                known, near, rules.MarkerDistance, mapped, herbs);
         }
     }
 

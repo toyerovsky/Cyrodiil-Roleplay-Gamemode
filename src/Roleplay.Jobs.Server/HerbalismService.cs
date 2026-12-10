@@ -88,7 +88,7 @@ public sealed partial class HerbalismService(
         _nextCheck = _clock.Elapsed.TotalSeconds + Settings.AlchemyCheckSeconds;
 
         foreach (var player in _ready)
-            TellAlchemy(player);
+            TellAlchemy(player, sendAgain: false);
     }
 
     private void OnReady(PlayerId player)
@@ -103,8 +103,7 @@ public sealed partial class HerbalismService(
             string.Join(ListSeparator, list.Select(herb => ((int)herb.Tier).ToString(CultureInfo.InvariantCulture))),
             Settings.RecognisedTiersBelow, Settings.MasteredTiersAbove, Settings.Markers, Settings.MarkerDistance);
         _ready.Add(player);
-        _told.Remove(player);
-        TellAlchemy(player);
+        TellAlchemy(player, sendAgain: true);
     }
 
     private void OnDisconnected(Player scope, Guid _, DisconnectReason reason)
@@ -114,17 +113,21 @@ public sealed partial class HerbalismService(
         _extra.Remove(scope.PlayerId);
     }
 
-    private void TellAlchemy(PlayerId player)
+    // A client that loaded again has forgotten the tier, so it is sent again, but only a new tier is logged.
+    private void TellAlchemy(PlayerId player, bool sendAgain)
     {
         if (!TryReadAlchemy(player, out var tier))
             return;
 
-        if (!_told.TryGetValue(player, out var told) || told != tier)
+        var isKnown = _told.TryGetValue(player, out var told);
+        if (!isKnown || told != tier || sendAgain)
         {
             _told[player] = tier;
             rpc.SendHerbAlchemy(player, (byte)tier);
-            logger.LogInformation("Jobs: {Player}'s Alchemy reaches {Tier} for herbs.", player, tier);
         }
+
+        if (isKnown && told != tier)
+            logger.LogInformation("Jobs: {Player}'s Alchemy reaches {Tier} for herbs.", player, tier);
 
         Recognise(player, tier);
     }
