@@ -68,7 +68,6 @@ public sealed partial class SustenancePage(CefHost cef, IPlayers players, Susten
     private double _showAt = double.PositiveInfinity;
     private bool _gameCursor;           // the game shows its mouse cursor, so one of its menus is open
     private long _cursorEpoch;          // bumped when the cursor state is forgotten, older reports are ignored
-    private string _hiddenFor = string.Empty;   // why the bars are hidden, for the log
 
     private double Now => _clock.Elapsed.TotalSeconds;
 
@@ -135,11 +134,6 @@ public sealed partial class SustenancePage(CefHost cef, IPlayers players, Susten
         // Out of the way, viewport and all, while a game menu is up: a collapsed viewport can't take the cursor from
         // the game's menus.
         string hiddenFor = HiddenFor;
-        if (hiddenFor != _hiddenFor)
-        {
-            logger.LogInformation("[HungerAndThirst] Bars {State}.", hiddenFor.Length == 0 ? "back" : "hidden: " + hiddenFor);
-            _hiddenFor = hiddenFor;
-        }
         bool wanted = _hudArmed && hiddenFor.Length == 0;
         if (wanted != _hudShown)
             Guard("showing or hiding the bars", () => ShowHud(wanted, rearm: false));
