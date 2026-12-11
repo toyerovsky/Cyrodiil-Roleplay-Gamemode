@@ -44,8 +44,12 @@ Each fact below was checked in this repo.
 - A character's `Position` is in centimetres and its `Rotation` is the yaw in degrees, from +X towards +Y. The server holds
   both for every player, so it can tell who stands in front of whom (`FrontCone`).
 - Right after a player enters an area the server already has it there, but its `Position` is still the old one until
-  the game first reports: the save's, or 0,0,0 (under the ground of `L_Tamriel`) without a save. Never take it as where
-  the character stands before it holds for a second check (`HeldSpot`).
+  the game first reports: the save's, or 0,0,0 (under the ground of `L_Tamriel`) without a save. With SDK 1.3 the game
+  loads the character at its spawn point, so the save's place is not where it stands, and before the game joins an
+  area the server has only that place. A hold (`PositionHold`) starts at each `IServerEvents.OnPlayerJoinedArea`
+  (`OnlinePlayers.JoinedArea`), ignores the position the server had then until the game reports another, and holds
+  the spot the character then stands still at for a second check (`HeldSpot`). Holding the save's place instead put
+  joining characters back under the ground, and they died.
 - The server's inventories (`Inventories`: `TryMove`, `TryTake`, `CountCarried`, `Add`) hold form ids, counts, health and
   charge, and the server applies every move of an item. SDK 1.0 has no name of an item for its form id, on either side:
   the staff's tools take the names from the game's files (`Admin/items.json`, the research's

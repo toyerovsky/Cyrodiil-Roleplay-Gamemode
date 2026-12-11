@@ -50,4 +50,46 @@ public sealed class HeldSpotTests
         Assert.Null(spot.Check(Inside, Start));
         Assert.Equal(Start, spot.Check(Inside, Origin));
     }
+
+    // The server had the save's place, 116 cm under the spawn point the game loaded the character at: put back there, it
+    // fell through the ground.
+    [Fact]
+    public void After_a_join_the_place_the_server_had_from_before_is_never_held()
+    {
+        var saved = Start;
+        var spawned = Start + new Vector3(0f, 0f, HeldSpot.Slack + 50f);
+        var spot = HeldSpot.AfterJoin(Outside, saved);
+
+        Assert.Null(spot.Check(Outside, saved));
+        Assert.Null(spot.Check(Outside, saved));
+        Assert.Null(spot.Check(Outside, spawned));
+        Assert.Null(spot.Check(Outside, spawned));
+        Assert.Equal(spawned, spot.Check(Outside, spawned + PastSlack));
+    }
+
+    [Fact]
+    public void A_released_hold_takes_the_spot_the_character_next_stands_still_at()
+    {
+        var spot = new HeldSpot(Outside, Start);
+        Assert.Null(spot.Check(Outside, Start));
+
+        spot.Release();
+        var walked = Start + new Vector3(0f, 10f * HeldSpot.Slack, 0f);
+
+        Assert.Null(spot.Check(Outside, walked));
+        Assert.Null(spot.Check(Outside, walked));
+        Assert.Equal(walked, spot.Check(Outside, walked + PastSlack));
+    }
+
+    [Fact]
+    public void Releasing_a_hold_whose_game_has_not_reported_still_waits_for_it()
+    {
+        var spot = HeldSpot.AfterJoin(Outside, Start);
+
+        spot.Release();
+
+        Assert.Null(spot.Check(Outside, Start));
+        Assert.Null(spot.Check(Outside, Start));
+        Assert.Null(spot.Check(Outside, Start + PastSlack));
+    }
 }
