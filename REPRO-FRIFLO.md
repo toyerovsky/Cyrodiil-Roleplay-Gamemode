@@ -40,18 +40,34 @@ probe moves everything by 2.
 ## How to reproduce
 
 1. Build and install this branch on a relay from CI 213066a2: `./pack.ps1 -ServerDir <server>`.
-2. Join and play until a cell unloads (walk out of an interior, or travel far enough outside).
-3. Expected: the relay crashes on the delete. Not yet run in the game with this exact layout; the stack below is from
-   2026-12-08, when 6 extra mod components put `CellScope` at 37 and the same path crashed:
+2. Join, enter an interior (a dungeon), and leave it.
+3. Confirmed 2026-12-11 on CI 213066a2 with this branch: the relay died on leaving the interior. Two steps:
+
+   Entering and leaving, `ReleaseHeldInTransit` deletes an entity and the delete throws half way (logged, the relay
+   goes on):
 
 ```
-NullReferenceException: Object reference not set to an instance of an object.
+[ERR] Error executing pending action
+System.NullReferenceException: Object reference not set to an instance of an object.
    at Friflo.Engine.ECS.Index.ValueStructIndex`2.RemoveEntityFromIndex(Int32, Archetype, Int32)
    at Friflo.Engine.ECS.EntityStore.RemoveEntityReferences(Entity, EntityNode&)
    at Friflo.Engine.ECS.EntityStore.DeleteNode(Entity)
    at Friflo.Engine.ECS.Entity.DeleteEntity()
-   at ReadyM.Api.Multiplayer.ECS.Managers.NetworkedEntityManager.TryDeleteEntity(Int32)
-   at ReadyM.Relay.Server.Mods.ModHostInitializer...InitializeModHost...
+   at ReadyM.Relay.Server.State.ServerState.ReleaseHeldInTransit(PlayerId)
+   at ReadyM.Relay.Server.State.ServerState...OnActiveCellsChangedHandler...
+   at ReadyM.Api.Helpers.PendingActionScheduler`1.PendingActionGroup`4.Update()
+```
+
+   A second later the CellScope index still hands out an entity that is gone, and the process ends on an unhandled
+   exception (Windows Application log, .NET Runtime):
+
+```
+ReadyM.SDK.Exceptions.ComponentNotFoundException: Entity 8227 is gone or does not carry CellScopeComponent.
+   at ReadyM.SDK.Archetypes.Core.Cell.get_MasterClient()
+   at OblivionMP.SDK.Serverside.World.WorldRefs.IsCellMaster(FullCellId cellId, PlayerId player)
+   at OblivionMP.SDK.Serverside.RpcHandlers.OnDiscoveredUnmappedActor(...)
+   at OblivionMP.SDK.Serverside.RpcHandlers.OnServerRpcEventHandler(...)
+   at ReadyM.Relay.Server.Sdk.Rpc.RpcApi...
 ```
 
 Master (no probe) has not crashed this way in play on the CI build.
