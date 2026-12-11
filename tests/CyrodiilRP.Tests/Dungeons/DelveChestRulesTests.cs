@@ -80,8 +80,8 @@ public sealed class DelveChestRulesTests
     [Fact]
     public void A_rest_straight_under_the_spot_within_the_drop_is_taken()
     {
-        Assert.True(DelveChestRules.IsRestOf(Stood, Stood - new Vector3(0f, 0f, 90f)));
-        Assert.True(DelveChestRules.IsRestOf(Stood, Stood + new Vector3(DelveChestRules.MostRestDrift, 0f, 0f)));
+        Assert.True(DelveChestRules.IsRestOf(Stood, Level(Stood - new Vector3(0f, 0f, 90f))));
+        Assert.True(DelveChestRules.IsRestOf(Stood, Level(Stood + new Vector3(DelveChestRules.MostRestDrift, 0f, 0f))));
     }
 
     [Fact]
@@ -89,15 +89,35 @@ public sealed class DelveChestRulesTests
     {
         var bottom = Stood.Z + DelveChestRules.RestLift - DelveChestRules.RestDrop;
 
-        Assert.False(DelveChestRules.IsRestOf(Stood, Stood + new Vector3(DelveChestRules.MostRestDrift + 1f, 0f, 0f)));
-        Assert.False(DelveChestRules.IsRestOf(Stood, Stood + new Vector3(0f, 0f, DelveChestRules.RestLift + 1f)));
-        Assert.False(DelveChestRules.IsRestOf(Stood, Stood with { Z = bottom - 1f }));
-        Assert.False(DelveChestRules.IsRestOf(Stood, Stood with { Z = float.NaN }));
+        Assert.False(DelveChestRules.IsRestOf(Stood, Level(Stood + new Vector3(DelveChestRules.MostRestDrift + 1f, 0f, 0f))));
+        Assert.False(DelveChestRules.IsRestOf(Stood, Level(Stood + new Vector3(0f, 0f, DelveChestRules.RestLift + 1f))));
+        Assert.False(DelveChestRules.IsRestOf(Stood, Level(Stood with { Z = bottom - 1f })));
+        Assert.False(DelveChestRules.IsRestOf(Stood, Level(Stood with { Z = float.NaN })));
+    }
+
+    [Fact]
+    public void A_rest_on_ground_that_leans_up_to_the_most_is_taken_tilted()
+    {
+        var under = Stood - new Vector3(0f, 0f, 90f);
+
+        Assert.True(DelveChestRules.IsRestOf(Stood, new DelveChestRest(under, DelveChestRules.MostTilt, -DelveChestRules.MostTilt)));
+        Assert.True(DelveChestRules.IsRestOf(Stood, new DelveChestRest(under, -12f, 7f)));
+    }
+
+    [Fact]
+    public void A_rest_on_ground_that_leans_more_or_with_no_tilt_to_read_is_refused()
+    {
+        var under = Stood - new Vector3(0f, 0f, 90f);
+
+        Assert.False(DelveChestRules.IsRestOf(Stood, new DelveChestRest(under, DelveChestRules.MostTilt + 1f, 0f)));
+        Assert.False(DelveChestRules.IsRestOf(Stood, new DelveChestRest(under, 0f, -DelveChestRules.MostTilt - 1f)));
+        Assert.False(DelveChestRules.IsRestOf(Stood, new DelveChestRest(under, float.NaN, 0f)));
+        Assert.False(DelveChestRules.IsRestOf(Stood, new DelveChestRest(under, 0f, float.PositiveInfinity)));
     }
 
     [Fact]
     public void Without_a_rest_the_chest_stands_at_the_feet_of_the_spot() =>
-        Assert.Equal(Stood with { Z = Stood.Z - DelveChestRules.FeetBelowPosition }, DelveChestRules.FallbackRest(Stood));
+        Assert.Equal(Level(Stood with { Z = Stood.Z - DelveChestRules.FeetBelowPosition }), DelveChestRules.FallbackRest(Stood));
 
     [Fact]
     public void A_run_is_cleared_once_its_creatures_were_seen_and_none_is_alive()
@@ -128,4 +148,6 @@ public sealed class DelveChestRulesTests
     [InlineData("None")]
     public void A_run_not_yet_set_up_or_without_a_chest_has_no_progress(string state) =>
         Assert.Throws<InvalidOperationException>(() => DelveChestRules.BannerOf(Enum.Parse<DelveChestState>(state), 3));
+
+    private static DelveChestRest Level(Vector3 position) => DelveChestRest.Level(position);
 }

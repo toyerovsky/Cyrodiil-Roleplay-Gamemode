@@ -59,7 +59,7 @@ can stand round the chest.
 | Way in | What it does | Code |
 |---|---|---|
 | A run's refill, then each second | The run set up and followed until cleared, then the chest made at the last kill | `Dungeons/DelveChests.cs` |
-| The RPC `DelveRestFound` from the game asked | Where the chest rests under the spot | `Dungeons/DelveChests.cs`, client `Goodies/DelveRests.cs` |
+| The RPC `DelveRestFound` from the game asked | Where the chest lies under the spot, and its tilt | `Dungeons/DelveChests.cs`, client `Goodies/DelveRests.cs` |
 | The Spoils of the Delve taken from the chest | Refused, and a share for the one who reached for it | `Dungeons/DelveChests.cs`, `Goodies/LootRewards.cs` |
 | `/adelve <tier>` (staff) | The tier of the chest of the run the staff member is in, before or after it drops, the shares given back, everyone marked again | `Dungeons/DelveCommands.cs` |
 | `delve` in `server/config.json` | On or off, the token's name, prizes each, the wait, the tables and each zone's odds, checked at start; without tables and zones the mode's own (`Dungeons/delve-loot.json`) | `DelveSettings.cs` |
@@ -88,13 +88,17 @@ can stand round the chest.
   `MostCorpseDrift` (300) from there or `MostCorpseFall` (150) below it. A corpse gone has the chest where it stood.
   Positions are a character's capsule middle, in centimetres.
 - **The floor.** The server cannot see the dungeon's floor, so the character of the run nearest the spot is asked
-  (RPC `DelveFindRest`): its game drops the chest's box (`ILocalProps.FindRest`, which meets any floor, interiors
-  too) from 60 over the spot, at most 400 down, and answers `DelveRestFound`. A rest straight under the spot
-  (`IsRestOf`, at most 50 across) is taken. A refusal, an answer out of place or none in 3 s has the game asked again
+  (RPC `DelveFindRest`): its game drops the chest's box (`ILocalProps.FindPreciseRest`) from 60 over the spot, at most
+  400 down, and answers `DelveRestFound` with where it lies and its pitch and roll for the yaw the chest stands at.
+  Only the ground holds it up (the landscape, floors, walls and rocks, interiors too): bodies and the weapons the dead
+  dropped do not, so it never hangs on them. Each bottom corner is let down to the ground and the chest tilted to the
+  plane they reach, on ground leaning at most `MostTilt` (25 degrees), so it lies flat on a slope and does not hang
+  off a step. A rest straight under the spot (`IsRestOf`, at most 50 across, the tilt within the most) is taken. A refusal, an answer out of place or none in 3 s has the game asked again
   under where the creature stood (`DelveRestTry`), and failing that too the chest stands at `FallbackRest`, 90 under
-  where it stood, as a person's feet, with a warning in the log.
+  where it stood, as a person's feet and level, with a warning in the log.
 - **The chest.** `entities.Create<Container>` in the interior cell under a `ServerRefIds` ref id, turned by a random
-  yaw (the entity's `Rotation` is the yaw less 90, as building's objects), with the token (`cyrodiilrp.delve_spoils`,
+  yaw (the entity's `Rotation` is the yaw less 90, as building's objects) and tilted by its `Pitch` and `Roll` (the
+  platform spawns furniture, containers, doors and activators tilted, characters and plants always upright), with the token (`cyrodiilrp.delve_spoils`,
   the goodie box's look, worth nothing) in its `ContainerItems`, and `IsPassable` set (the SDK's `CharacterCollision`
   on a container, server-authoritative and saved: each client's game has the chest's components ignore the engine's
   Pawn channel, so the look trace still finds it and it opens). It goes when the run ends; one whose interior is not

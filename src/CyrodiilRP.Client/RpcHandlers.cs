@@ -1,4 +1,5 @@
 using System.Numerics;
+using CyrodiilRP.Client.Goodies;
 using CyrodiilRP.Common;
 using CyrodiilRP.Common.Gambling;
 using CyrodiilRP.Client.Traders;
@@ -156,7 +157,7 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     public event Action<string, int, int, string>? DelveProgressed;
 
-    public event Action<string, Vector3, float, float>? DelveRestAsked;
+    public event Action<DelveRestAsk>? DelveRestAsked;
 
     // A short notice in the corner, as the server's own.
     public void ShowNotice(string text) => ui.ShowMessage(text, MessagePosition.TopLeft, NoticeSeconds);
@@ -315,8 +316,8 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
     partial void OnDelveProgress(string banner, int slain, int creatures, string tier) =>
         DelveProgressed?.Invoke(banner, slain, creatures, tier);
 
-    partial void OnDelveFindRest(string asset, float x, float y, float z, float drop, float yaw) =>
-        DelveRestAsked?.Invoke(asset, new Vector3(x, y, z), drop, yaw);
+    partial void OnDelveFindRest(string asset, float x, float y, float z, float drop, float yaw, float standYaw, float mostTilt) =>
+        DelveRestAsked?.Invoke(new DelveRestAsk(asset, new Vector3(x, y, z), drop, yaw, standYaw, mostTilt));
 
     public event Action? GamblingInvitationShown;
     public event Action<string>? GamblingChanged;

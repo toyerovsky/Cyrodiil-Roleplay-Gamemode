@@ -14,6 +14,12 @@ internal static class DelveChestRules
     public const float RestLift = 60f;
     public const float RestDrop = 400f;
 
+    // The most the ground under the chest may lean, in degrees: steeper, it is a step or a slope it would slide off.
+    public const float MostTilt = 25f;
+
+    // A tilt reported back may read a hair over the most, from rounding in the player's game.
+    private const float TiltSlack = 0.5f;
+
     // A corpse that moved no more than this since the last look lies still.
     public const float MostStillMove = 10f;
 
@@ -53,16 +59,19 @@ internal static class DelveChestRules
     // A falling or sliding corpse is not yet where it comes to lie.
     public static bool IsStill(Vector3 before, Vector3 now) => Vector3.Distance(before, now) <= MostStillMove;
 
-    // Whether a rest a player's game reported belongs to the spot asked about: straight under it, within the drop.
-    public static bool IsRestOf(Vector3 spot, Vector3 rest)
+    // Whether a rest a player's game reported belongs to the spot asked about: straight under it, within the drop, on
+    // ground that leans no more than the most.
+    public static bool IsRestOf(Vector3 spot, DelveChestRest rest)
     {
-        var across = new Vector2(rest.X - spot.X, rest.Y - spot.Y).Length();
-        return float.IsFinite(rest.X) && float.IsFinite(rest.Y) && float.IsFinite(rest.Z)
-               && across <= MostRestDrift && rest.Z <= spot.Z + RestLift && rest.Z >= spot.Z + RestLift - RestDrop;
+        var at = rest.Position;
+        var across = new Vector2(at.X - spot.X, at.Y - spot.Y).Length();
+        return float.IsFinite(at.X) && float.IsFinite(at.Y) && float.IsFinite(at.Z) && float.IsFinite(rest.Pitch) && float.IsFinite(rest.Roll)
+               && across <= MostRestDrift && at.Z <= spot.Z + RestLift && at.Z >= spot.Z + RestLift - RestDrop
+               && Math.Abs(rest.Pitch) <= MostTilt + TiltSlack && Math.Abs(rest.Roll) <= MostTilt + TiltSlack;
     }
 
     // Where the chest stands when no game found its rest: at the feet of a character of the spot's height.
-    public static Vector3 FallbackRest(Vector3 spot) => spot with { Z = spot.Z - FeetBelowPosition };
+    public static DelveChestRest FallbackRest(Vector3 spot) => DelveChestRest.Level(spot with { Z = spot.Z - FeetBelowPosition });
 
     // The progress shown while the run fights, then once the chest stands.
     public static DelveBanner BannerOf(DelveChestState state, int creatures) => state switch
