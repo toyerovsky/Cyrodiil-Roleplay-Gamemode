@@ -42,6 +42,9 @@ internal sealed partial class OnlinePlayers(
 
     public event Action<OnlinePlayer>? Left;
 
+    // The player's game joined an area: after connecting, and after every load.
+    public event Action<OnlinePlayer>? JoinedArea;
+
     public event Action<OnlinePlayer>? LocaleChanged;
 
     public IReadOnlyCollection<OnlinePlayer> All => _online.Values;
@@ -91,12 +94,19 @@ internal sealed partial class OnlinePlayers(
     {
         events.OnPlayerConnected += OnConnected;
         events.OnPlayerDisconnected += OnDisconnected;
+        events.OnPlayerJoinedArea += OnJoinedArea;
     }
 
     private void OnConnected(Player player, Guid readyMId) => watchdog.Run("players.connected", () => Connect(player.PlayerId));
 
     private void OnDisconnected(Player player, Guid readyMId, DisconnectReason reason) =>
         watchdog.Run("players.disconnected", () => Disconnect(player.PlayerId, reason));
+
+    private void OnJoinedArea(PlayerId id, FullAreaId area) => watchdog.Run("players.joined_area", () =>
+    {
+        if (_online.TryGetValue(id, out var player))
+            callbacks.Raise("players.joined_area", JoinedArea, player);
+    });
 
     private void Connect(PlayerId id)
     {

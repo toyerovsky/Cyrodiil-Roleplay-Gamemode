@@ -44,9 +44,10 @@ internal sealed partial class Welcomes(
     private void Start()
     {
         online.Loaded += OnLoaded;
+        online.JoinedArea += player => _hold.Join(player.Id);
         online.Left += player =>
         {
-            _hold.Release(player.Id);
+            _hold.Forget(player.Id);
             _showing.Remove(player);
         };
         rpc.CharacterPlayed += OnPlayed;

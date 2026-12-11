@@ -3,6 +3,7 @@ using System.Numerics;
 
 using CyrodiilRP.Server.Building;
 using CyrodiilRP.Server.Dice;
+using CyrodiilRP.Server.Dungeons;
 using CyrodiilRP.Server.Fishing;
 using CyrodiilRP.Server.Infrastructure;
 using ReadyM.Api.Idents;
@@ -43,7 +44,7 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
 
     public event Action<PlayerId, int, bool>? AskAnswered;
 
-    public event Action<PlayerId, Vector3, bool>? DelveRestFound;
+    public event Action<PlayerId, DelveChestRest, bool>? DelveRestFound;
 
     public event Action<PlayerId, string, int>? TraderBought;
 
@@ -166,8 +167,8 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
 
     partial void OnAnswerAsk(RpcContext context, int id, bool accepted) => callbacks.Raise("rpc.answer_ask", AskAnswered, context.Sender, id, accepted);
 
-    partial void OnDelveRestFound(RpcContext context, float x, float y, float z, bool rests) =>
-        callbacks.Raise("rpc.delve_rest_found", DelveRestFound, context.Sender, new Vector3(x, y, z), rests);
+    partial void OnDelveRestFound(RpcContext context, float x, float y, float z, float pitch, float roll, bool rests) =>
+        callbacks.Raise("rpc.delve_rest_found", DelveRestFound, context.Sender, new DelveChestRest(new Vector3(x, y, z), pitch, roll), rests);
 
     partial void OnTraderBuy(RpcContext context, string ware, int count) => callbacks.Raise("rpc.trader_buy", TraderBought, context.Sender, ware, count);
 

@@ -289,7 +289,8 @@ internal sealed partial class DelveChests(
 
         var asked = characters.MinBy(character => Vector3.DistanceSquared(character.Position, spot)).Player;
         chests.Put(chest with { State = DelveChestState.Placing, Spot = spot, Try = attempt, Asked = asked.Id, SinceMs = now });
-        rpc.SendDelveFindRest(asked.Id, ChestAsset, spot.X, spot.Y, spot.Z + DelveChestRules.RestLift, DelveChestRules.RestDrop, chest.Yaw);
+        rpc.SendDelveFindRest(asked.Id, ChestAsset, spot.X, spot.Y, spot.Z + DelveChestRules.RestLift, DelveChestRules.RestDrop, chest.Yaw,
+            chest.Yaw + ObjectYawOffset, DelveChestRules.MostTilt);
         logger.LogInformation("[CyrodiilRP] delve.chest in {Area}: the chest drops at {Spot} ({Try}).", chest.Area, spot, attempt);
     }
 
@@ -312,8 +313,8 @@ internal sealed partial class DelveChests(
         }
     }
 
-    // What the game asked found: where the chest's box comes to rest under the spot.
-    private void OnRestFound(PlayerId sender, Vector3 rest, bool rests)
+    // What the game asked found: where the chest's box comes to lie on the ground under the spot, tilted to it.
+    private void OnRestFound(PlayerId sender, DelveChestRest rest, bool rests)
     {
         var chest = chests.All.FirstOrDefault(chest => chest.State == DelveChestState.Placing && chest.Asked == sender);
         if (chest is null || runs.Find(chest.Area) is not { } run)
@@ -329,7 +330,7 @@ internal sealed partial class DelveChests(
         TryNext(chest, run, clock.MonotonicMs);
     }
 
-    private void Place(DelveChest chest, DungeonRun run, Vector3 position)
+    private void Place(DelveChest chest, DungeonRun run, DelveChestRest rest)
     {
         if (!TryFindInterior(chest.Area, out var cell) || cell.MasterClient == PlayerId.Invalid || !customItems.TryGet(TokenKey, out var token))
         {
@@ -341,19 +342,22 @@ internal sealed partial class DelveChests(
         var container = entities.Create<Container>(cell, cell.MasterClient);
         container.RefId = refIds.Next();
         container.BaseId = new FormId(ChestBase);
-        container.Position = position;
+        container.Position = rest.Position;
         container.Rotation = chest.Yaw + ObjectYawOffset;
+        container.Pitch = rest.Pitch;
+        container.Roll = rest.Roll;
         container.IsPassable = true;
         inventories.Add(container.As<ContainerItems>(), new InventoryEntry(token, 1, 0));
 
-        chest = chest with { State = DelveChestState.Open, ChestRefId = container.RefId, Position = position, Asked = PlayerId.Invalid, Marked = [] };
+        chest = chest with { State = DelveChestState.Open, ChestRefId = container.RefId, Position = rest.Position, Asked = PlayerId.Invalid, Marked = [] };
         chests.Put(chest);
         var inside = online.All.Where(player => player.IsLive && run.Inside.Contains(player.ReadyMId)).ToList();
         foreach (var player in inside)
             chat.Notify(player, DelveText.Unlocked);
-        rewards.ShowAt(inside.Select(player => player.Id), position, ShowOf(chest.Tier));
+        rewards.ShowAt(inside.Select(player => player.Id), rest.Position, ShowOf(chest.Tier));
         Mark(chest, run, false);
-        logger.LogInformation("[CyrodiilRP] delve.chest in {Area}: {Chest:X8} stands at {Position}.", chest.Area, container.RefId, position);
+        logger.LogInformation("[CyrodiilRP] delve.chest in {Area}: {Chest:X8} stands at {Position}, pitch {Pitch:0.#}, roll {Roll:0.#}.",
+            chest.Area, container.RefId, rest.Position, rest.Pitch, rest.Roll);
     }
 
     // The progress for each character inside who has not taken their share and whose game does not show it as it

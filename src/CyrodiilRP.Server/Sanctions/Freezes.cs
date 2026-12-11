@@ -61,7 +61,8 @@ internal sealed partial class Freezes(
         commands.AddStaff(StaffPermissions.Freeze, SanctionsText.CmdFreeze, Freeze);
         commands.AddStaff(StaffPermissions.Unfreeze, SanctionsText.CmdUnfreeze, Unfreeze);
         online.Loaded += OnLoaded;
-        online.Left += player => _hold.Release(player.Id);
+        online.JoinedArea += player => _hold.Join(player.Id);
+        online.Left += player => _hold.Forget(player.Id);
         timers.RunEvery("sanctions.freeze_pin", PinEvery, Pin);
     }
 

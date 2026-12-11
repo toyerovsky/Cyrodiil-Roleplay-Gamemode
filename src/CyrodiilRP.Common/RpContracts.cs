@@ -812,14 +812,15 @@ public static partial class RpContracts
     [ServerToClient]
     public static partial void DelveProgress(string banner, int slain, int creatures, string tier);
 
-    // Where the run's chest comes to rest: the asset's box dropped from the point, turned by yaw, at most drop down.
+    // Where the run's chest comes to rest on the ground: the asset's box dropped from the point, turned by yaw, at most drop
+    // down, on ground leaning at most mostTilt degrees. standYaw: the yaw the chest's object stands at, which the tilt is for.
     [ServerToClient]
-    public static partial void DelveFindRest(string asset, float x, float y, float z, float drop, float yaw);
+    public static partial void DelveFindRest(string asset, float x, float y, float z, float drop, float yaw, float standYaw, float mostTilt);
 
-    // The answer to DelveFindRest: where the chest's origin rests, rests false when it starts inside something or has
-    // no floor within the drop.
+    // The answer to DelveFindRest: where the chest's origin rests and its pitch and roll there, rests false when it starts
+    // inside something, has no floor within the drop or the ground leans too much.
     [ClientToServer]
-    public static partial void DelveRestFound(float x, float y, float z, bool rests);
+    public static partial void DelveRestFound(float x, float y, float z, float pitch, float roll, bool rests);
 
     // A LootCardView as JSON: what a goodie box or a delve chest just gave the player.
     [ServerToClient]
