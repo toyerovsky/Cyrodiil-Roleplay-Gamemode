@@ -22,6 +22,8 @@ public sealed class CyrodiilContext(DbContextOptions<CyrodiilContext> options) :
 
     public DbSet<SpawnPoint> SpawnPoints => Set<SpawnPoint>();
 
+    public DbSet<KnownDungeon> KnownDungeons => Set<KnownDungeon>();
+
     public DbSet<DiceRoll> DiceRolls => Set<DiceRoll>();
 
     public DbSet<LoreField> LoreFields => Set<LoreField>();
@@ -411,6 +413,13 @@ public sealed class CyrodiilContext(DbContextOptions<CyrodiilContext> options) :
             entity.HasIndex(x => x.CharacterId);
             entity.HasOne<Plot>().WithMany().HasForeignKey(x => x.PlotId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<Character>().WithMany().HasForeignKey(x => x.CharacterId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<KnownDungeon>(entity =>
+        {
+            entity.ToTable("known_dungeons");
+            entity.HasKey(x => x.AreaId);
+            entity.Property(x => x.AreaId).HasMaxLength(ColumnLengths.WorldId);
         });
 
         modelBuilder.Entity<StrayReference>(entity =>

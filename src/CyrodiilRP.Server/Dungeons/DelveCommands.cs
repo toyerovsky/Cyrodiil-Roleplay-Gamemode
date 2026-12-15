@@ -26,14 +26,14 @@ internal sealed partial class DelveCommands(CommandRegistry commands, DungeonRun
         }
 
         var run = runs.All.FirstOrDefault(run => run.Inside.Contains(call.Sender.ReadyMId));
-        if (run is null || chests.Find(run.Area) is not { State: DelveChestState.Fighting or DelveChestState.Settling or DelveChestState.Placing or DelveChestState.Open } chest)
+        if (run is null || chests.Find(run.EntranceArea) is not { State: DelveChestState.Fighting or DelveChestState.Settling or DelveChestState.Placing or DelveChestState.Open } chest)
         {
             call.Refuse(AdminText.DelveNoChest);
             return;
         }
 
         chests.Put(chest with { Tier = tier, Claimed = [], Marked = [] });
-        audit.Log(TierAction, call.Sender.Ref, details: new TierDetails(run.Area.ToManaged(), tier.ToString()));
+        audit.Log(TierAction, call.Sender.Ref, details: new TierDetails(run.Entrance.ToManaged(), tier.ToString()));
         call.Reply(AdminText.DelveTierSet(tier.ToString()));
     }
 

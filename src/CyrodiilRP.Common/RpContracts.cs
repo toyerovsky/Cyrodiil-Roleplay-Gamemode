@@ -814,8 +814,9 @@ public static partial class RpContracts
 
     // Where the run's chest comes to rest on the ground: the asset's box dropped from the point, turned by yaw, at most drop
     // down, on ground leaning at most mostTilt degrees. standYaw: the yaw the chest's object stands at, which the tilt is for.
+    // around: how far from the point to look when there is no rest under it.
     [ServerToClient]
-    public static partial void DelveFindRest(string asset, float x, float y, float z, float drop, float yaw, float standYaw, float mostTilt);
+    public static partial void DelveFindRest(string asset, float x, float y, float z, float drop, float yaw, float standYaw, float mostTilt, float around);
 
     // The answer to DelveFindRest: where the chest's origin rests and its pitch and roll there, rests false when it starts
     // inside something, has no floor within the drop or the ground leans too much.

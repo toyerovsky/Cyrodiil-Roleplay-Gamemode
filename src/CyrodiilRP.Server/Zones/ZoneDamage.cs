@@ -36,7 +36,7 @@ internal sealed partial class ZoneDamage(ZoneResolver resolver, DungeonRunRegist
     {
         if (!resolver.TryLocate(npc, out var cell))
             return amount;
-        if (dungeons.Find(cell.Area) is { } run)
+        if (dungeons.Find(cell.Dimension) is { } run)
             return DungeonRules.Strength(amount, npcAttacks, run.Characters, config.Dungeons);
         if (!config.Zones.Enabled || resolver.Resolve(cell) is not { } resolution)
             return amount;

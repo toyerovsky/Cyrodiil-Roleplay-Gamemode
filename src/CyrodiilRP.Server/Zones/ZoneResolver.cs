@@ -22,7 +22,7 @@ internal sealed partial class ZoneResolver(RpConfig config, OnlinePlayers online
     public ZoneResolution? Resolve(ZoneCell cell)
     {
         // A dungeon with a run going is at the run's level, whatever is around it.
-        if (dungeons.Find(cell.Area) is { } run)
+        if (dungeons.Find(cell.Dimension) is { } run)
             return new ZoneResolution(DungeonRules.Zone, run.Level);
 
         if (Find(cell) is not { } zone)
@@ -44,8 +44,8 @@ internal sealed partial class ZoneResolver(RpConfig config, OnlinePlayers online
             // Outside, the cell comes from where the character stands: the parent cell is the one the client last
             // reported, and stays behind when the server moves a character far (the spawn, a teleport).
             cell = area.FullAreaId.Area == GameSpace.Outside
-                ? ZoneCell.AtOutside(main.Position)
-                : new ZoneCell(area.FullAreaId.Area, main.ParentCellKind, main.ParentCellX, main.ParentCellY);
+                ? ZoneCell.AtOutside(main.Position) with { Dimension = area.FullAreaId.Dimension }
+                : new ZoneCell(area.FullAreaId.Area, main.ParentCellKind, main.ParentCellX, main.ParentCellY, area.FullAreaId.Dimension);
             return true;
         }
         cell = default;

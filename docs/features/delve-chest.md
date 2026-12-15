@@ -88,14 +88,18 @@ can stand round the chest.
   `MostCorpseDrift` (300) from there or `MostCorpseFall` (150) below it. A corpse gone has the chest where it stood.
   Positions are a character's capsule middle, in centimetres.
 - **The floor.** The server cannot see the dungeon's floor, so the character of the run nearest the spot is asked
-  (RPC `DelveFindRest`): its game drops the chest's box (`ILocalProps.FindPreciseRest`) from 60 over the spot, at most
+  (RPC `DelveFindRest`): its game drops the chest's box (`ILocalProps.FindPreciseRest`) from 120 over the spot, at most
   400 down, and answers `DelveRestFound` with where it lies and its pitch and roll for the yaw the chest stands at.
   Only the ground holds it up (the landscape, floors, walls and rocks, interiors too): bodies and the weapons the dead
   dropped do not, so it never hangs on them. Each bottom corner is let down to the ground and the chest tilted to the
-  plane they reach, on ground leaning at most `MostTilt` (25 degrees), so it lies flat on a slope and does not hang
-  off a step. A rest straight under the spot (`IsRestOf`, at most 50 across, the tilt within the most) is taken. A refusal, an answer out of place or none in 3 s has the game asked again
-  under where the creature stood (`DelveRestTry`), and failing that too the chest stands at `FallbackRest`, 90 under
-  where it stood, as a person's feet and level, with a warning in the log.
+  plane they reach, on ground leaning at most `MostTilt` (45 degrees, as a dungeon's ramps lean), so it lies flat on a slope and does not hang
+  off a step. With no such rest under the spot, the game tries 8 spots `LookAround` (75) around it, a step off a wall
+  the chest's box starts inside or off ground too steep, and then the spot and those around it again with the box laid
+  level on whatever ground is there (`ILocalProps.FindRest`), which a steep slope or a body may hold up. A rest within
+  `MostRestDrift` (125) across and the drop, the tilt within the most, is taken (`IsRestOf`). A refusal, an answer out
+  of place or none in 3 s has the game asked again under where the creature stood (`DelveRestTry`), and failing that
+  too the chest stands at `FallbackRest`, level where it stood, with a warning in the log: lower, it went under a
+  slope's ground.
 - **The chest.** `entities.Create<Container>` in the interior cell under a `ServerRefIds` ref id, turned by a random
   yaw (the entity's `Rotation` is the yaw less 90, as building's objects) and tilted by its `Pitch` and `Roll` (the
   platform spawns furniture, containers, doors and activators tilted, characters and plants always upright), with the token (`cyrodiilrp.delve_spoils`,
@@ -122,10 +126,11 @@ can stand round the chest.
 - **No chest per player.** A container's contents are one list for everyone near, so nobody is shown a chest of their
   own; the share in the pack does what a private chest would.
 
-## What it cannot do without instances
+## In a run's copy
 
-Two groups in one dungeon share one run, so one chest. A dungeon of several interiors is a run per interior in the
-prototype, so each interior gets a chest of its own, at its own last kill.
+Each run is in a copy of its own (`docs/features/dungeons.md`), so each run has a chest of its own. A run that goes
+down to deeper levels still has one chest, on its entrance level: it counts that level's creatures and drops at that
+level's last kill.
 
 ## Not confirmed in game
 

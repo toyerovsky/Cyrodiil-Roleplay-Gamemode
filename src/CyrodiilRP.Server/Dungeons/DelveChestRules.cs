@@ -10,12 +10,13 @@ internal static class DelveChestRules
     public const float MostCorpseDrift = 300f;
     public const float MostCorpseFall = 150f;
 
-    // The chest is dropped from this far over the spot, at most this far down, onto whatever its box first meets.
-    public const float RestLift = 60f;
+    // The chest is dropped from this far over the spot, at most this far down, onto whatever its box first meets. Lower,
+    // on a ramp the box started inside the ramp's own surface.
+    public const float RestLift = 120f;
     public const float RestDrop = 400f;
 
     // The most the ground under the chest may lean, in degrees: steeper, it is a step or a slope it would slide off.
-    public const float MostTilt = 25f;
+    public const float MostTilt = 45f;
 
     // A tilt reported back may read a hair over the most, from rounding in the player's game.
     private const float TiltSlack = 0.5f;
@@ -23,11 +24,12 @@ internal static class DelveChestRules
     // A corpse that moved no more than this since the last look lies still.
     public const float MostStillMove = 10f;
 
-    // A rest a player's game reports is taken this close to the spot across, and within the drop.
-    public const float MostRestDrift = 50f;
+    // With no rest under the spot, the player's game looks for one this far around it: a step off a wall the chest's box
+    // starts inside, or off ground too steep under the spot itself.
+    public const float LookAround = 75f;
 
-    // Where the chest stands when no game finds its rest: a character's position is the middle of its capsule.
-    public const float FeetBelowPosition = 90f;
+    // A rest a player's game reports is taken this close to the spot across, around it included, and within the drop.
+    public const float MostRestDrift = LookAround + 50f;
 
     // Cleared once the run's creatures were seen and none is alive, or, if none ever showed, after the wait.
     public static bool IsCleared(bool sawCreatures, int alive, long sinceSetUpMs, int waitMs) =>
@@ -70,8 +72,9 @@ internal static class DelveChestRules
                && Math.Abs(rest.Pitch) <= MostTilt + TiltSlack && Math.Abs(rest.Roll) <= MostTilt + TiltSlack;
     }
 
-    // Where the chest stands when no game found its rest: at the feet of a character of the spot's height.
-    public static DelveChestRest FallbackRest(Vector3 spot) => DelveChestRest.Level(spot with { Z = spot.Z - FeetBelowPosition });
+    // Where the chest stands when no game found its rest: at the spot itself, where a creature stood. Set lower, it went
+    // under a slope's ground.
+    public static DelveChestRest FallbackRest(Vector3 spot) => DelveChestRest.Level(spot);
 
     // The progress shown while the run fights, then once the chest stands.
     public static DelveBanner BannerOf(DelveChestState state, int creatures) => state switch

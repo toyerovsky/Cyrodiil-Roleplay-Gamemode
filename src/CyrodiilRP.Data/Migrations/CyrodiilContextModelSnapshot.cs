@@ -1047,6 +1047,23 @@ namespace CyrodiilRP.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CyrodiilRP.Data.KnownDungeon", b =>
+                {
+                    b.Property<string>("AreaId")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("area_id");
+
+                    b.Property<DateTimeOffset>("LearnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("learned_at");
+
+                    b.HasKey("AreaId")
+                        .HasName("pk_known_dungeons");
+
+                    b.ToTable("known_dungeons", (string)null);
+                });
+
             modelBuilder.Entity("CyrodiilRP.Data.LoreField", b =>
                 {
                     b.Property<long>("CharacterId")

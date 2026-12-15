@@ -7,12 +7,12 @@ using ReadyM.Relay.Common.Oblivion.ECS.Values;
 
 namespace CyrodiilRP.Server.Zones;
 
-internal readonly record struct ZoneCell(AreaId Area, ParentCellKind Kind, int X, int Y)
+internal readonly record struct ZoneCell(AreaId Area, ParentCellKind Kind, int X, int Y, DimensionId Dimension)
 {
     public static ZoneCell From(FullCellId cell)
     {
         if (cell.CellId == OblivionCellIds.Interior)
-            return new ZoneCell(cell.AreaId, ParentCellKind.Interior, 0, 0);
+            return new ZoneCell(cell.AreaId, ParentCellKind.Interior, 0, 0, cell.Dimension);
 
         var coordinates = cell.CellId.ToManaged().Split(',');
         if (coordinates.Length != ZoneMap.Coordinates)
@@ -20,10 +20,10 @@ internal readonly record struct ZoneCell(AreaId Area, ParentCellKind Kind, int X
 
         return new ZoneCell(cell.AreaId, ParentCellKind.Exterior,
             int.Parse(coordinates[0], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture),
-            int.Parse(coordinates[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture));
+            int.Parse(coordinates[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture), cell.Dimension);
     }
 
-    // The outside world's cell under a point, in Unreal's centimetres.
+    // The main outside world's cell under a point, in Unreal's centimetres.
     public static ZoneCell AtOutside(Vector3 unreal) => From(new FullCellId(FullAreaId.InMain(GameSpace.Outside), GameSpace.ToExteriorCell(unreal)));
 
     // An interior has no grid, so its levels hash the interior cell's form id instead of X and Y.
