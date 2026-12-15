@@ -144,5 +144,11 @@
   "building.home_not_empty": "Najpierw wynieś wszystko z domu: wnętrze zmienia tylko pusty dom.",
   "building.home_unknown": "Tego wnętrza nie ma na tym serwerze.",
   "building.home_not_owner": "Dom wybiera tylko właściciel działki.",
-  "building.home_no_marking": "Działki wyznacza się na zewnątrz, nie w domu."
+  "building.home_no_marking": "Działki wyznacza się na zewnątrz, nie w domu.",
+  "building.lock_option": "Zamknij",
+  "building.unlock_option": "Otwórz zamek",
+  "building.locked": "Zamknięte na klucz.",
+  "building.locked_now": "Zamknięte: otworzą to tylko ci, którzy budują na tej działce.",
+  "building.unlocked_now": "Otwarte: każdy może to otworzyć.",
+  "building.lock_nothing_near": "W zasięgu nie ma pojemnika ani drzwi działki, na której budujesz."
 }

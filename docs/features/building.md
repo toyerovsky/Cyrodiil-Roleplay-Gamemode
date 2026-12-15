@@ -223,6 +223,14 @@ they share it, their faction's ranks that hold Build. Everything placed stands f
 - **Losing it**: a builder let go, a faction left, a rank without Build or a plot no longer shared closes architect mode
   for them within a second, and every change they send after is refused.
 
+- **Locking**: Lock and Unlock on the G wheel lock the nearest container or door within 2.5 m on a plot one builds on,
+  or inside its home. What is locked opens only to those who may build on the plot (and the staff on duty with abuild):
+  anyone else is told "It's locked." and the chest's menu closes again (the SDK's `ContainerOpenEvent`, refused), the
+  things in it cannot be taken (`ItemTransferEvent`), a door stays shut (`DoorTransitionEvent`) and a load door, a home's
+  door among them, does not take them through (`LoadDoorRequestedEvent`). The menu shows the chest's things for the
+  moment the refusal takes. Locks are kept in `plot_locks` by the plot and the reference's id there, and go with the
+  plot. Not checked in the game yet.
+
 ## 2c. A home inside a plot (as a player sees it)
 
 - **What it is**: a plot's home is an interior of the game's, a world of its own for that plot: every home of the same

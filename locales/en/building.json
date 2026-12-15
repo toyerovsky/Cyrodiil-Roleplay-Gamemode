@@ -128,5 +128,11 @@
   "building.home_not_empty": "Take everything out of the home first: only an empty home changes its interior.",
   "building.home_unknown": "That interior is not offered on this server.",
   "building.home_not_owner": "Only the plot's owner chooses its home.",
-  "building.home_no_marking": "Plots are marked outside, not inside a home."
+  "building.home_no_marking": "Plots are marked outside, not inside a home.",
+  "building.lock_option": "Lock",
+  "building.unlock_option": "Unlock",
+  "building.locked": "It's locked.",
+  "building.locked_now": "Locked: only those who build on this plot can open it.",
+  "building.unlocked_now": "Unlocked: anyone can open it.",
+  "building.lock_nothing_near": "There is no container or door of a plot you build on within reach."
 }

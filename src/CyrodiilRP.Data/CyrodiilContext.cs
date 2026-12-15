@@ -66,6 +66,8 @@ public sealed class CyrodiilContext(DbContextOptions<CyrodiilContext> options) :
 
     public DbSet<PlotObject> PlotObjects => Set<PlotObject>();
 
+    public DbSet<PlotLock> PlotLocks => Set<PlotLock>();
+
     public DbSet<PlotBuilder> PlotBuilders => Set<PlotBuilder>();
 
     public DbSet<StrayReference> StrayReferences => Set<StrayReference>();
@@ -410,6 +412,14 @@ public sealed class CyrodiilContext(DbContextOptions<CyrodiilContext> options) :
             entity.Property(x => x.PlacedByRef).HasMaxLength(ColumnLengths.Reference);
             entity.HasIndex(x => x.PlotId);
             entity.HasOne<Plot>().WithMany().HasForeignKey(x => x.PlotId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PlotLock>(entity =>
+        {
+            entity.ToTable("plot_locks");
+            entity.HasKey(x => new { x.PlotId, x.RefId });
+            entity.HasOne<Plot>().WithMany().HasForeignKey(x => x.PlotId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Character>().WithMany().HasForeignKey(x => x.LockedByCharacterId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<PlotBuilder>(entity =>
