@@ -8,6 +8,7 @@ using CyrodiilRP.Server.Localization;
 using CyrodiilRP.Server.Players;
 using Microsoft.Extensions.Logging;
 using OblivionMP.SDK.Common.Archetypes;
+using OblivionMP.SDK.Common.Archetypes.Mixins;
 using OblivionMP.SDK.Common.Events;
 using OblivionMP.SDK.Serverside.World;
 using ReadyM.Api.Idents;
@@ -17,29 +18,30 @@ using ReadyM.SDK.Entities;
 using ReadyM.SDK.Events;
 using ReadyM.SDK.Server.Dimensions;
 using ReadyM.SDK.Server.Entities;
+using ReadyM.SDK.Server.Events;
 
 namespace CyrodiilRP.Server.Building;
 
-// Containers and doors locked on a plot, or inside its home: only those who may build on the plot open them, take from
-// them or go through them. Locked and unlocked from the G wheel, the nearest one within reach.
+// Containers and doors locked on a plot, or inside its home, with the game's own lock: nobody gets through it but those
+// who may build on the plot, whose games are given a pass (ILockPasses) and show it unlocked. Locked and unlocked from the
+// G wheel, the nearest one within reach. The refusals below stand behind the lock for a game that opens it anyway.
 [Service]
 internal sealed partial class PlotLocks(
-    Plots plots, Homes homes, PlotAccess access, WorldRefs refs, IEntities entities, IDimensions dimensions, OnlinePlayers online,
-    Proximity proximity, SelfMenu self, RpChat chat, Persistence persistence, Fire fire, Timers timers, SystemClock clock, ILogger logger)
+    Plots plots, Homes homes, PlotAccess access, PlotLockRegistry locks, ILockPasses passes, IServerEvents serverEvents, WorldRefs refs,
+    IEntities entities, IDimensions dimensions, OnlinePlayers online, Proximity proximity, SelfMenu self, RpChat chat, Persistence persistence,
+    Fire fire, SystemClock clock, ILogger logger)
 {
-    private const string LoadJob = "locks.load";
     private const string WriteJob = "locks.write";
+
+    // The game's lock that needs a key: no lockpick or spell opens it.
+    private const int NeedsKeyLevel = 100;
     private const string LockOption = "self.lock";
     private const string UnlockOption = "self.unlock";
     private const int LockOrder = 37;
 
-    private static readonly TimeSpan LoadRetry = TimeSpan.FromSeconds(10);
-
-    private readonly HashSet<PlotLockKey> _locks = [];
-
     private void Start()
     {
-        Load();
+        serverEvents.OnPlayerJoinedArea += OnJoinedArea;
         self.Add(new SelfOption
         {
             Id = LockOption,
@@ -59,8 +61,6 @@ internal sealed partial class PlotLocks(
             Run = player => Set(player, false),
         });
     }
-
-    public bool IsLocked(long plotId, uint refId) => _locks.Contains(new PlotLockKey(plotId, refId));
 
     [EventHandler(Stage.Validate)]
     public void CheckContainer(in ContainerOpenEvent ev, EventContext ctx)
@@ -97,7 +97,7 @@ internal sealed partial class PlotLocks(
     {
         if (!online.TryGet(origin, out var player) || PlotOf(player, at) is not { } plot)
             return false;
-        if (PlotLockRules.MayPass(IsLocked(plot.Id, refId), access.MayBuild(player, plot)))
+        if (PlotLockRules.MayPass(locks.IsLocked(plot.Id, refId), access.MayBuild(player, plot)))
             return false;
 
         chat.Notify(player, BuildingText.Locked);
@@ -118,18 +118,19 @@ internal sealed partial class PlotLocks(
         var dimension = dimensions.GetCurrentDimension(player.Id);
         var candidates = new List<PlotLockTarget>();
         foreach (var container in entities.Query<Container>().InDimension(dimension))
-            Add(candidates, player, area, EntityHandle.Of(container), container.RefId, container.Position, position);
+            Add(candidates, player, area, dimension, EntityHandle.Of(container), container.RefId, container.Position, position);
         foreach (var door in entities.Query<Door>().InDimension(dimension))
-            Add(candidates, player, area, EntityHandle.Of(door), door.RefId, door.Position, position);
+            Add(candidates, player, area, dimension, EntityHandle.Of(door), door.RefId, door.Position, position);
 
         return PlotLockRules.Nearest(candidates, target => target.Position, position);
     }
 
-    private void Add(List<PlotLockTarget> candidates, OnlinePlayer player, AreaId area, EntityHandle entity, uint refId, Vector3 at, Vector3 position)
+    private void Add(List<PlotLockTarget> candidates, OnlinePlayer player, AreaId area, DimensionId dimension, EntityHandle entity, uint refId,
+        Vector3 at, Vector3 position)
     {
         if (Vector3.Distance(at, position) > PlotLockRules.Reach || !refs.IsInArea(entity, area) || PlotOf(player, at) is not { } plot)
             return;
-        candidates.Add(new PlotLockTarget(plot, refId, at, IsLocked(plot.Id, refId), access.MayBuild(player, plot)));
+        candidates.Add(new PlotLockTarget(plot, entity, dimension, refId, at, locks.IsLocked(plot.Id, refId), access.MayBuild(player, plot)));
     }
 
     private void Set(OnlinePlayer player, bool locked)
@@ -142,40 +143,50 @@ internal sealed partial class PlotLocks(
 
         var key = new PlotLockKey(target.Plot.Id, target.RefId);
         var row = new PlotLock { PlotId = key.PlotId, RefId = key.RefId, LockedByCharacterId = character.Id, LockedAt = clock.UtcNow };
+        if (!target.Entity.TryAs<LockState>(out var lockState))
+        {
+            logger.LogError("[CyrodiilRP] locks: {RefId:X8} on plot {Plot} has no lock of the game's to set.", target.RefId, target.Plot.Id);
+            return;
+        }
+
+        lockState.IsLocked = locked;
+        lockState.Level = NeedsKeyLevel;
+        foreach (var other in online.All.Where(other => other.IsLive && other.IsPlaying))
+            Pass(other, target.Plot, target.Dimension, target.RefId, locked);
+
         if (locked)
         {
-            _locks.Add(key);
+            locks.Add(key);
             fire.Run(WriteJob, () => persistence.Writer.EnqueueAsync(WriteJob, (db, ct) => PlotLockBook.LockAsync(db, row, ct)));
             chat.Notify(player, BuildingText.LockedNow);
         }
         else
         {
-            _locks.Remove(key);
+            locks.Remove(key);
             fire.Run(WriteJob, () => persistence.Writer.EnqueueAsync(WriteJob, (db, ct) => PlotLockBook.UnlockAsync(db, key.PlotId, key.RefId, ct)));
             chat.Notify(player, BuildingText.UnlockedNow);
         }
         logger.LogInformation("[CyrodiilRP] locks: {Player} {Change} {RefId:X8} on plot {Plot}.", player.Id, locked ? "locked" : "unlocked", target.RefId, target.Plot.Id);
     }
 
-    private void Load() => fire.Run(LoadJob, LoadAsync);
-
-    private async Task LoadAsync()
+    // Every lock of the world the player joins an area in: a pass while they may build on its plot, none once they may not.
+    private void OnJoinedArea(PlayerId playerId, FullAreaId area)
     {
-        List<PlotLock> rows;
-        try
-        {
-            rows = await persistence.Reader.RunAsync(PlotLockBook.LoadAsync);
-        }
-        catch (Exception exception) when (DatabaseFailures.Is(exception))
-        {
-            logger.LogWarning("[CyrodiilRP] The plot locks could not be read ({Problem}), trying again in {Seconds} s.",
-                exception.GetBaseException().Message, LoadRetry.TotalSeconds);
-            timers.RunAfter(LoadJob, LoadRetry, Load);
+        if (!online.TryGet(playerId, out var player) || !player.IsPlaying)
             return;
-        }
 
-        foreach (var row in rows)
-            _locks.Add(new PlotLockKey(row.PlotId, (uint)row.RefId));
-        logger.LogInformation("[CyrodiilRP] locks: {Count} containers and doors locked on plots.", rows.Count);
+        foreach (var key in locks.All.ToList())
+        {
+            if (plots.TryFindPlot(key.PlotId, out var plot) && homes.DimensionOf(plot) == area.Dimension)
+                Pass(player, plot, area.Dimension, key.RefId, locked: true);
+        }
+    }
+
+    private void Pass(OnlinePlayer player, PlotRecord plot, DimensionId dimension, uint refId, bool locked)
+    {
+        if (locked && access.MayBuild(player, plot))
+            passes.Grant(player.Id, dimension, refId);
+        else
+            passes.Revoke(player.Id, dimension, refId);
     }
 }

@@ -32,6 +32,7 @@ namespace CyrodiilRP.Server.Building;
 [Service]
 internal sealed partial class Homes(
     Plots plots,
+    PlotLockRegistry locks,
     OnlinePlayers online,
     Proximity proximity,
     PlayerMoves moves,
@@ -343,14 +344,17 @@ internal sealed partial class Homes(
             held.IsFrozen = freezes.IsFrozen(player);
     }
 
-    // A house for sale is locked until bought, its doors too: inside a home they open, or nobody could leave by them.
+    // A house for sale is locked until bought, its doors too: inside a home they open, or nobody could leave by them. A door
+    // its builders locked stays locked.
     private void UnlockDoors()
     {
         foreach (var dimension in _dimensions.Live)
         {
+            if (!_dimensions.TryFind(dimension, out var home))
+                throw new InvalidOperationException($"The live home dimension {dimension} has no home.");
             foreach (var door in entities.Query<Door>().InDimension(dimension))
             {
-                if (!door.IsLocked)
+                if (!door.IsLocked || locks.IsLocked(home.HomeId, door.RefId))
                     continue;
 
                 door.IsLocked = false;
