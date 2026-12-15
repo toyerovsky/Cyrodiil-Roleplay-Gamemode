@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref, useId, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, useId, useTemplateRef, watch } from "vue";
 import character from "../rp/art/icons/character.webp";
 import items from "../rp/art/icons/items.webp";
 import keys from "../rp/art/icons/keys.webp";
@@ -283,8 +283,9 @@ function onResize() {
 const marking = computed(() => view.value?.tool === "Mark");
 const choosing = computed(() => view.value?.tool === "Choose");
 const editing = computed(() => building.value && (!!selected.value || pickedIds.value.length > 0));
+// The tab last shown, kept while the page lives: architect mode opened again shows it, while it is still one of the tabs.
 const shownCategory = computed({
-  get: () => category.value ?? view.value?.categories[0],
+  get: () => (view.value?.categories.includes(category.value) ? category.value : view.value?.categories[0]),
   set: (name) => (category.value = name),
 });
 const tabs = computed(() =>
@@ -294,6 +295,35 @@ const tabs = computed(() =>
   }),
 );
 const shownKit = computed(() => kit.value ?? view.value?.kits?.[0]?.key ?? null);
+// How far each list of the catalogue was scrolled, by its tab (and its kit), so the catalogue opened again, or a tab
+// shown again, is where it was left. A new search starts at the top.
+const piecesList = useTemplateRef("piecesList");
+const scrolls = new Map();
+const listKey = computed(() => (shownCategory.value === KITS ? `${KITS}:${shownKit.value}` : shownCategory.value));
+// The frames a list given back waits to grow tall enough to scroll as far as it was: until then its scrolls are not kept.
+const RESTORE_FRAMES = 30;
+let restoring = 0;
+function keepScroll() {
+  if (piecesList.value && !restoring) scrolls.set(listKey.value, piecesList.value.scrollTop);
+}
+
+function restoreScroll(key) {
+  const wanted = scrolls.get(key) ?? 0;
+  cancelAnimationFrame(restoring);
+  restoring = 0;
+  let frames = RESTORE_FRAMES;
+  const step = () => {
+    const list = piecesList.value;
+    if (!list || listKey.value !== key) {
+      restoring = 0;
+      return;
+    }
+    list.scrollTop = wanted;
+    frames -= 1;
+    restoring = list.scrollTop < wanted && frames > 0 ? requestAnimationFrame(step) : 0;
+  };
+  step();
+}
 const shownPieces = computed(() =>
   pieces.value.filter(
     (piece) => piece.category === shownCategory.value && (shownCategory.value !== KITS || piece.kit === shownKit.value),
@@ -486,6 +516,12 @@ function runSearch(first) {
   clearTimeout(searchTimer);
   ask += 1;
   searchedTab = shownCategory.value;
+  if (first === 0) {
+    cancelAnimationFrame(restoring);
+    restoring = 0;
+    scrolls.delete(listKey.value);
+    if (piecesList.value) piecesList.value.scrollTop = 0;
+  }
   searching.value = true;
   const kind = showingProps.value ? search.kind : "Any";
   props.bridge.search({ ask, tab: shownCategory.value, text: search.text.slice(0, PROP_SEARCH_MOST_LENGTH), kind, size: search.size, first });
@@ -872,7 +908,6 @@ function onState(next) {
   saving.value = false;
   if (!opening) return;
 
-  category.value = null;
   lookingAround.value = false;
   catalogue.value = next.tool === "Build";
   selected.value = "";
@@ -1046,6 +1081,16 @@ watch(
   (shown) => {
     if (shown.length) props.bridge.showing(shown);
   },
+);
+
+watch(
+  () => (building.value && catalogue.value ? listKey.value : null),
+  async (key) => {
+    if (!key) return;
+    await nextTick();
+    restoreScroll(key);
+  },
+  { flush: "post" },
 );
 
 // A tab that searches the catalog searches as it shows, the words typed for another tab left behind, and again as the
@@ -1445,7 +1490,7 @@ onUnmounted(() => {
           </div>
           <p class="architect__found" aria-live="polite" data-found>{{ foundText }}</p>
         </div>
-        <ul v-if="showingSearch" :id="panelId" class="architect__pieces" role="tabpanel" :aria-labelledby="makeTabId(panelId, shownCategory)" data-props>
+        <ul v-if="showingSearch" ref="piecesList" :id="panelId" class="architect__pieces" role="tabpanel" :aria-labelledby="makeTabId(panelId, shownCategory)" data-props @scroll.passive="keepScroll">
           <template v-if="!showingProps">
             <li v-for="piece in searchedPieces" :key="piece.key">
               <button type="button" class="architect__piece" :data-piece="piece.key" @pointerdown="onPieceDown(piece, $event)">
@@ -1469,7 +1514,7 @@ onUnmounted(() => {
             <RpButton data-action="more" :disabled="searching" @click="runSearch(found.props.length)">{{ t.more }}</RpButton>
           </li>
         </ul>
-        <ul v-else :id="panelId" class="architect__pieces" role="tabpanel" :aria-labelledby="makeTabId(panelId, shownCategory)">
+        <ul v-else ref="piecesList" :id="panelId" class="architect__pieces" role="tabpanel" :aria-labelledby="makeTabId(panelId, shownCategory)" @scroll.passive="keepScroll">
           <li v-for="piece in shownPieces" :key="piece.key">
             <button type="button" class="architect__piece" :data-piece="piece.key" @pointerdown="onPieceDown(piece, $event)">
               <img v-if="pictures[piece.key]" class="architect__picture" :src="pictures[piece.key]" alt="">

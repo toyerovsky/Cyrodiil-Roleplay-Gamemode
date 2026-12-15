@@ -596,6 +596,32 @@ test("the catalog's props are searched, filtered, paged, dragged onto the plot, 
   expect((await readSent(page, "ArchitectGrab")).at(-1)[2]).toBe("prop.lcbed03l");
 });
 
+test("the catalogue opened again shows the tab, the words and the place in the list it was left at, and a new search starts at the top", async ({ page }, testInfo) => {
+  await page.goto("/architect/index.html");
+  const catalogue = page.getByRole("region", { name: t("drawer") });
+  await catalogue.getByRole("tab", { name: t("category.Props") }).click();
+  await catalogue.getByLabel(t("search_label")).fill("a");
+  // The search waits for the typing to rest, and a new search starts the list at the top: scroll once it has gone
+  await expect.poll(async () => JSON.parse((await readSent(page, "ArchitectSearch")).at(-1)[0]).text).toBe("a");
+  const list = catalogue.locator("[data-props]");
+  await expect(list.locator("[data-piece]").first()).toBeVisible();
+  await list.evaluate((element) => (element.scrollTop = element.scrollHeight));
+  const left = await list.evaluate((element) => element.scrollTop);
+  expect(left).toBeGreaterThan(0);
+
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press("KeyC");
+  await expect(catalogue).toHaveCount(0);
+  await page.keyboard.press("KeyC");
+  await expect(catalogue.getByRole("tab", { name: t("category.Props") })).toHaveAttribute("aria-selected", "true");
+  await expect(catalogue.getByLabel(t("search_label"))).toHaveValue("a");
+  await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(left);
+  await screenshot(page, testInfo, "architect-catalogue-kept");
+
+  await catalogue.getByLabel(t("search_label")).fill("bed");
+  await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(0);
+});
+
 test("the plot's pieces are listed and picked from the list, a box over the ground picks many, and they move and go together", async ({ page }, testInfo) => {
   await page.goto("/architect/index.html");
   await expect(page.locator("[data-catalogue]")).toBeVisible();
