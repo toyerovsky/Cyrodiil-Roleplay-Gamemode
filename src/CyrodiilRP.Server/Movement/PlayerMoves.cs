@@ -21,7 +21,10 @@ internal sealed partial class PlayerMoves(IEntities entities, INetworkedEvents e
 
         if (entities.TryGetScope(main, out Area scope) && MoveRules.IsWithinLoaded(scope.FullAreaId.Area, main.Position, area, position))
         {
+            // Within the cells already loaded around the character: the small correction a direct write is for
+#pragma warning disable READYM054
             main.Position = position;
+#pragma warning restore READYM054
             main.Rotation = yaw;
             return PlayerMoveOutcome.Written;
         }
