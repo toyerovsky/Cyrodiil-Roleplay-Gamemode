@@ -119,7 +119,8 @@ describe("the architect's pieces on the plot", () => {
 
     await game.emit("LooksAround", true);
     expect(page.find('[data-action="look-around"]').attributes("aria-pressed")).toBe("true");
-    expect(page.find("[data-keys]").text()).toContain("turns the view where it stands");
+    expect(page.find("[data-keys]").text()).toContain("Round the plot");
+    expect(page.find("[data-keys]").text()).not.toContain("Nearer");
     await page.find('[data-action="look-around"]').trigger("click");
     expect(game.readSent("ArchitectLookAround").at(-1)).toEqual([false]);
   });

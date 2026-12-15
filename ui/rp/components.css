@@ -603,3 +603,29 @@ textarea.rp-field__input:focus {
 .rp-seal--guild[data-city="Skingrad"] {
   filter: saturate(1.1) brightness(0.7);
 }
+
+/* A key of the keyboard on the game's keycap, its ends kept and its middle stretched under the name, or the mouse. */
+.rp-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--parchment-light);
+  white-space: nowrap;
+  border-image: url("./art/game/key.webp") 0 16 fill / 0 13px stretch;
+}
+
+.rp-key--mouse {
+  min-width: 0;
+  padding: 0;
+  border-image: none;
+}
+
+.rp-key--mouse img {
+  height: 26px;
+}

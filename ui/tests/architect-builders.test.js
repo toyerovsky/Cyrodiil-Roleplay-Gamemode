@@ -31,7 +31,8 @@ describe("a player building on their own plot", () => {
   it("offers none of the staff's plot tools, and counts the pieces against the plot's most", async () => {
     expect(page.find('[data-action="remove-plot"]').exists()).toBe(false);
     expect(page.find('[data-action="turn-front"]').exists()).toBe(false);
-    expect(page.find("[data-facts]").text()).toContain("4 of 100");
+    expect(page.find("[data-facts]").attributes("aria-label")).toContain("4 of 100");
+    expect(page.find("[data-facts]").text()).toContain("4 / 100");
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "r", code: "KeyR" }));
     await flushPromises();
     expect(game.readSent("ArchitectTurnFront")).toEqual([]);

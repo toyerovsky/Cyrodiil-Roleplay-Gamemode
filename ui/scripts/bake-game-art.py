@@ -212,6 +212,7 @@ def bake(root):
             os.path.join(BOOK_OUT, f'initial-{letter}.webp'), 'WEBP', quality=WEBP_QUALITY, method=6)
 
     bake_pictures(root)
+    bake_architect(root)
 
     os.makedirs(JOBS_OUT, exist_ok=True)
     for name in JOBS_PIECES:
@@ -251,6 +252,60 @@ def bake_pictures(root):
         longest = ICON_LONGEST if name.startswith(('spell-', 'emblem-')) else PICTURE_LONGEST
         small.thumbnail((longest, longest), Image.LANCZOS)
         small.save(os.path.join(PICTURES_OUT, f'{name}.webp'), 'WEBP', quality=PICTURE_QUALITY, method=6)
+
+# The architect's icons, by what they stand for, from the game's own menus: drawn at 24 px, kept at twice that.
+ARCHITECT_OUT = os.path.join(os.path.dirname(__file__), '..', 'architect', 'art')
+ARCHITECT_ICON = 48
+ARCHITECT_ICONS = {
+    'architect': 'Icons/Icon_Category/T_Category_LocalMap.png',
+    'pieces': 'Icons/Icon_Category/T_Category_All_items.png',
+    'on-plot': 'Icons/Icon_Stats/T_Property_1_sorting.png',
+    'builders': 'Icons/Icon_Category/T_Category_OnSelf.png',
+    'home': 'Icons/Dynamic_Icons/menus/map/World/T_world_map_icon_settlement.png',
+    'look': 'Icons/Icon_Category/T_Category_All.png',
+    'plots': 'Icons/Icon_Category/T_Category_WorldMap.png',
+    'leave': 'Icons/Icon_Dialog/T_dialog_button_goodbye.png',
+    'undo': 'Icons/Icon_Dialog/T_dialog_button_barter.png',
+    'tools': 'Icons/Icon_Category/T_Category_Misc.png',
+    'size': 'Icons/Icon_Stats/T_Property_1_Range.png',
+    'height': 'Icons/Icon_Character/T_CharacterIcon_levelUp.png',
+    }
+# A key of the keyboard as the game's prompts draw one: its left end, middle and right end side by side, 16 px each.
+KEY_PIECES = ('Left', 'Middle', 'Right')
+# The mouse with one button lit, for the keys the mouse gives.
+MOUSE_ICONS = {'mouse': 'T_Icon_Mouse', 'mouse-left': 'T_Icon_Mouse_LeftClick', 'mouse-right': 'T_Icon_Mouse_RightClick',
+               'mouse-middle': 'T_Icon_Mouse_MiddleClick'}
+MOUSE_SIZE = 64
+# The quest journal's flowers either side of a title and its separator under one, in the ink the titles are.
+ORNAMENT_INK = (74, 57, 37)
+
+
+def trimmed(image):
+    return image.crop(image.getchannel('A').point(lambda alpha: 255 if alpha > 8 else 0).getbbox())
+
+
+def bake_architect(root):
+    os.makedirs(ARCHITECT_OUT, exist_ok=True)
+    for name, relative in ARCHITECT_ICONS.items():
+        icon = trimmed(load(root, relative))
+        icon.thumbnail((ARCHITECT_ICON, ARCHITECT_ICON), Image.LANCZOS)
+        icon.save(os.path.join(ARCHITECT_OUT, f'{name}.webp'), 'WEBP', quality=WEBP_QUALITY, method=6)
+
+    ends = [load(root, f'Icons/Icons_Inputs/PC/T_Input_Backgound_{side}.png') for side in KEY_PIECES]
+    key = Image.new('RGBA', (sum(end.width for end in ends), ends[0].height))
+    for index, end in enumerate(ends):
+        key.paste(end, (index * end.width, 0))
+    save(key, 'key.webp', lossless=True)
+    for name, source in MOUSE_ICONS.items():
+        mouse = trimmed(load(root, f'Icons/Icons_Inputs/PC/{source}.png'))
+        mouse.thumbnail((MOUSE_SIZE, MOUSE_SIZE), Image.LANCZOS)
+        save(mouse, f'{name}.webp')
+
+    quest = 'Modern/GameMenuLayer/Quest/QuestHistory'
+    for side in ('Left', 'Right'):
+        flower = trimmed(load(root, f'{quest}/T_QuestHistory_FlowerDecoration_{side}.png'))
+        save(colour_mask(flower, ORNAMENT_INK), f'flower-{side.lower()}.webp', lossless=True)
+    save(colour_mask(trimmed(load(root, f'{quest}/T_QuestHistory_DecoratedSeparator.png')), ORNAMENT_INK), 'separator-decorated.webp', lossless=True)
 
 
 if __name__ == '__main__':

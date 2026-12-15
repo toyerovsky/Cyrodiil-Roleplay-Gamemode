@@ -5,10 +5,11 @@ import items from "../rp/art/icons/items.webp";
 import keys from "../rp/art/icons/keys.webp";
 import lore from "../rp/art/icons/lore.webp";
 import world from "../rp/art/icons/world.webp";
-import { makeTabId, RpButton, RpChip, RpField, RpPanel, RpTabs } from "../rp/index.js";
+import { makeTabId, RpButton, RpChip, RpField, RpKey, RpPanel, RpTabs } from "../rp/index.js";
 import { PROP_SEARCH_MOST_LENGTH } from "../shared/limits.js";
 import { fill, usePageTexts } from "../shared/locale.js";
 import { isComposing, isHeldPress, readCode } from "../shared/press.js";
+import { keyGroups, legendOf } from "./legend.js";
 
 const props = defineProps({ bridge: { type: Object, required: true } });
 
@@ -50,6 +51,13 @@ const SEARCH_DELAY_MS = 250;
 // A prop's key, as PropKeys.Prefix.
 const PROP_PREFIX = "prop.";
 const PERCENT = 100;
+// The game's own icons the bar and the panels draw, by their file's name in ./art.
+const ART = Object.fromEntries(
+  Object.entries(import.meta.glob("./art/*.webp", { eager: true, query: "?url", import: "default" })).map(([path, url]) => [
+    path.slice("./art/".length, -".webp".length),
+    url,
+  ]),
+);
 
 const { t } = usePageTexts(props.bridge, "architect");
 
@@ -110,6 +118,8 @@ const box = ref(null);
 const listOpen = ref(false);
 // The owner's panel of who builds on the plot with them, and the player number typed to let one build.
 const buildersOpen = ref(false);
+// The chooser of the plot's home, its interior.
+const homeOpen = ref(false);
 const inviteNumber = ref("");
 const listFilter = ref("");
 // The row last clicked in the list, where a Shift+click picks from.
@@ -119,21 +129,32 @@ let listAnchor = null;
 const PANEL_GAP = 12;
 const barElement = useTemplateRef("bar");
 const panelElement = useTemplateRef("side");
+const panelBody = useTemplateRef("sideBody");
 const panelPlace = reactive({ top: 0, height: 0, barBottom: 0 });
 let panelWatch = null;
 const measurePanel = () => {
   panelPlace.barBottom = barElement.value?.getBoundingClientRect().bottom ?? 0;
-  panelPlace.height = panelElement.value?.scrollHeight ?? 0;
+  // The whole panel as tall as its body would be unscrolled: the frame and the padding round it, and all of the body.
+  const side = panelElement.value;
+  const body = panelBody.value;
+  panelPlace.height = side && body ? side.offsetHeight - body.clientHeight + body.scrollHeight : 0;
 };
 const panelStyle = computed(() => {
   const top = Math.max(panelPlace.barBottom + PANEL_GAP, (screen.height - panelPlace.height) / 2);
-  return { top: `${top}px`, transform: "none", maxHeight: `${screen.height - top - PANEL_GAP}px`, overflowY: "auto" };
+  return { top: `${top}px`, transform: "none", maxHeight: `${screen.height - top - PANEL_GAP}px` };
 });
-watch([barElement, panelElement], ([bar, side]) => {
+// The panels at the right stand under the bar and leave room under them for the picked piece's buttons.
+const LIST_ROOM_BELOW = 260;
+const listStyle = computed(() => {
+  const top = panelPlace.barBottom + PANEL_GAP;
+  return { top: `${top}px`, maxHeight: `${Math.max(0, screen.height - top - LIST_ROOM_BELOW)}px` };
+});
+watch([barElement, panelElement, panelBody], ([bar, side, body]) => {
   panelWatch?.disconnect();
   panelWatch = new ResizeObserver(measurePanel);
   if (bar) panelWatch.observe(bar);
   if (side) panelWatch.observe(side);
+  if (body) panelWatch.observe(body);
   measurePanel();
 });
 
@@ -170,6 +191,12 @@ const building = computed(() => view.value?.tool === "Build");
 // The staff on duty mark plots, move their fronts and remove them. A player's page offers none of it.
 const staff = computed(() => !!view.value?.staff);
 const owner = computed(() => !!view.value?.plot?.owner);
+// Building inside a home: no tiles, no sign, built on anywhere inside.
+const isHome = computed(() => !!view.value?.plot?.isHome);
+// How much of a home's walls show while building inside, in percent: seen through by default, so the rooms show.
+const SHELL_PERCENT = 60;
+const shellPercent = ref(SHELL_PERCENT);
+const homeInterior = computed(() => (view.value?.interiors ?? []).find((interior) => interior.key === view.value?.plot?.home) ?? null);
 const invitable = computed(() => /^\d{1,5}$/.test(inviteNumber.value.trim()));
 
 function distanceToSegment(point, from, to) {
@@ -336,12 +363,21 @@ const hasMark = computed(() => marked.value.width > 0 && marked.value.depth > 0)
 // player's own view the game has the mouse and keys otherwise, to walk and look.
 const needsInput = computed(
   () =>
-    !view.value || view.value.tool !== "Build" || !!selected.value || pickedIds.value.length > 0 || catalogue.value || listOpen.value || dragging.value || !!removing.value,
+    !view.value ||
+    view.value.tool !== "Build" ||
+    !!selected.value ||
+    pickedIds.value.length > 0 ||
+    catalogue.value ||
+    listOpen.value ||
+    homeOpen.value ||
+    dragging.value ||
+    !!removing.value,
 );
 const playing = computed(() => playerView.value && !needsInput.value);
 const markTooBig = computed(() => Math.max(marked.value.width, marked.value.depth) > view.value.form.mostTiles);
 
 const heading = computed(() => {
+  if (view.value.plot?.isHome) return fill(t.value.home_title, { name: homeInterior.value?.name ?? view.value.plot.home });
   if (view.value.plot) return fill(t.value.plot, { id: view.value.plot.id });
   return choosing.value ? t.value.choose_title : t.value.new_plot;
 });
@@ -364,6 +400,8 @@ const choices = computed(() =>
 const facts = computed(() => {
   const plot = view.value.plot;
   if (!plot) return null;
+  const pieces = plot.mostPieces ? fill(t.value.pieces_of_most, { pieces: plot.pieces, most: plot.mostPieces }) : plot.pieces;
+  if (plot.isHome) return fill(t.value.home_facts, { pieces });
   return fill(t.value.plot_facts, {
     kind: t.value[`kind.${plot.kind}`],
     width: plot.width,
@@ -372,6 +410,34 @@ const facts = computed(() => {
     pieces: plot.mostPieces ? fill(t.value.pieces_of_most, { pieces: plot.pieces, most: plot.mostPieces }) : plot.pieces,
   });
 });
+
+// The plot's facts as short chips with an icon each.
+const factChips = computed(() => {
+  const plot = view.value.plot;
+  if (!plot) return [];
+  const pieces = { icon: ART.pieces, text: plot.mostPieces ? fill(t.value.fact_pieces_of_most, { pieces: plot.pieces, most: plot.mostPieces }) : String(plot.pieces) };
+  if (plot.isHome) return [{ icon: ART.home, text: t.value.fact_home }, pieces];
+  return [
+    { icon: plot.kind === "Industrial" ? ART.tools : ART.home, text: t.value[`kind.${plot.kind}`] },
+    { icon: ART.size, text: fill(t.value.fact_size, { width: plot.width, depth: plot.depth }) },
+    { icon: ART.height, text: fill(t.value.fact_height, { height: plot.heightMetres }) },
+    pieces,
+  ];
+});
+
+const legend = computed(() =>
+  legendOf({
+    building: building.value,
+    editing: editing.value,
+    playerView: playerView.value,
+    lookingAround: lookingAround.value,
+    canTurnFront: staff.value && !isHome.value,
+  }).map((entry) => ({ groups: keyGroups(entry.keys), text: t.value[`legend.${entry.text}`] })),
+);
+
+function mouseLabel(key) {
+  return key.startsWith("mouse") ? t.value[`legend.${key.replace("-", "_")}`] : "";
+}
 
 const size = computed(() => {
   const metres = (tiles) => ((tiles * view.value.form.tileCentimetres) / CENTIMETRES_PER_METRE).toFixed(1);
@@ -638,13 +704,28 @@ function pickGizmoSpace(space) {
 function toggleList() {
   hidden.value = false;
   listOpen.value = !listOpen.value;
-  if (listOpen.value) buildersOpen.value = false;
+  if (listOpen.value) {
+    buildersOpen.value = false;
+    homeOpen.value = false;
+  }
 }
 
 function toggleBuilders() {
   hidden.value = false;
   buildersOpen.value = !buildersOpen.value;
-  if (buildersOpen.value) listOpen.value = false;
+  if (buildersOpen.value) {
+    listOpen.value = false;
+    homeOpen.value = false;
+  }
+}
+
+function toggleHome() {
+  hidden.value = false;
+  homeOpen.value = !homeOpen.value;
+  if (homeOpen.value) {
+    listOpen.value = false;
+    buildersOpen.value = false;
+  }
 }
 
 function inviteBuilder() {
@@ -826,6 +907,7 @@ function onClosed() {
   pickedIds.value = [];
   plotPieces.value = [];
   listOpen.value = false;
+  homeOpen.value = false;
 }
 
 function onPlayerView(value) {
@@ -847,6 +929,8 @@ function onEscape() {
     catalogue.value = false;
   } else if (listOpen.value) {
     listOpen.value = false;
+  } else if (homeOpen.value) {
+    homeOpen.value = false;
   } else if (selected.value || pickedIds.value.length) {
     deselect();
   } else if (marking.value && hasMark.value) {
@@ -993,6 +1077,13 @@ watch(
 // The gizmo's height snaps to the step the panel picks.
 watch(heightStep, (centimetres) => props.bridge.setHeight(centimetres));
 watch(needsInput, (wants) => props.bridge.wantInput(wants), { immediate: true });
+watch(
+  [isHome, shellPercent],
+  ([home, percent]) => {
+    if (home) props.bridge.setShellOpacity(percent);
+  },
+  { immediate: true },
+);
 
 onMounted(() => {
   props.bridge.onState(onState);
@@ -1078,106 +1169,148 @@ onUnmounted(() => {
 
     <div v-if="boxStyle" class="architect__box" :style="boxStyle" data-box aria-hidden="true" />
 
-    <header ref="bar" class="architect__bar">
+    <header ref="bar" class="architect__bar architect__sheet">
+      <img class="architect__crest" :src="ART.architect" alt="">
       <div class="architect__heading">
         <h1 class="architect__title">{{ t.title }}: {{ heading }}</h1>
-        <p v-if="facts" class="architect__facts" data-facts>{{ facts }}</p>
+        <ul v-if="facts" class="architect__facts" :aria-label="facts" data-facts>
+          <li v-for="chip in factChips" :key="chip.icon + chip.text" class="architect__fact" aria-hidden="true">
+            <img class="architect__fact-icon" :src="chip.icon" alt="">{{ chip.text }}
+          </li>
+        </ul>
       </div>
-      <div class="architect__tools">
-        <RpButton v-if="building" data-action="catalogue" :aria-expanded="catalogue" @click="toggleCatalogue">{{ t.pieces }}</RpButton>
-        <RpButton v-if="building" data-action="plot-list" :aria-expanded="listOpen" @click="toggleList">{{ t.on_plot }}</RpButton>
-        <RpButton v-if="building && owner" data-action="builders" :aria-expanded="buildersOpen" @click="toggleBuilders">{{ t.builders }}</RpButton>
-        <RpButton v-if="building && !playerView" data-action="look-around" :aria-pressed="lookingAround" @click="toggleLookAround">{{ t.look_around }}</RpButton>
-        <RpButton v-if="choosing && staff" data-action="new-plot" @click="newPlot">{{ t.new_plot_button }}</RpButton>
-        <RpButton v-else data-action="plots" @click="choose(0)">{{ t.plots }}</RpButton>
-        <RpButton data-action="leave" @click="leave">{{ t.close }}</RpButton>
-      </div>
+      <nav class="architect__tools" :aria-label="t.tools_label">
+        <button v-if="building" type="button" class="architect__tool" data-action="catalogue" :aria-expanded="catalogue" @click="toggleCatalogue">
+          <img :src="ART.pieces" alt=""><span>{{ t.pieces }}</span><RpKey name="C" />
+        </button>
+        <button v-if="building" type="button" class="architect__tool" data-action="plot-list" :aria-expanded="listOpen" @click="toggleList">
+          <img :src="ART['on-plot']" alt=""><span>{{ t.on_plot }}</span><RpKey name="P" />
+        </button>
+        <button v-if="building && owner" type="button" class="architect__tool" data-action="builders" :aria-expanded="buildersOpen" @click="toggleBuilders">
+          <img :src="ART.builders" alt=""><span>{{ t.builders }}</span>
+        </button>
+        <button v-if="building && !isHome && (owner || staff)" type="button" class="architect__tool" data-action="home" :aria-expanded="homeOpen" @click="toggleHome">
+          <img :src="ART.home" alt=""><span>{{ t.home }}</span>
+        </button>
+        <button v-if="building && !playerView" type="button" class="architect__tool" data-action="look-around" :aria-pressed="lookingAround" @click="toggleLookAround">
+          <img :src="ART.look" alt=""><span>{{ t.look_around }}</span><RpKey name="V" />
+        </button>
+        <button v-if="choosing && staff" type="button" class="architect__tool" data-action="new-plot" @click="newPlot">
+          <img :src="ART.architect" alt=""><span>{{ t.new_plot_button }}</span>
+        </button>
+        <button v-else-if="!isHome" type="button" class="architect__tool" data-action="plots" @click="choose(0)">
+          <img :src="ART.plots" alt=""><span>{{ t.plots }}</span>
+        </button>
+        <button type="button" class="architect__tool" data-action="leave" @click="leave">
+          <img :src="ART.leave" alt=""><span>{{ t.close }}</span><RpKey name="Esc" />
+        </button>
+      </nav>
       <p class="architect__status" :class="status.tone && `architect__status--${status.tone}`" role="status" data-status>{{ status.text }}</p>
-      <p class="architect__keys" data-keys>{{ editing ? t.edit_keys : playerView ? t.player_keys : lookingAround ? t.look_keys : t.view_keys }}</p>
-      <p v-if="building && !editing" class="architect__keys">{{ staff ? t.keys : t.keys_player }}</p>
+      <ul class="architect__legend" :aria-label="t.legend_label" data-keys>
+        <li v-for="entry in legend" :key="entry.text" class="architect__legend-entry">
+          <span class="architect__legend-keys">
+            <template v-for="(group, groupIndex) in entry.groups" :key="groupIndex">
+              <template v-for="(key, keyIndex) in group" :key="key">
+                <span v-if="keyIndex" class="architect__plus" aria-hidden="true">+</span>
+                <RpKey :name="key" :label="mouseLabel(key)" />
+              </template>
+            </template>
+          </span>
+          <span class="architect__legend-text">{{ entry.text }}</span>
+        </li>
+      </ul>
     </header>
 
     <span v-if="playing" class="architect__crosshair" aria-hidden="true" data-crosshair />
 
-    <aside v-if="choosing && !playing" ref="side" :style="panelStyle" class="architect__panel architect__choices-panel" :aria-label="t.choose_title" data-choices>
-      <p class="architect__setting-name">{{ t.plots_near }}</p>
-      <ul v-if="choices.length" class="architect__plot-list">
-        <li v-for="choice in choices" :key="choice.id" class="architect__plot-choice">
-          <div>
-            <p class="architect__plot-name">{{ choice.name }}</p>
-            <p class="architect__plot-facts">{{ choice.facts }}</p>
-          </div>
-          <div class="architect__choice-acts">
-            <RpButton :data-choose="choice.id" :aria-label="fill(t.build_on, { plot: choice.name })" @click="choose(choice.id)">{{ t.build }}</RpButton>
-            <RpButton v-if="staff" :data-remove="choice.id" :aria-label="fill(t.remove_named, { plot: choice.name })" @click="askRemove(choice)">
-              {{ t.remove }}
-            </RpButton>
-          </div>
-        </li>
-      </ul>
-      <p v-else class="architect__plot-facts" data-no-plots>{{ t.no_plots }}</p>
+    <aside v-if="choosing && !playing" ref="side" :style="panelStyle" class="architect__panel architect__sheet architect__choices-panel" :aria-label="t.choose_title" data-choices>
+      <div ref="sideBody" class="architect__panel-body">
+        <p class="architect__setting-name architect__sheet-title">{{ t.plots_near }}</p>
+        <ul v-if="choices.length" class="architect__plot-list">
+          <li v-for="choice in choices" :key="choice.id" class="architect__plot-choice">
+            <div>
+              <p class="architect__plot-name">{{ choice.name }}</p>
+              <p class="architect__plot-facts">{{ choice.facts }}</p>
+            </div>
+            <div class="architect__choice-acts">
+              <RpButton :data-choose="choice.id" :aria-label="fill(t.build_on, { plot: choice.name })" @click="choose(choice.id)">{{ t.build }}</RpButton>
+              <RpButton v-if="staff" :data-remove="choice.id" :aria-label="fill(t.remove_named, { plot: choice.name })" @click="askRemove(choice)">
+                {{ t.remove }}
+              </RpButton>
+            </div>
+          </li>
+        </ul>
+        <p v-else class="architect__plot-facts" data-no-plots>{{ t.no_plots }}</p>
+      </div>
     </aside>
 
-    <aside v-if="building && !playing" ref="side" :style="panelStyle" class="architect__panel" :aria-label="t.panel" data-panel>
-        <div class="architect__setting" role="group" :aria-label="t.grid_label">
-          <p class="architect__setting-name">{{ t.grid_label }}</p>
-          <div class="architect__choices">
-            <RpChip v-for="each in STEPS" :key="each" :pressed="step === each" :data-step="each" @click="pickStep(each)">
-              {{ t[`grid_${each}`] }}
-            </RpChip>
+    <aside v-if="building && !playing" ref="side" :style="panelStyle" class="architect__panel architect__sheet" :aria-label="t.panel" data-panel>
+        <p class="architect__sheet-title" aria-hidden="true">{{ t.panel }}</p>
+        <div ref="sideBody" class="architect__panel-body">
+          <div class="architect__setting" role="group" :aria-label="t.grid_label">
+            <p class="architect__setting-name">{{ t.grid_label }} <RpKey name="G" /></p>
+            <div class="architect__choices">
+              <RpChip v-for="each in STEPS" :key="each" :pressed="step === each" :data-step="each" @click="pickStep(each)">
+                {{ t[`grid_${each}`] }}
+              </RpChip>
+            </div>
           </div>
-        </div>
-        <div class="architect__setting" role="group" :aria-label="t.turn_label">
-          <p class="architect__setting-name">{{ t.turn_label }}</p>
-          <div class="architect__choices">
-            <RpChip v-for="each in TURNS" :key="each" :pressed="turnStep === each" :data-turn="each" @click="turnStep = each">
-              {{ fill(t.degrees, { degrees: each }) }}
-            </RpChip>
+          <div class="architect__setting" role="group" :aria-label="t.turn_label">
+            <p class="architect__setting-name">{{ t.turn_label }}</p>
+            <div class="architect__choices">
+              <RpChip v-for="each in TURNS" :key="each" :pressed="turnStep === each" :data-turn="each" @click="turnStep = each">
+                {{ fill(t.degrees, { degrees: each }) }}
+              </RpChip>
+            </div>
           </div>
-        </div>
-        <div class="architect__setting" role="group" :aria-label="t.height_label">
-          <p class="architect__setting-name">{{ t.height_label }}</p>
-          <div class="architect__choices">
-            <RpChip v-for="each in HEIGHTS" :key="each" :pressed="heightStep === each" :data-height="each" @click="heightStep = each">
-              {{ fill(t.centimetres, { centimetres: each }) }}
-            </RpChip>
+          <div class="architect__setting" role="group" :aria-label="t.height_label">
+            <p class="architect__setting-name">{{ t.height_label }}</p>
+            <div class="architect__choices">
+              <RpChip v-for="each in HEIGHTS" :key="each" :pressed="heightStep === each" :data-height="each" @click="heightStep = each">
+                {{ fill(t.centimetres, { centimetres: each }) }}
+              </RpChip>
+            </div>
           </div>
-        </div>
-        <div class="architect__setting" role="group" :aria-label="t.plot_label">
-          <p class="architect__setting-name">{{ t.plot_label }}</p>
-          <div class="architect__choices">
-            <RpButton data-action="undo" @click="undo">{{ t.undo }}</RpButton>
-            <RpButton v-if="staff" data-action="turn-front" :disabled="!!selected" @click="turnFront">{{ t.turn_front }}</RpButton>
-            <RpButton v-if="staff" data-action="remove-plot" @click="askRemove(view.plot)">{{ t.remove_plot }}</RpButton>
+          <div class="architect__setting" role="group" :aria-label="t.plot_label">
+            <p class="architect__setting-name">{{ t.plot_label }}</p>
+            <div class="architect__choices">
+              <RpButton class="architect__keyed" data-action="undo" @click="undo"><img :src="ART.undo" alt="">{{ t.undo }}<RpKey name="Ctrl+Z" /></RpButton>
+              <RpButton v-if="staff && !isHome" class="architect__keyed" data-action="turn-front" :disabled="!!selected" @click="turnFront">{{ t.turn_front }}<RpKey name="R" /></RpButton>
+              <RpButton v-if="staff && !isHome" data-action="remove-plot" @click="askRemove(view.plot)">{{ t.remove_plot }}</RpButton>
+            </div>
           </div>
-        </div>
-        <div class="architect__setting" role="group" :aria-label="t.gizmo_tool_label">
-          <p class="architect__setting-name">{{ t.gizmo_tool_label }}</p>
-          <div class="architect__choices">
-            <RpChip v-for="each in GIZMO_TOOLS" :key="each" :pressed="gizmoTool === each" :data-gizmo-tool="each" @click="pickGizmoTool(each)">
-              {{ t[`gizmo_tool.${each}`] }}
-            </RpChip>
+          <div v-if="isHome" class="architect__setting" role="group" :aria-label="t.shell_label">
+            <p class="architect__setting-name">{{ fill(t.shell_value, { percent: shellPercent }) }}</p>
+            <input v-model.number="shellPercent" class="architect__range" type="range" min="0" max="100" step="5" :aria-label="t.shell_label" data-shell-opacity />
           </div>
-        </div>
-        <div class="architect__setting" role="group" :aria-label="t.gizmo_label">
-          <p class="architect__setting-name">{{ t.gizmo_label }}</p>
-          <div class="architect__choices">
-            <RpChip v-for="each in GIZMO_SPACES" :key="each" :pressed="gizmoSpace === each" :data-gizmo-space="each" @click="pickGizmoSpace(each)">
-              {{ t[`gizmo.${each}`] }}
-            </RpChip>
+          <div class="architect__setting" role="group" :aria-label="t.gizmo_tool_label">
+            <p class="architect__setting-name">{{ t.gizmo_tool_label }} <RpKey name="T" /></p>
+            <div class="architect__choices">
+              <RpChip v-for="each in GIZMO_TOOLS" :key="each" :pressed="gizmoTool === each" :data-gizmo-tool="each" @click="pickGizmoTool(each)">
+                {{ t[`gizmo_tool.${each}`] }}
+              </RpChip>
+            </div>
           </div>
-        </div>
-        <div class="architect__setting" role="group" :aria-label="t.stand_label">
-          <p class="architect__setting-name">{{ t.stand_label }}</p>
-          <div class="architect__choices">
-            <RpChip :pressed="settle" data-settle="under" @click="pickSettle(true)">{{ t.stand_under }}</RpChip>
-            <RpChip :pressed="!settle" data-settle="ground" @click="pickSettle(false)">{{ t.stand_ground }}</RpChip>
+          <div class="architect__setting" role="group" :aria-label="t.gizmo_label">
+            <p class="architect__setting-name">{{ t.gizmo_label }}</p>
+            <div class="architect__choices">
+              <RpChip v-for="each in GIZMO_SPACES" :key="each" :pressed="gizmoSpace === each" :data-gizmo-space="each" @click="pickGizmoSpace(each)">
+                {{ t[`gizmo.${each}`] }}
+              </RpChip>
+            </div>
+          </div>
+          <div class="architect__setting" role="group" :aria-label="t.stand_label">
+            <p class="architect__setting-name">{{ t.stand_label }}</p>
+            <div class="architect__choices">
+              <RpChip :pressed="settle" data-settle="under" @click="pickSettle(true)">{{ t.stand_under }}</RpChip>
+              <RpChip :pressed="!settle" data-settle="ground" @click="pickSettle(false)">{{ t.stand_ground }}</RpChip>
+            </div>
           </div>
         </div>
     </aside>
 
-    <aside v-if="building && listOpen && !playing" class="architect__list-panel" :aria-label="t.list_title" data-plot-list>
-      <p class="architect__setting-name">{{ fill(t.list_title_count, { count: plotPieces.length }) }}</p>
+    <aside v-if="building && listOpen && !playing" class="architect__list-panel architect__sheet" :style="listStyle" :aria-label="t.list_title" data-plot-list>
+      <p class="architect__setting-name architect__sheet-title">{{ fill(t.list_title_count, { count: plotPieces.length }) }}</p>
       <RpField v-model="listFilter" :label="t.list_filter" data-field="list-filter" />
       <ul v-if="listRows.length" class="architect__list" :aria-label="t.list_title">
         <li v-for="row in listRows" :key="row.id">
@@ -1199,8 +1332,28 @@ onUnmounted(() => {
       <RpButton v-if="listRows.length > 1" data-action="pick-all" @click="pickAllRows">{{ fill(t.pick_all, { count: listRows.length }) }}</RpButton>
     </aside>
 
-    <aside v-if="building && owner && buildersOpen && !playing" class="architect__list-panel" :aria-label="t.builders_title" data-builders>
-      <p class="architect__setting-name">{{ t.builders_title }}</p>
+    <aside v-if="building && homeOpen && !isHome && !playing" class="architect__list-panel architect__sheet" :style="listStyle" :aria-label="t.home_choose" data-home>
+      <p class="architect__setting-name architect__sheet-title">{{ t.home_choose }}</p>
+      <p class="architect__plot-facts" data-home-current>{{ homeInterior ? fill(t.home_current, { name: homeInterior.name }) : t.home_none }}</p>
+      <ul class="architect__interiors" :aria-label="t.home_choose">
+        <li v-for="interior in view.interiors" :key="interior.key">
+          <button
+            type="button"
+            class="architect__interior"
+            :aria-pressed="view.plot.home === interior.key"
+            :data-interior="interior.key"
+            @click="props.bridge.chooseHome(interior.key)"
+          >
+            <span class="architect__interior-picture" aria-hidden="true">{{ interior.name.charAt(0) }}</span>
+            <span class="architect__list-name">{{ interior.name }}</span>
+          </button>
+        </li>
+      </ul>
+      <p class="architect__list-hint">{{ t.home_hint }}</p>
+    </aside>
+
+    <aside v-if="building && owner && buildersOpen && !playing" class="architect__list-panel architect__sheet" :style="listStyle" :aria-label="t.builders_title" data-builders>
+      <p class="architect__setting-name architect__sheet-title">{{ t.builders_title }}</p>
       <ul v-if="view.plot.builders.length" class="architect__list" :aria-label="t.builders_title">
         <li v-for="builder in view.plot.builders" :key="builder.character" class="architect__list-row architect__builder" :data-builder="builder.character">
           <span class="architect__list-name">{{ builder.name }}</span>
@@ -1229,8 +1382,8 @@ onUnmounted(() => {
       <p class="architect__list-hint">{{ view.plot.hasFaction || view.plot.sharedWithFaction ? t.share_hint : t.share_no_faction }}</p>
     </aside>
 
-    <section v-if="building && group" class="architect__picked" :aria-label="fill(t.picked_many, { count: pickedIds.length })" data-picked data-group>
-      <p class="architect__picked-name">{{ fill(t.picked_many, { count: pickedIds.length }) }}</p>
+    <section v-if="building && group" class="architect__picked architect__sheet" :aria-label="fill(t.picked_many, { count: pickedIds.length })" data-picked data-group>
+      <p class="architect__picked-name architect__sheet-title">{{ fill(t.picked_many, { count: pickedIds.length }) }}</p>
       <div class="architect__arrows" role="group" :aria-label="t.move_label">
         <RpButton class="architect__arrow architect__arrow--up" :aria-label="t.move_forward" data-action="move-forward" @click="nudge(1, 0)">&#9650;</RpButton>
         <RpButton class="architect__arrow architect__arrow--left" :aria-label="t.move_left" data-action="move-left" @click="nudge(0, -1)">&#9664;</RpButton>
@@ -1238,18 +1391,18 @@ onUnmounted(() => {
         <RpButton class="architect__arrow architect__arrow--down" :aria-label="t.move_back" data-action="move-back" @click="nudge(-1, 0)">&#9660;</RpButton>
       </div>
       <div class="architect__picked-acts">
-        <RpButton data-action="turn-left" @click="turn(-1, false)">{{ t.turn_left }}</RpButton>
-        <RpButton data-action="turn-right" @click="turn(1, false)">{{ t.turn_right }}</RpButton>
-        <RpButton data-action="raise" @click="raise(1, false)">{{ t.raise }}</RpButton>
-        <RpButton data-action="lower" @click="raise(-1, false)">{{ t.lower }}</RpButton>
+        <RpButton class="architect__keyed" data-action="turn-left" @click="turn(-1, false)">{{ t.turn_left }}<RpKey name="Q" /></RpButton>
+        <RpButton class="architect__keyed" data-action="turn-right" @click="turn(1, false)">{{ t.turn_right }}<RpKey name="E" /></RpButton>
+        <RpButton class="architect__keyed" data-action="raise" @click="raise(1, false)">{{ t.raise }}<RpKey name="Z+W" /></RpButton>
+        <RpButton class="architect__keyed" data-action="lower" @click="raise(-1, false)">{{ t.lower }}<RpKey name="Z+S" /></RpButton>
         <RpChip :pressed="pickedCollide" data-action="collision" @click="setCollision">{{ t.collision }}</RpChip>
         <RpButton data-action="remove" @click="remove">{{ fill(t.remove_many, { count: pickedIds.length }) }}</RpButton>
-        <RpButton variant="primary" data-action="done" @click="deselect">{{ t.done }}</RpButton>
+        <RpButton variant="primary" class="architect__keyed" data-action="done" @click="deselect">{{ t.done }}<RpKey name="X" /></RpButton>
       </div>
     </section>
 
-    <section v-else-if="building && picked" class="architect__picked" :aria-label="fill(t.picked, { name: picked.name })" data-picked>
-      <p class="architect__picked-name">{{ fill(t.picked, { name: picked.name }) }}</p>
+    <section v-else-if="building && picked" class="architect__picked architect__sheet" :aria-label="fill(t.picked, { name: picked.name })" data-picked>
+      <p class="architect__picked-name architect__sheet-title">{{ fill(t.picked, { name: picked.name }) }}</p>
       <div class="architect__arrows" role="group" :aria-label="t.move_label">
         <RpButton class="architect__arrow architect__arrow--up" :aria-label="t.move_forward" data-action="move-forward" @click="nudge(1, 0)">&#9650;</RpButton>
         <RpButton class="architect__arrow architect__arrow--left" :aria-label="t.move_left" data-action="move-left" @click="nudge(0, -1)">&#9664;</RpButton>
@@ -1257,16 +1410,16 @@ onUnmounted(() => {
         <RpButton class="architect__arrow architect__arrow--down" :aria-label="t.move_back" data-action="move-back" @click="nudge(-1, 0)">&#9660;</RpButton>
       </div>
       <div class="architect__picked-acts">
-        <RpButton data-action="turn-left" @click="turn(-1, false)">{{ t.turn_left }}</RpButton>
-        <RpButton data-action="turn-right" @click="turn(1, false)">{{ t.turn_right }}</RpButton>
-        <RpButton data-action="raise" @click="raise(1, false)">{{ t.raise }}</RpButton>
-        <RpButton data-action="lower" @click="raise(-1, false)">{{ t.lower }}</RpButton>
-        <RpButton data-action="snap" @click="snapToFloor">{{ t.snap_to_floor }}</RpButton>
-        <RpButton data-action="duplicate" @click="duplicate">{{ t.duplicate }}</RpButton>
+        <RpButton class="architect__keyed" data-action="turn-left" @click="turn(-1, false)">{{ t.turn_left }}<RpKey name="Q" /></RpButton>
+        <RpButton class="architect__keyed" data-action="turn-right" @click="turn(1, false)">{{ t.turn_right }}<RpKey name="E" /></RpButton>
+        <RpButton class="architect__keyed" data-action="raise" @click="raise(1, false)">{{ t.raise }}<RpKey name="Z+W" /></RpButton>
+        <RpButton class="architect__keyed" data-action="lower" @click="raise(-1, false)">{{ t.lower }}<RpKey name="Z+S" /></RpButton>
+        <RpButton class="architect__keyed" data-action="snap" @click="snapToFloor">{{ t.snap_to_floor }}<RpKey name="F" /></RpButton>
+        <RpButton class="architect__keyed" data-action="duplicate" @click="duplicate">{{ t.duplicate }}<RpKey name="Ctrl+D" /></RpButton>
         <RpButton data-action="break-apart" @click="breakApart">{{ t.break_apart }}</RpButton>
         <RpChip :pressed="pickedCollide" data-action="collision" @click="setCollision">{{ t.collision }}</RpChip>
-        <RpButton data-action="remove" @click="remove">{{ t.remove }}</RpButton>
-        <RpButton variant="primary" data-action="done" @click="deselect">{{ t.done }}</RpButton>
+        <RpButton class="architect__keyed" data-action="remove" @click="remove">{{ t.remove }}<RpKey name="Del" /></RpButton>
+        <RpButton variant="primary" class="architect__keyed" data-action="done" @click="deselect">{{ t.done }}<RpKey name="X" /></RpButton>
       </div>
     </section>
 
@@ -1333,7 +1486,7 @@ onUnmounted(() => {
       </RpPanel>
     </div>
 
-    <section v-if="removing" class="architect__confirm" role="alertdialog" :aria-labelledby="removeId" data-confirm>
+    <section v-if="removing" class="architect__confirm architect__sheet" role="alertdialog" :aria-labelledby="removeId" data-confirm>
       <p :id="removeId" class="architect__question">{{ fill(t.remove_confirm, { id: removing.id, pieces: removing.pieces }) }}</p>
       <div class="architect__confirm-acts">
         <RpButton data-action="keep-plot" @click="removing = null">{{ t.remove_no }}</RpButton>

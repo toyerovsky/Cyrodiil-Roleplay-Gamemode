@@ -68,7 +68,21 @@ const PIECES = [
 // The pieces go to the page in two parts, as the server sends a big catalogue.
 const HALF = Math.ceil(PIECES.length / 2);
 
-const PLOT = { id: 3, kind: "Residential", width: 12, depth: 8, heightMetres: 15, price: 5000, weeklyTax: 100, pieces: 4 };
+const PLOT = { id: 3, kind: "Residential", width: 12, depth: 8, heightMetres: 15, price: 5000, weeklyTax: 100, pieces: 4, isHome: false, home: "" };
+
+// The interiors a plot's home may be, as the server ships them.
+const INTERIORS = [
+  { key: "shack", name: "Waterfront shack", picture: "shack" },
+  { key: "bravil", name: "Bravil house", picture: "bravil" },
+  { key: "leyawiin", name: "Leyawiin house", picture: "leyawiin" },
+  { key: "cheydinhal", name: "Cheydinhal house", picture: "cheydinhal" },
+  { key: "bruma", name: "Bruma house", picture: "bruma" },
+  { key: "arborwatch", name: "Arborwatch", picture: "arborwatch" },
+  { key: "aleswell", name: "Aleswell farmhouse", picture: "aleswell" },
+];
+
+// Building inside the Bruma house, the home of the plot: no tiles, no sign, a most of its own.
+const HOME = { id: 9, width: 0, depth: 0, pieces: 2, mostPieces: 300, isHome: true, home: "bruma" };
 // The pieces standing on the plot, and where the game would show each one's middle on the screen.
 const PLOT_PIECES = [
   { id: 101, key: "furniture.table", at: [0.3, 0.6], collides: true },
@@ -120,7 +134,8 @@ const say = (key, args = {}) => (typeof building[key] === "object" ? building[ke
 
 // #house: the town house on the plot is picked. #choose: /abuild off a plot, the plots near to choose from. #far: none near. #picked: the table on the plot is picked. #mark: the staff mark a new plot. #marked: one is marked, its form open.
 // #player: B gave the player their own view. #polish: the page in Polish. #blank: no picture drawn yet. #own: a player, not
-// the staff, building on their own plot, one builder let build there and a faction to share it with.
+// the staff, building on their own plot, one builder let build there and a faction to share it with. #home: that player
+// building inside the plot's home.
 const SCENARIOS = {
   "": { tool: "Build" },
   choose: { tool: "Choose" },
@@ -133,6 +148,7 @@ const SCENARIOS = {
   player: { tool: "Build", player: true },
   polish: { tool: "Build", locale: "pl" },
   own: { tool: "Build", own: true },
+  home: { tool: "Build", own: true, home: true },
 };
 
 // A plot of a player's own: the most pieces it holds, and who builds on it with them.
@@ -141,7 +157,10 @@ const NOBODY_ELSE = { mostPieces: 0, owner: false, builders: [], sharedWithFacti
 
 export function pretendGame(readym) {
   const scenario = SCENARIOS[location.hash.slice(1)] ?? SCENARIOS[""];
-  const state = { tool: scenario.tool, plot: scenario.tool === "Build" ? { ...PLOT, ...(scenario.own ? OWN_PLOT : NOBODY_ELSE) } : null };
+  const state = {
+    tool: scenario.tool,
+    plot: scenario.tool === "Build" ? { ...PLOT, ...(scenario.own ? OWN_PLOT : NOBODY_ELSE), ...(scenario.home ? HOME : {}) } : null,
+  };
   let step = 0;
   let carried = null;
   let fits = false;
@@ -159,6 +178,7 @@ export function pretendGame(readym) {
     categories: CATEGORIES,
     presets: Object.keys(PRESETS),
     form: FORM,
+    interiors: INTERIORS,
   });
   const send = () => later(() => readym.emit("State", JSON.stringify(view())));
   const answer = (text, done) => later(() => readym.emit("Answer", text, done));
@@ -323,6 +343,15 @@ export function pretendGame(readym) {
         const gone = state.plot.builders.find((builder) => builder.character === args[0]);
         state.plot = { ...state.plot, builders: state.plot.builders.filter((builder) => builder.character !== args[0]) };
         answer(say("building.builder_removed", { name: gone?.name ?? "" }), true);
+        send();
+        break;
+      }
+      case "ArchitectShellOpacity":
+        break;
+      case "ArchitectChooseHome": {
+        const interior = INTERIORS.find((each) => each.key === args[0]);
+        state.plot = { ...state.plot, home: interior.key };
+        answer(say("building.home_chosen", { plot: state.plot.id, name: interior.name }), true);
         send();
         break;
       }

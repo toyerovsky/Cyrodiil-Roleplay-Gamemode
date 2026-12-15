@@ -62,6 +62,10 @@ export function createBridge(readym) {
     inviteBuilder: (number) => readym.sendArchitectInviteBuilder(number),
     removeBuilder: (character) => readym.sendArchitectRemoveBuilder(character),
     shareWithFaction: (shared) => readym.sendArchitectShareWithFaction(shared),
+    // The owner chooses the interior of the plot's home, by its key.
+    chooseHome: (interior) => readym.sendArchitectChooseHome(interior),
+    // How much of a home's walls show in architect mode, in percent.
+    setShellOpacity: (percent) => readym.sendArchitectShellOpacity(percent),
     point: (x, y) => readym.sendArchitectPoint(x, y),
     drop: (x, y) => readym.sendArchitectDrop(x, y),
     cancel: () => readym.sendArchitectCancel(),

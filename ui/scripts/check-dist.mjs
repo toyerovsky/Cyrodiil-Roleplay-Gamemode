@@ -13,8 +13,9 @@ const KB = 1024;
 // The guides' eleven pictures take about 430 KB of it, the fishing's twenty painted ones about 290 KB, the architect page
 // about 34 KB, the zone's name with the face that stands in for the game's about 30 KB, the trade permits' seals and
 // terms about 5 KB, the notebooks' book about 670 KB (the game's open book, its 26 painted capitals, small copies of
-// the 92 pictures of the game's books for the picture drawer and the EB Garamond the book is written in).
-const MOST_BYTES = 2930 * KB;
+// the 92 pictures of the game's books for the picture drawer and the EB Garamond the book is written in), the chooser of
+// a plot's home about 4 KB.
+const MOST_BYTES = 3000 * KB;
 // The dice board apart (vite.config.js puts its files under dice/): three.js, the board, four dice and twelve sets of
 // their pictures, about 5.5 MB.
 const DICE = "dice";
