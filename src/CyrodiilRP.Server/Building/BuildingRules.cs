@@ -14,7 +14,7 @@ internal static class BuildingRules
     public const int WalkAwayMetres = (int)(WalkAway / 100f);
 
     // A piece in PiecesStood: x, y, z, pitch, yaw, roll, scale, collides, and its light's red, green, blue and reach.
-    public const int NumbersPerPiece = 12;
+    public const int NumbersPerPiece = 13;
 
     // A spot is x, y, z and the yaw.
     public const int SpotLength = 4;

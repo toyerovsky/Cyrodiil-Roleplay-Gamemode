@@ -420,6 +420,8 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     public event Action<long, long[], string[], float[], long[]>? PiecesStood;
 
+    public event Action? HomeHeld;
+
     public event Action<long[]>? PiecesGone;
 
     public event Action<string[], string[], float[]>? ArchitectCatalogueArrived;
@@ -443,6 +445,8 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
     public event Action? ArchitectClosed;
 
     partial void OnPlotsHere(string signAsset, long[] plots, float[] numbers) => PlotsArrived?.Invoke(signAsset, plots, numbers);
+
+    partial void OnHomeHeld() => HomeHeld?.Invoke();
 
     partial void OnPiecesStood(long plot, long[] pieces, string[] assets, float[] numbers, long[] references) =>
         PiecesStood?.Invoke(plot, pieces, assets, numbers, references);

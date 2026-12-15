@@ -74,6 +74,27 @@ public static class PlotBook
         return plot.Id;
     }
 
+    // A home's interior chosen anew, only while nothing stands in it: false otherwise, or when it was gone.
+    public static async Task<bool> SetInteriorAsync(CyrodiilContext db, long homeId, string interior, string area, float groundZ, CancellationToken ct) =>
+        await db.Plots.Where(p => p.Id == homeId && p.HomeOf != null && !db.PlotObjects.Any(o => o.PlotId == homeId))
+            .ExecuteUpdateAsync(set => set.SetProperty(p => p.Interior, interior).SetProperty(p => p.Area, area).SetProperty(p => p.GroundZ, groundZ), ct) > 0;
+
+    public static Task<List<HomeVisit>> LoadVisitsAsync(CyrodiilContext db, CancellationToken ct) => db.HomeVisits.AsNoTracking().ToListAsync(ct);
+
+    // The character is inside that home now, whichever it was in before.
+    public static async Task PutVisitAsync(CyrodiilContext db, long characterId, long homeId, DateTimeOffset at, CancellationToken ct)
+    {
+        if (await db.HomeVisits.Where(v => v.CharacterId == characterId)
+                .ExecuteUpdateAsync(set => set.SetProperty(v => v.PlotId, homeId).SetProperty(v => v.EnteredAt, at), ct) > 0)
+            return;
+
+        db.HomeVisits.Add(new HomeVisit { CharacterId = characterId, PlotId = homeId, EnteredAt = at });
+        await db.SaveChangesAsync(ct);
+    }
+
+    public static Task<int> RemoveVisitAsync(CyrodiilContext db, long characterId, CancellationToken ct) =>
+        db.HomeVisits.Where(v => v.CharacterId == characterId).ExecuteDeleteAsync(ct);
+
     // Its pieces go with it. False when it was gone already.
     public static async Task<bool> RemovePlotAsync(CyrodiilContext db, long plotId, CancellationToken ct) =>
         await db.Plots.Where(p => p.Id == plotId).ExecuteDeleteAsync(ct) > 0;

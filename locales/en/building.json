@@ -121,5 +121,12 @@
   "building.staff_shared_on": "Plot #{plot} is shared with its owner's faction: its ranks that hold Build build there.",
   "building.staff_shared_off": "Plot #{plot} is not shared with any faction.",
   "building.share_no_owner": "Nobody owns plot #{plot}, so there is no faction to share it with.",
-  "building.swept": "Took away {count} of the building's objects within {metres} m that no plot holds."
+  "building.swept": "Took away {count} of the building's objects within {metres} m that no plot holds.",
+  "building.home_not_chosen": "This plot has no home inside yet: its owner chooses one in architect mode.",
+  "building.home_interior_gone": "This home's interior is no longer offered on this server. Ask the staff.",
+  "building.home_chosen": "The home inside plot #{plot} is now {name}.",
+  "building.home_not_empty": "Take everything out of the home first: only an empty home changes its interior.",
+  "building.home_unknown": "That interior is not offered on this server.",
+  "building.home_not_owner": "Only the plot's owner chooses its home.",
+  "building.home_no_marking": "Plots are marked outside, not inside a home."
 }

@@ -30,6 +30,7 @@ internal sealed partial class BuildingReferences(
     WorldRefs refs,
     ServerRefIds refIds,
     Plots plots,
+    Homes homes,
     Proximity proximity,
     Persistence persistence,
     Fire fire,
@@ -256,14 +257,20 @@ internal sealed partial class BuildingReferences(
         return false;
     }
 
+    // A ref id the server made is its alone, so it is looked for in the main world and every home live.
     private bool TryFindEntity(uint refId, out EntityHandle entity)
     {
         entity = default;
-        if (!refs.TryFind<Transform>(refId, DimensionId.Main, out var found))
-            return false;
+        foreach (var dimension in homes.LiveDimensions.Prepend(DimensionId.Main))
+        {
+            if (!refs.TryFind<Transform>(refId, dimension, out var found))
+                continue;
 
-        entity = EntityHandle.Of(found);
-        return true;
+            entity = EntityHandle.Of(found);
+            return true;
+        }
+
+        return false;
     }
 
     // The exterior cell the spot is in, or the one the architect stands in (an interior, or a cell not loaded).
@@ -276,6 +283,10 @@ internal sealed partial class BuildingReferences(
         var outside = new FullCellId(area.FullAreaId, GameSpace.ToExteriorCell(position));
         if (entities.TryLookup(outside, out cell) && cell.MasterClient != PlayerId.Invalid)
             return true;
+
+        // Just after a load the character's cell is not known yet
+        if (main.As<ParentCell>().Kind == ParentCellKind.Unknown)
+            return false;
 
         return entities.TryLookup(main.As<ParentCell>().ToFullCellId(area.FullAreaId), out cell) && cell.MasterClient != PlayerId.Invalid;
     }

@@ -70,6 +70,8 @@ public sealed class CyrodiilContext(DbContextOptions<CyrodiilContext> options) :
 
     public DbSet<StrayReference> StrayReferences => Set<StrayReference>();
 
+    public DbSet<HomeVisit> HomeVisits => Set<HomeVisit>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Account>(entity =>
@@ -385,10 +387,14 @@ public sealed class CyrodiilContext(DbContextOptions<CyrodiilContext> options) :
         {
             entity.ToTable("plots", table =>
             {
-                table.HasCheckConstraint("ck_plots_size", "width > 0 AND depth > 0 AND height > 0");
+                table.HasCheckConstraint("ck_plots_size", "height > 0 AND (home_of IS NOT NULL OR (width > 0 AND depth > 0))");
                 table.HasCheckConstraint("ck_plots_gold", "price >= 0 AND weekly_tax >= 0");
+                table.HasCheckConstraint("ck_plots_home", "(home_of IS NULL) = (interior IS NULL)");
             });
             entity.Property(x => x.Area).HasMaxLength(ColumnLengths.WorldId);
+            entity.Property(x => x.Interior).HasMaxLength(ColumnLengths.PieceKey);
+            entity.HasIndex(x => x.HomeOf).IsUnique();
+            entity.HasOne<Plot>().WithMany().HasForeignKey(x => x.HomeOf).OnDelete(DeleteBehavior.Cascade);
             entity.Property(x => x.Kind).HasConversion<string>().HasMaxLength(ColumnLengths.EnumName);
             entity.Property(x => x.MadeByRef).HasMaxLength(ColumnLengths.Reference);
             entity.HasIndex(x => x.Area);
@@ -420,6 +426,16 @@ public sealed class CyrodiilContext(DbContextOptions<CyrodiilContext> options) :
             entity.ToTable("known_dungeons");
             entity.HasKey(x => x.AreaId);
             entity.Property(x => x.AreaId).HasMaxLength(ColumnLengths.WorldId);
+        });
+
+        modelBuilder.Entity<HomeVisit>(entity =>
+        {
+            entity.ToTable("home_visits");
+            entity.HasKey(x => x.CharacterId);
+            entity.Property(x => x.CharacterId).ValueGeneratedNever();
+            entity.HasIndex(x => x.PlotId);
+            entity.HasOne<Character>().WithOne().HasForeignKey<HomeVisit>(x => x.CharacterId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Plot>().WithMany().HasForeignKey(x => x.PlotId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<StrayReference>(entity =>

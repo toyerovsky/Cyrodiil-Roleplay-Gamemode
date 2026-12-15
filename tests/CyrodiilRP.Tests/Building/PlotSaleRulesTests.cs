@@ -46,5 +46,6 @@ public sealed class PlotSaleRulesTests
     }
 
     private static PlotRecord Plot(long? owner) =>
-        new(1, "L_Tamriel", new PlotBox(0, 0, 10, 4, 100f, 1500f), PlotKind.Residential, Price, 100, owner, Vector3.Zero, 0f, SharedWithFaction: false, ForSale: true);
+        new(1, "L_Tamriel", new PlotBox(0, 0, 10, 4, 100f, 1500f), PlotKind.Residential, Price, 100, owner, Vector3.Zero, 0f, SharedWithFaction: false, ForSale: true,
+            HomeOf: null, Interior: null);
 }

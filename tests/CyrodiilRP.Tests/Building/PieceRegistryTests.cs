@@ -98,7 +98,8 @@ public sealed class PieceRegistryTests
 
         Assert.All(settings.Pieces, piece => Assert.True(piece.Asset.StartsWith("/Game/Forms/worldobjects/", StringComparison.Ordinal)
             || piece.Asset.StartsWith("/Game/Art/Environment/", StringComparison.Ordinal)
-            || piece.Asset.StartsWith("/Game/Art/FX/Environment/NS_", StringComparison.Ordinal), piece.Asset));
+            || piece.Asset.StartsWith("/Game/Art/FX/Environment/NS_", StringComparison.Ordinal)
+            || (piece.HomeMarker && piece.Asset == "/Game/ArtOriginal/meshes/SM_markerteleport_editormarker.SM_markerteleport_editormarker"), piece.Asset));
         Assert.All(settings.Pieces.Where(piece => piece.Light is not null), fire => Assert.False(fire.Collides));
         Assert.Contains(settings.Pieces, piece => piece.Object == PieceObject.Furniture);
         Assert.Contains(settings.Pieces, piece => piece.Object == PieceObject.Container);

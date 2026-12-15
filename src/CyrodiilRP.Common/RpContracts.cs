@@ -651,17 +651,18 @@ public static partial class RpContracts
     [ServerToClient]
     public static partial void FisherRecords(string json);
 
-    // The plots near the player: the asset their signs stand as, each plot's id, then ten numbers a plot: its first tile x
-    // and y, width and depth in tiles, ground and height in centimetres, and its sign's x, y, z and yaw. A plot not listed
-    // any more takes its pieces with it.
+    // The plots near the player: the asset their signs stand as, each plot's id, then eleven numbers a plot: its first tile
+    // x and y, width and depth in tiles, ground and height in centimetres, its sign's x, y, z and yaw, and 1 for a plot
+    // outside, 0 for the home the player stands in (no tiles, no sign, built on anywhere inside). A plot not listed any more
+    // takes its pieces with it.
     [ServerToClient]
     public static partial void PlotsHere(string signAsset, long[] plots, float[] numbers);
 
     // Pieces of one plot near the player that came or changed, the rest of the plot as it was: each one's id and asset,
-    // then twelve numbers a piece: x, y and z in centimetres, pitch, yaw and roll in degrees, its scale, 1 where it
-    // collides (0 where it is walked through), and the light it brings, red, green and blue (0 to 255) and its reach in
-    // centimetres (0 for none), and each one's game object (its ref id, 0 for a mesh the player's game stands itself). A
-    // big plot comes in several.
+    // then thirteen numbers a piece: x, y and z in centimetres, pitch, yaw and roll in degrees, its scale, 1 where it
+    // collides (0 where it is walked through), the light it brings, red, green and blue (0 to 255) and its reach in
+    // centimetres (0 for none), and its role: 1 for a home's door marker, which architect mode alone shows, 2 for a home's
+    // shell, which architect mode does not pick (0 for any other piece), and each one's game object (its ref id, 0 for a mesh the player's game stands itself). A big plot comes in several.
     [ServerToClient]
     public static partial void PiecesStood(long plot, long[] pieces, string[] assets, float[] numbers, long[] references);
 
@@ -794,6 +795,18 @@ public static partial class RpContracts
     // Ctrl+Z: the architect's newest change on the plot taken back.
     [ClientToServer]
     public static partial void ArchitectUndo();
+
+    // The owner of the plot built on chooses the interior of its home, by the interior's key.
+    [ClientToServer]
+    public static partial void ArchitectChooseHome(string interior);
+
+    // The player is held still where they came into a home, while its shell stands: the game lets them go at their first
+    // move key.
+    [ServerToClient]
+    public static partial void HomeHeld();
+
+    [ClientToServer]
+    public static partial void HomeLetGo();
 
     [ClientToServer]
     public static partial void ArchitectClose();

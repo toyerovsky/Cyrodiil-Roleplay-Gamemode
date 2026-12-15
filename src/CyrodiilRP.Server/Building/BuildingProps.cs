@@ -1,3 +1,4 @@
+using System.Numerics;
 using CyrodiilRP.Server.Infrastructure;
 using CyrodiilRP.Server.Network;
 using CyrodiilRP.Server.Players;
@@ -12,7 +13,8 @@ namespace CyrodiilRP.Server.Building;
 // come into an area or walk near one, each plot's pieces once, then only the pieces a change placed, moved or took away,
 // so a change costs the players near that plot alone, by its size.
 [Service]
-internal sealed partial class BuildingProps(RpcHandlers rpc, OnlinePlayers online, Proximity proximity, Plots plots, Timers timers, ILogger logger)
+internal sealed partial class BuildingProps(RpcHandlers rpc, OnlinePlayers online, Proximity proximity, Plots plots, Homes homes, Timers timers,
+    ILogger logger)
 {
     // A piece's last number in PiecesStood: whether it blocks whoever walks into it.
     private const float Collides = 1f;
@@ -20,6 +22,13 @@ internal sealed partial class BuildingProps(RpcHandlers rpc, OnlinePlayers onlin
 
     // A piece's light's reach in PiecesStood when it brings none.
     private const float NoLight = 0f;
+
+    // A plot's last number in PlotsHere, and a piece's in PiecesStood.
+    private const float PlotOutside = 1f;
+    private const float Home = 0f;
+    private const float Plain = 0f;
+    private const float Marker = 1f;
+    private const float Shell = 2f;
 
     private const float CentimetresPerMetre = 100f;
 
@@ -64,6 +73,18 @@ internal sealed partial class BuildingProps(RpcHandlers rpc, OnlinePlayers onlin
         }
     }
 
+    // In a home, the home alone, whatever plots its interior's area has elsewhere.
+    private List<PlotRecord> ListNear(OnlinePlayer player, AreaId area, Vector3 position, ToldPlots? told)
+    {
+        if (homes.TryFindHomeHere(player, out var home))
+            return [home];
+
+        var reach = plots.Settings.ShowPiecesWithinMetres * CentimetresPerMetre;
+        return plots.ListIn(area)
+            .Where(plot => PlotReach.IsNear(plot.Box, position, reach, told is not null && told.Plots.Contains(plot.Id)))
+            .ToList();
+    }
+
     private void OnPiecesChanged(PiecesChange change)
     {
         foreach (var (player, told) in _told)
@@ -83,10 +104,7 @@ internal sealed partial class BuildingProps(RpcHandlers rpc, OnlinePlayers onlin
             return;
 
         var told = again != ToldAgain.Everything && _told.TryGetValue(player, out var was) && was.Area == area ? was : null;
-        var reach = plots.Settings.ShowPiecesWithinMetres * CentimetresPerMetre;
-        var near = plots.ListIn(area)
-            .Where(plot => PlotReach.IsNear(plot.Box, position, reach, told is not null && told.Plots.Contains(plot.Id)))
-            .ToList();
+        var near = ListNear(player, area, position, told);
         var ids = near.Select(plot => plot.Id).ToHashSet();
         if (told is not null && again == ToldAgain.OnlyWhatChanged && ids.SetEquals(told.Plots))
             return;
@@ -94,7 +112,7 @@ internal sealed partial class BuildingProps(RpcHandlers rpc, OnlinePlayers onlin
         var plotNumbers = near.SelectMany(p => new[]
         {
             p.Box.FirstTileX, p.Box.FirstTileY, p.Box.Width, p.Box.Depth, p.Box.GroundZ, p.Box.Height,
-            p.SignPosition.X, p.SignPosition.Y, p.SignPosition.Z, p.SignYaw,
+            p.SignPosition.X, p.SignPosition.Y, p.SignPosition.Z, p.SignYaw, p.IsHome ? Home : PlotOutside,
         }).ToArray();
         rpc.SendPlotsHere(player.Id, plots.Settings.SignAsset, ids.ToArray(), plotNumbers);
         foreach (var plot in near.Where(plot => told is null || !told.Plots.Contains(plot.Id)))
@@ -125,7 +143,8 @@ internal sealed partial class BuildingProps(RpcHandlers rpc, OnlinePlayers onlin
                 assets.Add(found.Asset);
                 var light = found.Light;
                 numbers.AddRange([piece.Position.X, piece.Position.Y, piece.Position.Z, piece.Rotation.X, piece.Rotation.Y, piece.Rotation.Z,
-                    found.Scale, piece.Collides ? Collides : WalksThrough, light?.Red ?? 0, light?.Green ?? 0, light?.Blue ?? 0, light?.Reach ?? NoLight]);
+                    found.Scale, piece.Collides ? Collides : WalksThrough, light?.Red ?? 0, light?.Green ?? 0, light?.Blue ?? 0, light?.Reach ?? NoLight,
+                    found.HomeMarker ? Marker : piece.PlacedByRef == HomeStartRefs.Shell ? Shell : Plain]);
                 references.Add(piece.RefId);
             }
 

@@ -104,7 +104,7 @@ public sealed class ArchitectRulesTests
         Assert.False(ArchitectRules.TryReadMove([1f, 2f, 3f, 90f], out _, out _));
         Assert.False(ArchitectRules.TryReadMove([1f, 2f, 3f, 90f, float.NaN, 0f], out _, out _));
 
-        var mesh = new Piece("fence.post", "Fence post", PieceCategory.Fences, "/Game/Post.Post", 1f, PieceUse.Any, PieceObject.Mesh, 0, null, string.Empty, true, null);
+        var mesh = new Piece("fence.post", "Fence post", PieceCategory.Fences, "/Game/Post.Post", 1f, PieceUse.Any, PieceObject.Mesh, 0, null, string.Empty, true, null, HomeDoor: false, HomeMarker: false);
         Assert.True(ArchitectRules.IsTiltAllowed(mesh, new Vector3(45f, 0f, 10f)));
         foreach (var kind in Enum.GetValues<PieceObject>().Where(kind => kind != PieceObject.Mesh))
         {
@@ -173,7 +173,7 @@ public sealed class ArchitectRulesTests
     public void A_piece_nobody_measured_is_judged_by_its_origin_and_a_measured_one_by_its_box()
     {
         var plot = new PlotBox(0, 0, 2, 2, 0f, 300f);
-        var unmeasured = new Piece("fence.post", "Fence post", PieceCategory.Fences, "/Game/Post.Post", 1f, PieceUse.Any, PieceObject.Mesh, 0, null, string.Empty, true, null);
+        var unmeasured = new Piece("fence.post", "Fence post", PieceCategory.Fences, "/Game/Post.Post", 1f, PieceUse.Any, PieceObject.Mesh, 0, null, string.Empty, true, null, HomeDoor: false, HomeMarker: false);
         var measured = unmeasured with { Bounds = new PieceBounds(new Vector3(-50f, -50f, 0f), new Vector3(50f, 50f, 100f)) };
         var nearEdge = new Vector3(10f, Tile, 0f);
 

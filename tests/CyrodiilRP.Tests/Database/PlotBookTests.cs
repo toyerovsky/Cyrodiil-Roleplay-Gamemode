@@ -273,6 +273,81 @@ public sealed class PlotBookTests(PostgresFixture pg) : IClassFixture<PostgresFi
         Assert.Empty(await pg.RunAsync(db => PlotBook.TakeStraysAsync(db, Now - TimeSpan.FromDays(30), default)));
     }
 
+    [Fact]
+    public async Task A_home_is_one_a_plot_with_an_interior_and_no_tiles_and_goes_with_its_plot()
+    {
+        var plot = await AddPlotAsync();
+        var home = await AddHomeAsync(plot, "bruma");
+
+        var read = Assert.Single(await pg.RunAsync(db => PlotBook.LoadPlotsAsync(db, default)), p => p.Id == home);
+        Assert.Equal(plot, read.HomeOf);
+        Assert.Equal("bruma", read.Interior);
+        Assert.Equal([0, 0], [read.Width, read.Depth]);
+        Assert.Null(Assert.Single(await pg.RunAsync(db => PlotBook.LoadPlotsAsync(db, default)), p => p.Id == plot).HomeOf);
+
+        await AssertRefusedByAsync("ix_plots_home_of", db => PlotBook.AddPlotAsync(db, Home(plot, "bravil"), default));
+        await AssertRefusedByAsync("ck_plots_home", db => db.Database.ExecuteSqlInterpolatedAsync($"UPDATE plots SET interior = NULL WHERE id = {home}"));
+        await AssertRefusedByAsync("ck_plots_home", db => db.Database.ExecuteSqlInterpolatedAsync($"UPDATE plots SET interior = {"bruma"} WHERE id = {plot}"));
+        await AssertRefusedByAsync("ck_plots_size", db => db.Database.ExecuteSqlInterpolatedAsync($"UPDATE plots SET height = 0 WHERE id = {home}"));
+
+        var piece = await AddPieceAsync(home, "furniture.table");
+        Assert.True(await pg.RunAsync(db => PlotBook.RemovePlotAsync(db, plot, default)));
+        Assert.DoesNotContain(await pg.RunAsync(db => PlotBook.LoadPlotsAsync(db, default)), p => p.Id == home);
+        Assert.DoesNotContain(await pg.RunAsync(db => PlotBook.LoadObjectsAsync(db, default)), o => o.Id == piece);
+    }
+
+    [Fact]
+    public async Task A_home_changes_its_interior_only_while_nothing_stands_in_it()
+    {
+        var plot = await AddPlotAsync();
+        var home = await AddHomeAsync(plot, "bruma");
+
+        Assert.True(await pg.RunAsync(db => PlotBook.SetInteriorAsync(db, home, "bravil", "L_PersistentDungeon-2FF48", -309.7f, default)));
+        var changed = Assert.Single(await pg.RunAsync(db => PlotBook.LoadPlotsAsync(db, default)), p => p.Id == home);
+        Assert.Equal("bravil", changed.Interior);
+        Assert.Equal("L_PersistentDungeon-2FF48", changed.Area);
+        Assert.Equal(-309.7f, changed.GroundZ);
+
+        await AddPieceAsync(home, "furniture.table");
+        Assert.False(await pg.RunAsync(db => PlotBook.SetInteriorAsync(db, home, "bruma", "L_PersistentDungeon-302EA", 0f, default)));
+        Assert.False(await pg.RunAsync(db => PlotBook.SetInteriorAsync(db, plot, "bruma", "L_PersistentDungeon-302EA", 0f, default)));
+    }
+
+    [Fact]
+    public async Task A_character_is_inside_one_home_at_a_time_until_let_out_or_the_home_goes()
+    {
+        var character = await Seeds.CreateCharacterAsync(pg.Factory);
+        var plot = await AddPlotAsync();
+        var home = await AddHomeAsync(plot, "bruma");
+        var other = await AddHomeAsync(await AddPlotAsync(), "bravil");
+
+        await pg.RunAsync(db => PlotBook.PutVisitAsync(db, character.Id, home, Now, default));
+        await pg.RunAsync(db => PlotBook.PutVisitAsync(db, character.Id, other, Now, default));
+        Assert.Equal(other, Assert.Single(await pg.RunAsync(db => PlotBook.LoadVisitsAsync(db, default)), v => v.CharacterId == character.Id).PlotId);
+
+        Assert.Equal(1, await pg.RunAsync(db => PlotBook.RemoveVisitAsync(db, character.Id, default)));
+        Assert.DoesNotContain(await pg.RunAsync(db => PlotBook.LoadVisitsAsync(db, default)), v => v.CharacterId == character.Id);
+
+        await pg.RunAsync(db => PlotBook.PutVisitAsync(db, character.Id, home, Now, default));
+        Assert.True(await pg.RunAsync(db => PlotBook.RemovePlotAsync(db, plot, default)));
+        Assert.DoesNotContain(await pg.RunAsync(db => PlotBook.LoadVisitsAsync(db, default)), v => v.CharacterId == character.Id);
+    }
+
+    private Task<long> AddHomeAsync(long plot, string interior) => pg.RunAsync(db => PlotBook.AddPlotAsync(db, Home(plot, interior), default));
+
+    private static Plot Home(long plot, string interior) => new()
+    {
+        Area = "L_PersistentDungeon-302EA",
+        GroundZ = -223f,
+        Height = 1500f,
+        Kind = PlotKind.Residential,
+        ForSale = false,
+        HomeOf = plot,
+        Interior = interior,
+        MadeByRef = "account:test",
+        MadeAt = Now,
+    };
+
     private Task<long> AddPlotAsync() => pg.RunAsync(db => PlotBook.AddPlotAsync(db, new Plot
     {
         Area = "L_Tamriel",

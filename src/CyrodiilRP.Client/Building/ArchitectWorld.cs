@@ -275,7 +275,7 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
             case ArchitectTool.Mark:
                 return;
             case ArchitectTool.Build:
-                if (building.TryFindPlot(_plotId, out var box))
+                if (!building.IsHome(_plotId) && building.TryFindPlot(_plotId, out var box))
                     DrawPlotShape(box, _plotShape, PlotSideOpacity);
                 return;
             default:
@@ -1625,6 +1625,10 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
     {
         if (!building.TryFindPlot(_plotId, out var box))
             return GhostFit.Outside;
+
+        // A home is built on anywhere inside: the server keeps a piece within the cells loaded
+        if (building.IsHome(_plotId))
+            return GhostFit.Fits;
 
         var fit = piece.Bounds is { } bounds
             ? box.Judge(bounds.Min, bounds.Max, position, yaw)

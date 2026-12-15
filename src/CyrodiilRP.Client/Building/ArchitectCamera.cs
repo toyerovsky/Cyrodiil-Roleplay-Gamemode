@@ -13,7 +13,7 @@ namespace CyrodiilRP.Client.Building;
 // person's eyes do, up and down as far as straight, and WASD flies it where it looks: for building inside. The player's
 // own view (B) gives the game its camera back until B again. Update thread only.
 [Service]
-internal sealed partial class ArchitectCamera(ICamera camera, ILocalProps props, BuildingProps building, ILogger logger)
+internal sealed partial class ArchitectCamera(ICamera camera, ILocalProps props, BuildingProps building, IPlayers players, ILogger logger)
 {
     private const float GlideSeconds = 0.6f;
 
@@ -26,6 +26,9 @@ internal sealed partial class ArchitectCamera(ICamera camera, ILocalProps props,
     private const float LeastDistance = 300f;
     private const float MostDistance = 8000f;
     private const float MarkingDistance = 2500f;
+
+    // From the character in a home, in centimetres.
+    private const float HomeDistance = 900f;
 
     // A plot is seen whole from its longer side and a fifth more.
     private const float PlotView = 1.2f;
@@ -105,7 +108,13 @@ internal sealed partial class ArchitectCamera(ICamera camera, ILocalProps props,
         _yaw = camera.Look?.Yaw ?? 0f;
         _pitch = StartPitch;
         _pan = Vector2.Zero;
-        if (plotId != 0 && building.TryFindPlot(plotId, out var plot))
+        if (plotId != 0 && building.IsHome(plotId) && players.LocalMainCharacter is { } me)
+        {
+            // A home has no tiles: the view starts over the character inside and roams round them as while marking
+            _focus = me.Position;
+            _distance = HomeDistance;
+        }
+        else if (plotId != 0 && building.TryFindPlot(plotId, out var plot))
         {
             _focus = plot.Center with { Z = plot.GroundZ };
             _distance = Math.Clamp(Math.Max(plot.MaxX - plot.MinX, plot.MaxY - plot.MinY) * PlotView, LeastDistance, MostDistance);
@@ -282,7 +291,7 @@ internal sealed partial class ArchitectCamera(ICamera camera, ILocalProps props,
 
     private Vector3 Hold(Vector3 focus)
     {
-        if (_plotId != 0 && building.TryFindPlot(_plotId, out var plot))
+        if (_plotId != 0 && !building.IsHome(_plotId) && building.TryFindPlot(_plotId, out var plot))
         {
             return focus with
             {

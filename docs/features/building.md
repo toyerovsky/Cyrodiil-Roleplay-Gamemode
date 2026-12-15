@@ -222,6 +222,52 @@ they share it, their faction's ranks that hold Build. Everything placed stands f
 - **Losing it**: a builder let go, a faction left, a rank without Build or a plot no longer shared closes architect mode
   for them within a second, and every change they send after is refused.
 
+## 2c. A home inside a plot (as a player sees it)
+
+- **What it is**: a plot's home is an interior of the game's, a world of its own for that plot: every home of the same
+  interior is a copy nobody else's reaches. It goes with the plot: whoever may build on the plot builds inside, and
+  selling or removing the plot takes the home along.
+- **Choosing it**: Home in architect mode's bar, the owner's and the staff's on a plot outside, lists the interiors with a
+  picture each: six houses for sale the remaster ships (Waterfront shack, the Bravil, Leyawiin, Cheydinhal and Bruma
+  houses, Arborwatch), bare, and a farmhouse of Aleswell. A click makes the home that interior, or changes it while
+  nothing stands in it (`building.homeInteriors` in `server/config.json`). Rosethorn Hall is left out: its copy keeps the
+  house's NPC and a quest item. An empty room was tried in Aleswell's dummy cell: with no floor the game held the
+  character falling and shaking.
+- **The shell of the house beside it**: a home door on a plot makes the home the shell of the game's building placed on
+  the plot nearest the door: the house's own interior meshes, walls and floors with no furniture, as the game's own
+  interior behind such a house is built (FarmHouse01 gives `FarmHouseInterior01`, HouseLower01 `HouseLowerinterior01`;
+  `building.houseShells`, 171 buildings). The shell stands in the Aleswell farmhouse's copy (`shellInterior`), 30,000
+  game units off its rooms (`shellAwayX`), with a copy of the plot's door into the home in each doorway of the shell (any
+  interior of the game built with that shell has a door in), to leave by, and a door marker where one arrives by each.
+  One comes in by the doorway on the side of the house the plot's door stands (a town house wide has one on its short
+  side and one on its long side). They are placed the first time someone comes in, who is held
+  still until their first move key (at most `shellHoldSeconds`, 30 s), as a game stands a solid mesh a moment after a
+  load. A building no door of the game stands on gets the shell named after it (AnvilLCHouse01: AnvilLCHouse01Interior);
+  a plot whose houses have no shell gets HouseLower01's (`shellFallback`). While the home holds its own pieces alone and
+  nobody is inside, it follows the houses and doors placed, moved or removed on the plot: its pieces go and the new
+  shell's come on the next visit. A home chosen with Home, or one with anything else in it, stays.
+- **The walls while building**: architect mode never picks the shell, it picks what stands inside through it, and Walls
+  in the side panel sees through it (60% by default, 100% as it is): the shell is drawn in a translucent plaster colour.
+- **Going in**: a door into the home, from Doors (the doors named "into the home"), stands on the plot as any door. E on
+  it goes through: as a load door, as through the town's own door into that house, load screen and all, or, where the
+  game takes it as a plain door (a shell's, or before its teleport is given), the door stays shut and the character is
+  taken in. They arrive on the home's door marker nearest the doorway on the side of the house they came in by, else
+  where the game's own door puts the player, a metre over it so that they drop onto the floor.
+- **Door markers**: the construction set's teleport marker, in Doors, shown in architect mode alone and moved as any
+  piece. In a home it is where one arrives (a shell's home starts with one); on a plot, where one comes out by the door
+  nearest it. Without one, a character comes out where they stood going in, turned round, else by the plot's sign.
+- **Locks**: a house for sale is locked until bought, its doors too, and a load door without a lock of its own takes the
+  lock of the door it leads to. A home door gets an open lock of its own, the house's door it leads to is opened on every
+  game that sees the home door, and inside a home every door the server holds is opened.
+- **Inside**: `/build` (or the staff's `/abuild`) opens architect mode on the home, its view starting over the character,
+  titled with its interior: no tiles,
+  no sign, built on anywhere inside, at most 300 pieces (`mostPiecesInHome`) beside the server's 5,000. Chests and
+  furniture placed inside keep what they hold in the home's own save.
+- **Going out**: the interior's own front door, or a door into the home placed inside, takes the character back out. A door
+  between the interior's own rooms (Arborwatch's floors) stays inside.
+- **Leaving the game inside**: the character comes back in the town's own copy of that house and is let out at once to
+  the plot.
+
 ## 3. Ways in
 
 | Way in | What it does | Code |
@@ -237,6 +283,8 @@ they share it, their faction's ranks that hold Build. Everything placed stands f
 | The architect page | Catalogue (C), picking, the plot's form, Leave | `ui/architect`, `Building/ArchitectOverlay.cs` (client) |
 | B, middle mouse, C | The player's own view and back; in it, pick the piece at the crosshair or open the pieces | `Building/ArchitectOverlay.cs` (client) |
 | H before a sign | Any player: the plot page, Buy | `Building/PlotSales.cs`, `ui/plot`, `Building/PlotSaleOverlay.cs` (client) |
+| Home (architect mode) | The owner or staff: the plot's home, its interior | `ui/architect/App.vue`, `Architects.OnHomeChosen` |
+| A door into the home, E | Into the plot's home; the interior's own door, or a home door inside, out | `Building/Homes.cs` |
 | WASD, right mouse button, wheel | Move, turn and bring the view nearer, in architect mode | `Building/ArchitectCamera.cs` (client) |
 
 Both commands are an administrator's. Reading a sign is everyone's.
@@ -352,6 +400,43 @@ Both commands are an administrator's. Reading a sign is everyone's.
 - **Audit**: `plot.mark`, `plot.sign`, `plot.remove`, `building.place`, `building.move`, `building.move_group`,
   `building.break_apart`, `building.remove` and `building.remove_group`.
 
+### Homes
+
+- **A home is a plot row** (`plots.home_of` the plot outside, `plots.interior` its interior's key, no tiles and no sign,
+  one a plot), so its pieces, undo, the piece list and who builds there are a plot's. `PlotRegistry` keeps homes out of
+  every area's list of plots; `Plots.FindOutside` gives the plot whose owner and builders a home's are.
+- **Its dimension**: `Homes.Ensure` makes a persistent dimension named `cyrodiilrp-home-<home id>-<interior>` covering the
+  interior's cells, seeded, the first time a character goes in after a start, so its chests and furniture are saved
+  with it. A home whose interior changed gets a dimension of its new name.
+- **The load door**: `Homes.LinkDoors` sets each home door's `DoorwaySeedOrigin.LinkedRefId` to its interior's own door
+  (`HomeInteriorSettings.Door`), and the SDK's client gives a server-made door so linked the game's teleport of the
+  town's door into that interior (`DoorControl::TesLink`, log `[Door] door ... leads to ...`). The load door hook asks
+  the server, `Homes.OnLoadDoorPassed` sets the home's dimension for the area behind it.
+- **E on a plain door**: `Homes.OnDoorOpened` refuses a home door's `DoorTransitionEvent` and takes the character in or
+  out. The client tells its own door ref from the server's (`RefIdComponent`) to link a door the server made.
+- **Locks**: `Homes.UnlockDoors` opens every locked `Door` of a live home's dimension. The client's
+  `DoorControl::TesOpenLock` gives a linked home door an open lock of its own and opens the door it leads to (log `[Door]
+  door ... are open, whatever key their pair takes`), as the engine keeps a load door pair's lock on one of the two.
+- **Shells**: `tools/building/make_house_shells.py` writes `ShippedHouseShells` from Oblivion.esm and the asset catalog:
+  the static nearest each interior's first town door (12 m at most, not clutter by its name) is its building; in the
+  first room of the interior, the statics named as interior meshes the catalog has are its shell, each where it stands
+  from the spot the town's door puts the player. Its doorways are the doors of every interior with the same main shell
+  mesh, carried over by that mesh's place (closer than 1.2 m is one doorway), each with where the town's door into it
+  stands on the building along the building's own axes (`HouseShellDoorSettings`), which `HomeInteriorRules.WayFor`
+  matches to the plot's door. `ShellInteriors` makes a shell a home's interior (`shell-<building>`), `HomeStarts`
+  places its pieces on the first arrival once the server knows the cell (tried every 0.5 s for 30 s), `Homes.OnArrived`
+  holds (`Player.IsFrozen`, a staff freeze outlasting it; the client's `HomeHold` asks to be let go at the first move
+  key),
+  and `HomeInteriorPicker` keeps an untouched shell home (its pieces all `HomeStartRefs`) on the house nearest the door
+  (`HomeInteriorRules`), and places a shell's pieces again when they no longer match it (a shell gained a doorway). The client marks a shell piece (role 2 in PiecesStood) not pickable (SDK
+  `ILocalProps.SetPickable`, the screen trace passes through it) and draws it in `M_SimpleUnlitTranslucent` below 100%
+  (`BuildingProps.SeeShellsThrough`).
+- **Out**: `Homes.OnLoadDoor` refuses the interior's own doors to anywhere else and teleports the character out.
+  Their dimension goes back to the main one only once they stand outside, where it reloads nothing.
+- **Trips and visits**: `HomeTripRegistry` follows each character in and out (Entering, Inside, Leaving, given up after
+  60 s); `home_visits` keeps who is inside across a restart.
+- **The game's objects inside** are looked for in the live homes' dimensions too (`BuildingReferences.TryFindEntity`).
+
 ## 5. Not built yet
 
 - Players: selling a plot back; a plot owned by a faction itself rather than shared by its owner.
@@ -360,14 +445,19 @@ Both commands are an administrator's. Reading a sign is everyone's.
 - Removing the flora on a plot (trees, bushes and rocks are the SDK's `IFoliage`, plants are `Flora` entities).
 - Snapping to the piece next to the one carried.
 - The view ignores what stands in its way: tilted low behind a hill or a house it looks through them.
-- Interiors, doors and entering a building.
+- The pictures in the interior chooser are the interior's first letter until pictures are taken in the game.
+- Trespassing inside a home: the house's cell and its things belong to their seller, so every move inside is
+  trespassing and every item is red. Ownership is not synced yet.
+- A home's save stays on the server after its plot is removed.
 - A carried piece of furniture leaves the object where it stood until the server moves it.
 - The pictures still show the far detail of some meshes.
 - Snapping a kit's part to the next one: a part from the drawer snaps to the grid, not to the parts beside it.
 - The page gets the whole catalogue (about 560 pieces) with every change, about 70 KB.
 - A door placed once stood at another angle than the one shown while carried. It did not show again after architect
   mode was opened anew, and its cause is not known.
-- Not checked in the game yet: the list of the plot's pieces and looking at one, the box and pieces moved, turned and
+- Not checked in the game yet: homes (the dimension, going in through the load door and by a plain door, door markers, the arrival
+  spot and turn, going out by the interior's door, a door placed inside, building inside and chests keeping their
+  things, a restart and leaving the game inside), the list of the plot's pieces and looking at one, the box and pieces moved, turned and
   removed together and their undo, the catalog (that the page loads the site's pictures in the game's browser, carrying,
   measuring and placing its props, its furniture, containers and doors, a prop placed by another architect), the lights (their brightness, colour and where each sits on its mesh; the game's own flames are not drawn, and the log names what a light's blueprint has besides meshes as `Not drawn`), the plot page at a sign and buying, removing a door and the sweep of doors left behind,
   the doors (that they swing for every player, and their turn), the gizmo as the page draws it over the game, the shaded sides (the fill's colour and opacity are set under the names

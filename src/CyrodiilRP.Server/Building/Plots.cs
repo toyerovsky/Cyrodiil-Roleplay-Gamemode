@@ -44,6 +44,8 @@ internal sealed partial class Plots(
     private const string ShareJob = "plots.share";
     private const string OwnerJob = "plots.set_owner";
     private const string TermsJob = "plots.set_terms";
+    private const string AddHomeJob = "plots.add_home";
+    private const string InteriorJob = "plots.set_interior";
 
 
     private readonly PlotRegistry _plots = new();
@@ -72,9 +74,17 @@ internal sealed partial class Plots(
 
     public PropCatalog? Catalog => _catalog;
 
+    // The plots outside: homes are found by theirs.
     public IReadOnlyCollection<PlotRecord> All => _plots.All;
 
     public bool TryFindPlot(long id, [NotNullWhen(true)] out PlotRecord? plot) => _plots.TryFind(id, out plot);
+
+    public PlotRecord? FindHomeOf(long plotId) => _plots.FindHomeOf(plotId);
+
+    // The plot whose owner and builders a plot's are: its plot outside for a home, itself otherwise. Null when a home's plot
+    // outside is gone (it goes with it).
+    public PlotRecord? FindOutside(PlotRecord plot) =>
+        plot.HomeOf is { } outside ? _plots.TryFind(outside, out var found) ? found : null : plot;
 
     public bool TryFindObject(long id, [NotNullWhen(true)] out PlotObjectRecord? piece) => _objects.TryFind(id, out piece);
 
@@ -83,6 +93,10 @@ internal sealed partial class Plots(
     public IReadOnlyList<PlotObjectRecord> ListOn(long plotId) => _objects.ListOn(plotId);
 
     public int CountOn(long plotId) => _objects.CountOn(plotId);
+
+    // Every door into a home placed, outside on its plot or in a home.
+    public IReadOnlyList<PlotObjectRecord> ListHomeDoors() =>
+        _objects.ListWhere(piece => Pieces.TryFind(piece.Piece, out var found) && found.HomeDoor);
 
     // Every piece on every plot of the server.
     public int CountAll => _objects.Count;
@@ -317,16 +331,62 @@ internal sealed partial class Plots(
         return signed;
     }
 
-    // Out of memory only once it is out of the database, its pieces with it. False when another removal took it first.
+    // Out of memory only once it is out of the database, its pieces with it, and its home with that home's pieces (the
+    // database takes them along). False when another removal took it first.
     public async Task<bool> RemovePlotAsync(PlotRecord plot)
     {
+        var home = _plots.FindHomeOf(plot.Id);
         var removed = await persistence.Writer.EnqueueAsync(RemovePlotJob, (db, ct) => PlotBook.RemovePlotAsync(db, plot.Id, ct));
+        if (home is not null)
+            Forget(home);
+        Forget(plot);
+        return removed;
+    }
+
+    private void Forget(PlotRecord plot)
+    {
         _plots.Remove(plot.Id);
         _objects.RemovePlot(plot.Id);
         _builders.RemovePlot(plot.Id);
         callbacks.Raise(PlotsChangedEvent, PlotsChanged, plot.AreaId);
         callbacks.Raise(PlotRemovedEvent, PlotRemoved, plot);
-        return removed;
+    }
+
+    // The plot's home, in the interior chosen: it has no tiles, sign or price, and its owner and builders are the plot's.
+    public async Task<PlotRecord> AddHomeAsync(PlotRecord outside, string interior, AreaId area, float groundZ, string madeByRef)
+    {
+        var row = new Plot
+        {
+            Area = area.ToManaged(),
+            GroundZ = groundZ,
+            Height = Settings.PlotHeight,
+            Kind = outside.Kind,
+            ForSale = false,
+            HomeOf = outside.Id,
+            Interior = interior,
+            MadeByRef = madeByRef,
+            MadeAt = clock.UtcNow,
+        };
+        var id = await persistence.Writer.EnqueueAsync(AddHomeJob, (db, ct) => PlotBook.AddPlotAsync(db, row, ct));
+        var home = ToRecord(row) with { Id = id };
+        _plots.Add(home);
+        callbacks.Raise(PlotsChangedEvent, PlotsChanged, home.AreaId);
+        return home;
+    }
+
+    // Null when the home is gone, or something stands in it already.
+    public async Task<PlotRecord?> SetInteriorAsync(PlotRecord home, string interior, AreaId area, float groundZ)
+    {
+        if (_objects.CountOn(home.Id) > 0
+            || !await persistence.Writer.EnqueueAsync(InteriorJob, (db, ct) => PlotBook.SetInteriorAsync(db, home.Id, interior, area.ToManaged(), groundZ, ct))
+            || !_plots.TryFind(home.Id, out var current))
+            return null;
+
+        var now = current with { Interior = interior, Area = area.ToManaged(), Box = current.Box with { GroundZ = groundZ } };
+        _plots.Replace(now);
+        callbacks.Raise(PlotsChangedEvent, PlotsChanged, home.AreaId);
+        callbacks.Raise(PlotsChangedEvent, PlotsChanged, now.AreaId);
+        return now;
     }
 
     // Rotation: pitch, yaw and roll.
@@ -446,9 +506,11 @@ internal sealed partial class Plots(
         new Vector3(row.SignX, row.SignY, row.SignZ),
         row.SignYaw,
         row.SharedWithFaction,
-        row.ForSale);
+        row.ForSale,
+        row.HomeOf,
+        row.Interior);
 
     private static PlotObjectRecord ToRecord(PlotObject row) =>
         new(row.Id, row.PlotId, row.Piece, new Vector3(row.X, row.Y, row.Z), new Vector3(row.Pitch, row.Yaw, row.Roll), row.State,
-            row.RefId is { } refId ? (uint)refId : 0, row.Collides);
+            row.RefId is { } refId ? (uint)refId : 0, row.Collides, row.PlacedByRef);
 }

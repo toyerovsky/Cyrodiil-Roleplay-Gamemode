@@ -35,6 +35,7 @@ internal sealed partial class Architects(
     PlotSharing sharing,
     Factions factions,
     PlotRemovals removals,
+    Homes homes,
     Audit audit,
     Timers timers,
     Fire fire,
@@ -51,6 +52,8 @@ internal sealed partial class Architects(
     private const string MoveGroupAction = "building.move_group";
     private const string RemoveGroupAction = "building.remove_group";
     private const string CollisionAction = "building.collision";
+    private const string HomeAction = "plot.home";
+    private const string HomeJob = "building.choose_home";
     private const float CentimetresPerMetre = 100f;
 
     private readonly Dictionary<OnlinePlayer, ArchitectSession> _open = [];
@@ -117,6 +120,7 @@ internal sealed partial class Architects(
         rpc.ArchitectInviteAsked += OnInviteAsked;
         rpc.ArchitectBuilderRemoveAsked += OnBuilderRemoveAsked;
         rpc.ArchitectShareAsked += OnShareAsked;
+        rpc.ArchitectHomeChosen += OnHomeChosen;
         sharing.Changed += OnSharingChanged;
         online.Left += player => _open.Remove(player);
         plots.PlotRemoved += OnPlotRemoved;
@@ -467,6 +471,12 @@ internal sealed partial class Architects(
     {
         if (!online.TryGet(id, out var player) || !_open.TryGetValue(player, out var session) || session.Tool != ArchitectTool.Mark)
             return;
+
+        if (homes.TryFindHomeHere(player, out _))
+        {
+            Answer(player, BuildingText.HomeNoMarking, done: false);
+            return;
+        }
 
         if (ReadForm(player, marking.Form) is not { } form)
         {
@@ -1038,6 +1048,9 @@ internal sealed partial class Architects(
         if (!access.MayBuild(player, plot))
             return roles.Allows(player, StaffPermissions.Build) && player.DutySince is null ? BuildingText.ClosedOffDuty : BuildingText.ClosedNotAllowed;
 
+        if (plot.IsHome)
+            return homes.TryFindHomeHere(player, out var here) && here.Id == plot.Id ? null : BuildingText.ClosedFar(BuildingRules.WalkAwayMetres);
+
         return area == plot.AreaId && DistanceTo(plot, position) <= BuildingRules.WalkAway ? null : BuildingText.ClosedFar(BuildingRules.WalkAwayMetres);
     }
 
@@ -1052,9 +1065,8 @@ internal sealed partial class Architects(
         if (plots.CountAll + adding > settings.MostPiecesOnServer)
             return BuildingText.ServerFull(settings.MostPiecesOnServer);
 
-        return !access.IsStaff(player) && plots.CountOn(plot.Id) + adding > settings.MostPiecesOnPlayerPlot
-            ? BuildingText.PlotFull(settings.MostPiecesOnPlayerPlot)
-            : null;
+        var most = plot.IsHome ? settings.MostPiecesInHome : settings.MostPiecesOnPlayerPlot;
+        return !access.IsStaff(player) && plots.CountOn(plot.Id) + adding > most ? BuildingText.PlotFull(most) : null;
     }
 
     private void OnInviteAsked(PlayerId id, int number)
@@ -1068,19 +1080,19 @@ internal sealed partial class Architects(
             return;
         }
 
-        sharing.Invite(player, plot, target, (text, done) => Answer(player, text, done));
+        sharing.Invite(player, plots.FindOutside(plot) ?? plot, target, (text, done) => Answer(player, text, done));
     }
 
     private void OnBuilderRemoveAsked(PlayerId id, long characterId)
     {
         if (TryFindBuilding(id, out var player, out var plot))
-            sharing.Remove(player, plot, characterId, (text, done) => Answer(player, text, done));
+            sharing.Remove(player, plots.FindOutside(plot) ?? plot, characterId, (text, done) => Answer(player, text, done));
     }
 
     private void OnShareAsked(PlayerId id, bool shared)
     {
         if (TryFindBuilding(id, out var player, out var plot))
-            sharing.Share(player, plot, shared, (text, done) => Answer(player, text, done));
+            sharing.Share(player, plots.FindOutside(plot) ?? plot, shared, (text, done) => Answer(player, text, done));
     }
 
     // Who builds on the plot shows anew to everyone building on it, and one who may no longer is let go at the next look.
@@ -1088,7 +1100,7 @@ internal sealed partial class Architects(
     {
         foreach (var (player, session) in _open.ToList())
         {
-            if (session.Tool == ArchitectTool.Build && session.PlotId == plot.Id)
+            if (session.Tool == ArchitectTool.Build && (session.PlotId == plot.Id || plots.FindHomeOf(plot.Id)?.Id == session.PlotId))
                 SendState(player);
         }
     }
@@ -1120,7 +1132,8 @@ internal sealed partial class Architects(
         : ArchitectRules.IsTiltAllowed(piece, rotation) ? Refuse(plot, piece, position, rotation.Y)
         : BuildingText.OnlyTurnsRound;
 
-    private static Phrase? Refuse(PlotRecord plot, Piece piece, Vector3 position, float yaw) => ArchitectRules.Judge(plot.Box, piece, position, yaw) switch
+    // A home is built on anywhere inside it.
+    private static Phrase? Refuse(PlotRecord plot, Piece piece, Vector3 position, float yaw) => plot.IsHome ? null : ArchitectRules.Judge(plot.Box, piece, position, yaw) switch
     {
         PlotFit.Fits => null,
         PlotFit.Outside => BuildingText.Outside,
@@ -1157,13 +1170,14 @@ internal sealed partial class Architects(
         var settings = plots.Settings;
         ArchitectPlotView? plotView = null;
         var staff = access.IsStaff(player);
-        if (session.Tool == ArchitectTool.Build && plots.TryFindPlot(session.PlotId, out var plot))
+        if (session.Tool == ArchitectTool.Build && plots.TryFindPlot(session.PlotId, out var plot) && plots.FindOutside(plot) is { } outside)
         {
             var owner = access.IsOwner(player, plot);
+            var home = plot.IsHome ? plot : plots.FindHomeOf(plot.Id);
             plotView = new ArchitectPlotView(plot.Id, plot.Kind, plot.Box.Width, plot.Box.Depth, (int)MathF.Round(plot.Box.Height / CentimetresPerMetre),
-                plot.Price, plot.WeeklyTax, plots.CountOn(plot.Id), staff ? 0 : settings.MostPiecesOnPlayerPlot, owner,
-                owner ? plots.ListBuilders(plot.Id).Select(builder => new ArchitectBuilderView(builder.CharacterId, builder.Name)).ToList() : [],
-                plot.SharedWithFaction, owner && factions.FindOf(player) is not null);
+                plot.Price, plot.WeeklyTax, plots.CountOn(plot.Id), staff ? 0 : plot.IsHome ? settings.MostPiecesInHome : settings.MostPiecesOnPlayerPlot, owner,
+                owner ? plots.ListBuilders(outside.Id).Select(builder => new ArchitectBuilderView(builder.CharacterId, builder.Name)).ToList() : [],
+                outside.SharedWithFaction, owner && factions.FindOf(player) is not null, plot.IsHome, home?.Interior ?? string.Empty);
         }
 
         var choices = session.Tool == ArchitectTool.Choose ? ListChoices(player) : [];
@@ -1176,7 +1190,8 @@ internal sealed partial class Architects(
             Enum.GetValues<PieceCategory>(),
             settings.PresetSearches.Select(each => each.Tab).Distinct().ToList(),
             new ArchitectFormView(PlotKind.Residential, settings.PlotPrice, settings.PlotWeeklyTax, (int)MathF.Round(settings.PlotHeight / CentimetresPerMetre),
-                settings.MostTiles, ArchitectRules.MostGold, ArchitectRules.MostHeightMetres, BuildingGrid.TileCentimetres));
+                settings.MostTiles, ArchitectRules.MostGold, ArchitectRules.MostHeightMetres, BuildingGrid.TileCentimetres),
+            ListInteriors(plotView?.Home));
         rpc.SendArchitectState(player.Id, JsonSerializer.Serialize(view, ArchitectJson.Default.ArchitectView), session.PlotId, session.Tool.ToString());
         if (plotView is not null)
         {
@@ -1184,6 +1199,16 @@ internal sealed partial class Architects(
             rpc.SendArchitectPlotPieces(player.Id, onPlot.Select(piece => piece.Id).ToArray(), onPlot.Select(piece => piece.Piece).ToArray(),
                 onPlot.Select(piece => piece.Collides ? 1 : 0).ToArray());
         }
+    }
+
+    // Those to choose from, and the inside of a building the plot's home is when it is one, so the page names it.
+    private List<ArchitectInteriorView> ListInteriors(string? current)
+    {
+        var settings = plots.Settings;
+        var interiors = settings.HomeInteriors.ToList();
+        if (!string.IsNullOrEmpty(current) && interiors.All(interior => interior.Key != current) && homes.FindInterior(current) is { } house)
+            interiors.Add(house);
+        return interiors.Select(interior => new ArchitectInteriorView(interior.Key, interior.Name, interior.Picture)).ToList();
     }
 
     // The plots of the architect's area within reach, the nearest first.
@@ -1199,6 +1224,52 @@ internal sealed partial class Architects(
                 (int)MathF.Round(DistanceTo(plot, position) / CentimetresPerMetre)))
             .ToList();
     }
+
+    // The owner (or the staff on duty) chooses the plot's home: made the first time, its interior changed while it is empty.
+    private void OnHomeChosen(PlayerId id, string key)
+    {
+        if (!TryFindBuilding(id, out var player, out var plot))
+            return;
+
+        if (plot.IsHome || (!access.IsOwner(player, plot) && !access.IsStaff(player)))
+        {
+            Answer(player, BuildingText.HomeNotOwner, done: false);
+            return;
+        }
+
+        if (homes.FindInterior(key) is not { } interior)
+        {
+            Answer(player, BuildingText.HomeUnknown, done: false);
+            return;
+        }
+
+        var area = interior.ListAreas()[0];
+        var home = plots.FindHomeOf(plot.Id);
+        if (home is not null && plots.CountOn(home.Id) > 0)
+        {
+            Answer(player, BuildingText.HomeNotEmpty, done: false);
+            return;
+        }
+
+        fire.Run(HomeJob, async () =>
+        {
+            var chosen = home is null
+                ? await plots.AddHomeAsync(plot, interior.Key, area, interior.Arrival.Z, player.Ref)
+                : await plots.SetInteriorAsync(home, interior.Key, area, interior.Arrival.Z);
+            if (chosen is null)
+            {
+                Answer(player, BuildingText.HomeNotEmpty, done: false);
+                return;
+            }
+
+            homes.ForgetDimension(chosen.Id);
+            audit.Log(HomeAction, player.Ref, null, new HomeDetails(plot.Id, chosen.Id, interior.Key));
+            Answer(player, BuildingText.HomeChosen(plot.Id, interior.Name), done: true);
+            SendState(player);
+        });
+    }
+
+    private sealed record HomeDetails(long Plot, long Home, string Interior);
 
     private sealed record BreakDetails(long Piece, long Plot, string Key, int Parts);
 
