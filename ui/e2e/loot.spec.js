@@ -8,7 +8,8 @@ async function expectFits(page) {
   expect(scrolls, "the card fits on the screen").toBe(false);
 }
 
-test("a goodie box's card names the prize and closes with Esc", async ({ page }, testInfo) => {
+test("a goodie box's card names the prize over the game, takes no input and goes by itself", async ({ page }, testInfo) => {
+  await page.clock.install();
   await page.goto("/loot/index.html");
   const card = page.getByRole("region", { name: t("title.GoodieBox") });
   await expect(card).toBeVisible();
@@ -16,13 +17,16 @@ test("a goodie box's card names the prize and closes with Esc", async ({ page },
   await expect(prizes).toHaveCount(1);
   await expect(prizes.first()).toContainText("Lockpick");
   await expect(prizes.first()).toContainText(t("rarity.Common"));
-  await expect(page.getByRole("button", { name: t("close") })).toBeFocused();
+  await expect(page.getByRole("button")).toHaveCount(0);
+  expect(await page.locator(".loot").evaluate((element) => getComputedStyle(element).pointerEvents)).toBe("none");
   await expectFits(page);
   await screenshot(page, testInfo, "loot-box");
 
   await page.keyboard.press("Escape");
+  await expect(card).toBeVisible();
+  await page.clock.runFor(11_000);
   await expect(card).toHaveCount(0);
-  expect(await readSent(page, "LootClose")).toEqual([[]]);
+  expect(await readSent(page, "LootClose")).toEqual([]);
 });
 
 test("a stack of boxes lists every prize, the legendary first, and still fits", async ({ page }, testInfo) => {
@@ -49,7 +53,4 @@ test("a delve chest's share and a custom item's plain mark both read", async ({ 
   await page.goto("/loot/index.html#custom");
   await expect(page.locator(".loot__icon--plain")).toBeVisible();
   await screenshot(page, testInfo, "loot-custom");
-
-  await page.getByRole("button", { name: t("close") }).click();
-  expect(await readSent(page, "LootClose")).toEqual([[]]);
 });

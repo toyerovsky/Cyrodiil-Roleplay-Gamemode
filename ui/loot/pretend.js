@@ -35,6 +35,5 @@ export function pretendGame(readym) {
   const card = CARDS[location.hash.slice(1)] ?? CARDS[""];
   readym.onSend((message) => {
     if (message === "LootReady") setTimeout(() => readym.emit("State", JSON.stringify(card)), ANSWER_MS);
-    if (message === "LootClose") setTimeout(() => readym.emit("Closed"), 0);
   });
 }

@@ -1,5 +1,4 @@
-import { flushPromises } from "@vue/test-utils";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../loot/App.vue";
 import { createBridge } from "../loot/bridge.js";
 import { mountPage } from "./readym.js";
@@ -11,7 +10,15 @@ describe("the loot card", () => {
   let game;
   let page;
 
-  beforeEach(async () => ({ game, page } = await mountPage(App, createBridge)));
+  // As long as the page shows a card before it fades.
+  const SHOWN_MS = 10_000;
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    ({ game, page } = await mountPage(App, createBridge));
+  });
+
+  afterEach(() => vi.useRealTimers());
 
   const rows = () => page.findAll("[data-prize]");
 
@@ -29,7 +36,7 @@ describe("the loot card", () => {
     expect(rows()[0].find(".loot__count").text()).toBe("6");
     expect(rows()[0].find(".loot__rarity").text()).toBe("Common");
     expect(rows()[0].find(".loot__icon--ware").exists()).toBe(true);
-    expect(document.activeElement).toBe(page.find('[data-action="close"]').element);
+    expect(page.find('[data-action="close"]').exists()).toBe(false);
   });
 
   it("titles a delve chest's share, keeps the server's order and marks the first as the best", async () => {
@@ -53,14 +60,30 @@ describe("the loot card", () => {
     expect(rows()[0].find(".loot__rarity").text()).toBe("Uncommon");
   });
 
-  it("closes on Esc and tells the game, and a new card replaces the one shown", async () => {
+  it("goes by itself after a while, a new card replacing the one shown and starting its time again", async () => {
     await game.emit("State", state("GoodieBox", [prize("Lockpick", "Lockpick", 6, "Common")]));
+    await vi.advanceTimersByTimeAsync(SHOWN_MS - 1000);
     await game.emit("State", state("GoodieBox", [prize("Torch02", "Torch", 1, "Common")]));
     expect(rows().map((row) => row.attributes("data-prize"))).toEqual(["Torch02"]);
 
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    await flushPromises();
-    expect(game.readSent("LootClose")).toEqual([[]]);
-    expect(page.find(".loot").exists()).toBe(false);
+    await vi.advanceTimersByTimeAsync(SHOWN_MS - 1);
+    expect(rows()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(page.find(".loot__panel").exists()).toBe(false);
+    expect(game.sent).toEqual([["LootReady"]]);
+  });
+
+  it("goes at once when the game says the player moved", async () => {
+    await game.emit("State", state("GoodieBox", [prize("Lockpick", "Lockpick", 6, "Common")]));
+    await game.emit("Faded");
+    expect(page.find(".loot__panel").exists()).toBe(false);
+  });
+
+  it("takes no keys: Esc leaves the card to the game", async () => {
+    await game.emit("State", state("GoodieBox", [prize("Lockpick", "Lockpick", 6, "Common")]));
+    const escape = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    window.dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBe(false);
+    expect(rows()).toHaveLength(1);
   });
 });

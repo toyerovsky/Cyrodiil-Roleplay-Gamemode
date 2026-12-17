@@ -26,7 +26,10 @@ what they got. Nothing reaches the ground, so nobody else can open a player's bo
   | Legendary | a great golden ring and a white-blue beam into the sky for 3 s, the fanfare, and a line to the whole server: "*Name* found something legendary: *item*!", the name as each reader knows the opener |
 
 - **The card.** The opener gets a card of the prizes: their icons, counts and rarities, the rarest first and glowing,
-  one line an item and rarity. Esc or Close shuts it.
+  one line an item and rarity, at the right of the screen for 10 s, then it fades, or as soon as the player moves
+  (1.5 s after it came, so one walking as it comes still sees it); a new card replaces it. It is only to
+  be read: it takes no mouse or keys and darkens nothing, so the player plays on (`ui/loot`). A card that held the
+  input once left the player under the browser's cursor when the game never drew the page.
 
 ## 3. Ways in
 
@@ -36,7 +39,7 @@ what they got. Nothing reaches the ground, so nobody else can open a player's bo
 | A player's killing hit on an enemy | Maybe a box in the body's inventory | `Goodies/GoodieDrops.cs` |
 | What a box or a delve chest gives | Into the pack, the show, the card, the legendary line | `Goodies/LootRewards.cs` |
 | The show | The effects and the fanfare, on each client near | `Goodies/LootShows.cs` (client) |
-| The card | Shows only, sends nothing but its closing | `ui/loot`, `Goodies/LootOverlay.cs` (client) |
+| The card | Shows only, for 10 s, sends nothing; its page opens with the first card or as a delve run starts | `ui/loot`, `Goodies/LootOverlay.cs` (client) |
 | `goodies` in `server/config.json` | The box's name, value, weight, drop chance and table, checked at start | `GoodieSettings.cs` |
 
 ## 4. How it works

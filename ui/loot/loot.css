@@ -1,21 +1,33 @@
+/* Over the game while the player plays on: at the right, clear of the crosshair, nothing behind it darkened. */
 .loot {
   --rarity-common: #6f6a62;
   --rarity-uncommon: #3f7a3a;
   --rarity-rare: #2f5aa0;
   --rarity-legendary: #b07a1c;
   display: grid;
-  place-items: center;
+  justify-items: end;
+  align-items: center;
   height: 100%;
-  padding: 24px;
-  background: radial-gradient(ellipse at center, var(--backdrop-shade) 0%, var(--backdrop-edge) 100%);
+  padding: 24px 32px;
+  pointer-events: none;
 }
 
 .loot__panel.rp-panel {
   display: grid;
   gap: 10px;
-  width: min(560px, 100%);
+  width: min(500px, 100%);
   max-height: 100%;
   overflow-y: auto;
+}
+
+.loot-fade-enter-active,
+.loot-fade-leave-active {
+  transition: opacity var(--duration-fade);
+}
+
+.loot-fade-enter-from,
+.loot-fade-leave-to {
+  opacity: 0;
 }
 
 /* The spoils of the delve on the quest journal's framed paper: the frame keeps its size, the paper stretches. */
@@ -126,9 +138,4 @@
   text-align: right;
   text-transform: uppercase;
   color: var(--rarity);
-}
-
-.loot__footer {
-  display: flex;
-  justify-content: center;
 }
