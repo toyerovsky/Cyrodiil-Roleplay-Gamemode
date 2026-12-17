@@ -800,10 +800,10 @@ public static partial class RpContracts
     [ClientToServer]
     public static partial void ArchitectChooseHome(string interior);
 
-    // The player is held still where they came into a home, while its shell stands: the game lets them go at their first
-    // move key.
+    // The player is held still where they came into a home, at this spot (the character's position, in centimetres), while
+    // its shell stands: the game lets them go at their first move key.
     [ServerToClient]
-    public static partial void HomeHeld();
+    public static partial void HomeHeld(float x, float y, float z);
 
     [ClientToServer]
     public static partial void HomeLetGo();

@@ -200,13 +200,30 @@ internal sealed partial class Homes(
             return;
         }
 
-        var spot = back ?? OutsideSpot(outside, doorPieceId);
+        var spot = back is { } stood ? StepAway(stood, doorPieceId) : OutsideSpot(outside, doorPieceId);
         moves.Teleport(player.Id, outside.AreaId, spot.Position, spot.Yaw);
         var areas = FindInterior(home.Interior)?.ListAreas().ToHashSet() ?? [];
         var dimension = _dimensions.TryFind(home.Id, out var live) ? live.Dimension : DimensionId.Main;
         _trips.Put(characterId, new HomeTrip(home.Id, dimension, areas, HomeTripStage.Leaving, doorPieceId, clock.MonotonicMs, back));
         ForgetVisit(characterId);
         logger.LogInformation("[CyrodiilRP] {Player} comes out of home #{Home} at plot #{Plot}.", player.Ref, home.Id, outside.Id);
+    }
+
+    private HomeSpot StepAway(HomeSpot stood, long doorPieceId) =>
+        plots.TryFindObject(doorPieceId, out var door) ? HomeRules.StepAway(stood, door.Position) : Lifted(stood);
+
+    // Fell through the home after the hold let go (the shell stood late, or not under them): back onto the arrival spot,
+    // spared the landing.
+    private void CatchFall(OnlinePlayer player, long characterId, AreaId area, Vector3 position, long now)
+    {
+        if (_held.ContainsKey(characterId) || !_trips.TryFind(characterId, out var trip) || trip.Stage != HomeTripStage.Inside
+            || trip.Arrival is not { } arrival || !trip.Areas.Contains(area) || !HomeRules.HasFallen(position, arrival.Position))
+            return;
+
+        logger.LogWarning("[CyrodiilRP] {Player} fell through home #{Home} to {Position}: put back on its arrival spot {Arrival}.", player.Ref,
+            trip.HomeId, position, arrival.Position);
+        _trips.Put(characterId, trip with { SparedUntilMs = now + HomeRules.LandingGraceMs });
+        moves.Teleport(player.Id, area, arrival.Position, arrival.Yaw);
     }
 
     // The plot's door marker nearest the door, else its sign.
@@ -283,14 +300,19 @@ internal sealed partial class Homes(
         LetGo(now);
         foreach (var player in online.All)
         {
-            if (!player.IsLive || !player.IsPlaying || player.Character is not { } character || !proximity.TryLocate(player.Id, out var area, out _))
+            if (!player.IsLive || !player.IsPlaying || player.Character is not { } character || !proximity.TryLocate(player.Id, out var area, out var position))
                 continue;
 
             var current = dimensions.GetCurrentDimension(player.Id);
             if (_trips.TryFind(character.Id, out var trip))
+            {
                 Follow(player, character.Id, trip, area, current, now);
+                CatchFall(player, character.Id, area, position, now);
+            }
             else if (_visits.TryGetValue(character.Id, out var visited))
+            {
                 WakeUp(player, character.Id, visited, area);
+            }
 
         }
     }
@@ -306,13 +328,17 @@ internal sealed partial class Homes(
         if (!plots.TryFindPlot(homeId, out var home) || FindInterior(home.Interior) is not { } interior)
             return;
 
+        var arrival = ArrivalOf(home, interior, plots.TryFindObject(doorPieceId, out var door) ? door : null);
+        if (_trips.TryFind(characterId, out var trip))
+            _trips.Put(characterId, trip with { Arrival = arrival });
         if (interior.HoldSeconds > 0 && entities.TryLookup(player.Id, out Player held))
         {
-            var arrival = ArrivalOf(home, interior, plots.TryFindObject(doorPieceId, out var door) ? door : null);
+            logger.LogInformation("[CyrodiilRP] {Player} came into home #{Home} at {Position}, held at {Arrival}.", player.Ref, home.Id,
+                proximity.TryLocate(player.Id, out _, out var position) ? position : null, arrival.Position);
             moves.Teleport(player.Id, area, arrival.Position, arrival.Yaw);
             held.IsFrozen = true;
             _held[characterId] = now + interior.HoldSeconds * MillisecondsPerSecond;
-            rpc.SendHomeHeld(player.Id);
+            rpc.SendHomeHeld(player.Id, arrival.Position.X, arrival.Position.Y, arrival.Position.Z);
         }
 
         callbacks.Raise(ArrivedEvent, Arrived, player, home);
@@ -341,9 +367,27 @@ internal sealed partial class Homes(
 
     private void Release(OnlinePlayer player, long characterId)
     {
-        if (_held.Remove(characterId) && entities.TryLookup(player.Id, out Player held))
+        if (!_held.Remove(characterId))
+            return;
+
+        if (entities.TryLookup(player.Id, out Player held))
             held.IsFrozen = freezes.IsFrozen(player);
+        if (_trips.TryFind(characterId, out var trip))
+            _trips.Put(characterId, trip with { SparedUntilMs = clock.MonotonicMs + HomeRules.LandingGraceMs });
     }
+
+    // The server applies every change of health, so a harm refused here is not taken. Healing passes. On the way in or out,
+    // held, and a moment after either, a character takes none: the game may drop them before the shell stands.
+    [EventHandler(Stage.Validate)]
+    public void CheckHarm(in HealthChangedEvent change, EventContext context)
+    {
+        if (change.Amount < 0 && change.Victim.TryAs(out MainCharacter struck) && online.TryGet(struck.PlayerId, out var player)
+            && player.Character is { } character && Spares(character.Id))
+            context.Cancel();
+    }
+
+    private bool Spares(long characterId) =>
+        _trips.TryFind(characterId, out var trip) && HomeRules.Spares(trip, _held.ContainsKey(characterId), clock.MonotonicMs);
 
     // A house for sale is locked until bought, its doors too: inside a home they open, or nobody could leave by them. A door
     // its builders locked stays locked.
@@ -449,7 +493,7 @@ internal sealed partial class Homes(
         switch (trip.Stage)
         {
             case HomeTripStage.Entering when inside:
-                _trips.Put(characterId, trip with { Stage = HomeTripStage.Inside, SinceMs = now });
+                _trips.Put(characterId, trip with { Stage = HomeTripStage.Inside, SinceMs = now, SparedUntilMs = now + HomeRules.LandingGraceMs });
                 OnArrived(player, characterId, trip.HomeId, trip.DoorPieceId, area, now);
                 break;
             case HomeTripStage.Entering when now - trip.SinceMs > HomeRules.TripLastsMs:

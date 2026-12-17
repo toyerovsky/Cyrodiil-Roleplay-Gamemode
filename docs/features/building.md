@@ -261,7 +261,16 @@ they share it, their faction's ranks that hold Build. Everything placed stands f
   One comes in by the doorway on the side of the house the plot's door stands (a town house wide has one on its short
   side and one on its long side). They are placed the first time someone comes in, who is held
   still until their first move key (at most `shellHoldSeconds`, 30 s), as a game stands a solid mesh a moment after a
-  load. A building no door of the game stands on gets the shell named after it (AnvilLCHouse01: AnvilLCHouse01Interior);
+  load. The game freezes the character where it has them when the hold comes, which may be after a short fall through
+  the shell not standing yet, so the client (`HomeHold`) puts the frozen character back on the arrival spot the hold
+  names (`HomeHeld`) and logs each time it does. The position reads a move a few frames late, so after a correction it
+  waits for the reading to change (at most a second) before judging again, and makes at most five. The spot is 30 cm
+  over the marker (`HomeRules.ArrivalLift`). On the way in or out, while held, and 5 s after coming in or after the
+  hold lets go, the character takes no harm (`Homes.CheckHarm`), so a drop before the shell stands cannot kill. One
+  found 10 m or more under the arrival spot (and within 50 m of it across, so a reading from before the load does not
+  count) after the hold let go is put back on it, spared again (`Homes.CatchFall`, logged as a warning). Coming out
+  where they stood going in, a character is put 50 cm further from the door and 30 cm up, so the game does not push
+  them off the door. A building no door of the game stands on gets the shell named after it (AnvilLCHouse01: AnvilLCHouse01Interior);
   a plot whose houses have no shell gets HouseLower01's (`shellFallback`). While the home holds its own pieces alone and
   nobody is inside, it follows the houses and doors placed, moved or removed on the plot: its pieces go and the new
   shell's come on the next visit. A home chosen with Home, or one with anything else in it, stays.

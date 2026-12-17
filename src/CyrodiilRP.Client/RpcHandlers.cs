@@ -420,7 +420,7 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     public event Action<long, long[], string[], float[], long[]>? PiecesStood;
 
-    public event Action? HomeHeld;
+    public event Action<Vector3>? HomeHeld;
 
     public event Action<long[]>? PiecesGone;
 
@@ -446,7 +446,7 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     partial void OnPlotsHere(string signAsset, long[] plots, float[] numbers) => PlotsArrived?.Invoke(signAsset, plots, numbers);
 
-    partial void OnHomeHeld() => HomeHeld?.Invoke();
+    partial void OnHomeHeld(float x, float y, float z) => HomeHeld?.Invoke(new Vector3(x, y, z));
 
     partial void OnPiecesStood(long plot, long[] pieces, string[] assets, float[] numbers, long[] references) =>
         PiecesStood?.Invoke(plot, pieces, assets, numbers, references);
