@@ -90,6 +90,20 @@ public sealed class PlotBookTests(PostgresFixture pg) : IClassFixture<PostgresFi
     }
 
     [Fact]
+    public async Task A_game_object_made_again_is_read_back_under_its_new_ref_id_and_a_gone_piece_says_so()
+    {
+        var plot = await AddPlotAsync();
+        var piece = await AddPieceAsync(plot, "fence.post");
+
+        Assert.True(await pg.RunAsync(db => PlotBook.SetObjectRefAsync(db, piece, 0xFF000456, default)));
+        var made = Assert.Single(await pg.RunAsync(db => PlotBook.LoadObjectsAsync(db, default)), o => o.Id == piece);
+        Assert.Equal(0xFF000456, made.RefId);
+
+        Assert.True(await pg.RunAsync(db => PlotBook.RemoveObjectAsync(db, piece, default)));
+        Assert.False(await pg.RunAsync(db => PlotBook.SetObjectRefAsync(db, piece, 0xFF000457, default)));
+    }
+
+    [Fact]
     public async Task A_moved_piece_is_read_back_where_it_was_moved()
     {
         var plot = await AddPlotAsync();

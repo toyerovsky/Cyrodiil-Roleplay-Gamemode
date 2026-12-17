@@ -112,6 +112,9 @@ public static class PlotBook
             .ExecuteUpdateAsync(set => set.SetProperty(o => o.X, move.X).SetProperty(o => o.Y, move.Y).SetProperty(o => o.Z, move.Z)
                 .SetProperty(o => o.Pitch, move.Pitch).SetProperty(o => o.Yaw, move.Yaw).SetProperty(o => o.Roll, move.Roll), ct) > 0;
 
+    public static async Task<bool> SetObjectRefAsync(CyrodiilContext db, long objectId, uint refId, CancellationToken ct) =>
+        await db.PlotObjects.Where(o => o.Id == objectId).ExecuteUpdateAsync(set => set.SetProperty(o => o.RefId, (long?)refId), ct) > 0;
+
     // The piece goes and its parts come in one transaction: false, and nothing written, when it was gone already. The parts
     // get their ids.
     public static async Task<bool> ReplaceObjectAsync(CyrodiilContext db, long objectId, IReadOnlyList<PlotObject> parts, CancellationToken ct)

@@ -257,6 +257,8 @@ internal sealed partial class BuildingReferences(
         return false;
     }
 
+    public bool Exists(uint refId) => TryFindEntity(refId, out _);
+
     // A ref id the server made is its alone, so it is looked for in the main world and every home live.
     private bool TryFindEntity(uint refId, out EntityHandle entity)
     {

@@ -28,6 +28,8 @@ internal sealed partial class Plots(
     private const string RemovePlotJob = "plots.remove_plot";
     private const string AddObjectJob = "plots.add_object";
     private const string MoveObjectJob = "plots.move_object";
+    private const string SaleJob = "plots.sale";
+    private const string SetRefJob = "plots.set_ref";
     private const string RemoveObjectJob = "plots.remove_object";
     private const string MoveObjectsJob = "plots.move_objects";
     private const string SetCollisionJob = "plots.set_collision";
@@ -432,6 +434,19 @@ internal sealed partial class Plots(
 
     private static PlotObjectMove ToMoveRow(long id, Vector3 position, Vector3 rotation) =>
         new(id, position.X, position.Y, position.Z, rotation.X, rotation.Y, rotation.Z);
+
+    // The game's object of a piece made again under a new ref id. Null when the piece is gone.
+    public async Task<PlotObjectRecord?> SetObjectRefAsync(PlotRecord plot, PlotObjectRecord piece, uint refId)
+    {
+        var set = await persistence.Writer.EnqueueAsync(SetRefJob, (db, ct) => PlotBook.SetObjectRefAsync(db, piece.Id, refId, ct));
+        if (!set || !_objects.TryFind(piece.Id, out var current))
+            return null;
+
+        var made = current with { RefId = refId };
+        _objects.Put(made);
+        callbacks.Raise(PiecesChangedEvent, PiecesChanged, new PiecesChange(plot, [made], []));
+        return made;
+    }
 
     // False when it was gone already.
     public async Task<bool> RemoveObjectAsync(PlotRecord plot, PlotObjectRecord piece)

@@ -435,7 +435,7 @@ Both commands are an administrator's. Reading a sign is everyone's.
   mesh, carried over by that mesh's place (closer than 1.2 m is one doorway), each with where the town's door into it
   stands on the building along the building's own axes (`HouseShellDoorSettings`), which `HomeInteriorRules.WayFor`
   matches to the plot's door. `ShellInteriors` makes a shell a home's interior (`shell-<building>`), `HomeStarts`
-  places its pieces on the first arrival once the server knows the cell (tried every 0.5 s for 30 s), `Homes.OnArrived`
+  places its pieces on the first arrival once the server knows the cell (tried every 0.5 s for 30 s), and on a later arrival makes again any of the home's game objects (doors, containers, furniture) whose ref is gone, as after a lost save, 3 s after the player comes in (`HomeStarts.TryRemake`, the new ref id kept with `Plots.SetObjectRefAsync`, the old one taken away as a stray if it ever shows), `Homes.OnArrived`
   holds (`Player.IsFrozen`, a staff freeze outlasting it; the client's `HomeHold` asks to be let go at the first move
   key),
   and `HomeInteriorPicker` keeps an untouched shell home (its pieces all `HomeStartRefs`) on the house nearest the door
