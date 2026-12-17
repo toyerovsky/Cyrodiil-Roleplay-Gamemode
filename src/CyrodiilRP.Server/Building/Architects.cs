@@ -137,6 +137,12 @@ internal sealed partial class Architects(
         if (!TryFindBuilding(id, out var player, out var plot))
             return;
 
+        if (key == PlotSigns.Key)
+        {
+            Answer(player, BuildingText.SignStays, done: false);
+            return;
+        }
+
         if (!ArchitectRules.TryReadPlacement(spot, out var position, out var rotation))
         {
             logger.LogWarning("[CyrodiilRP] {Player} sent a spot of {Count} numbers to place '{Piece}'.", player.Ref, spot.Length, key);
@@ -212,6 +218,15 @@ internal sealed partial class Architects(
             return;
         }
 
+        if (IsSign(pieceId))
+        {
+            if (-pieceId == plot.Id)
+                MoveSign(player, plot, position, rotation.Y);
+            else
+                Answer(player, BuildingText.Gone, done: false);
+            return;
+        }
+
         if (!TryFindOnPlot(pieceId, plot, out var placed, out var piece))
         {
             Answer(player, BuildingText.Gone, done: false);
@@ -259,6 +274,12 @@ internal sealed partial class Architects(
         if (!TryFindBuilding(id, out var player, out var plot))
             return;
 
+        if (IsSign(pieceId))
+        {
+            Answer(player, BuildingText.SignStays, done: false);
+            return;
+        }
+
         if (!TryFindOnPlot(pieceId, plot, out var placed, out var piece))
         {
             Answer(player, BuildingText.Gone, done: false);
@@ -305,6 +326,12 @@ internal sealed partial class Architects(
     {
         if (!TryFindBuilding(id, out var player, out var plot))
             return;
+
+        if (pieceIds.Any(IsSign))
+        {
+            Answer(player, BuildingText.SignStays, done: false);
+            return;
+        }
 
         if (!ArchitectRules.TryReadGroup(pieceIds, spots, out var targets))
         {
@@ -367,6 +394,12 @@ internal sealed partial class Architects(
         if (!TryFindBuilding(id, out var player, out var plot))
             return;
 
+        if (pieceIds.Any(IsSign))
+        {
+            Answer(player, BuildingText.SignStays, done: false);
+            return;
+        }
+
         if (!ArchitectRules.IsGroup(pieceIds))
         {
             logger.LogWarning("[CyrodiilRP] {Player} sent {Pieces} pieces to remove together, none or too many or one twice.", player.Ref, pieceIds.Length);
@@ -427,6 +460,12 @@ internal sealed partial class Architects(
         if (!TryFindBuilding(id, out var player, out var plot))
             return;
 
+        if (pieceIds.Any(IsSign))
+        {
+            Answer(player, BuildingText.SignStays, done: false);
+            return;
+        }
+
         if (!ArchitectRules.IsGroup(pieceIds))
         {
             logger.LogWarning("[CyrodiilRP] {Player} sent {Pieces} pieces to change the collision of, none or too many or one twice.", player.Ref, pieceIds.Length);
@@ -481,6 +520,10 @@ internal sealed partial class Architects(
             logger.LogWarning("[CyrodiilRP] Player {Player} measured '{Piece}' outside architect mode.", id.RawValue, key);
             return;
         }
+
+        // The sign's box is not kept: it stands where it is moved to, at the plot's edge
+        if (key == PlotSigns.Key)
+            return;
 
         if (!ArchitectRules.TryReadBounds(bounds, out var min, out var max) || !plots.Pieces.Measure(key, min, max))
             logger.LogWarning("[CyrodiilRP] {Player} sent a box of {Count} numbers for '{Piece}', which is no piece's box.", player.Ref, bounds.Length, key);
@@ -571,6 +614,12 @@ internal sealed partial class Architects(
     {
         if (!TryFindBuilding(id, out var player, out var plot))
             return;
+
+        if (IsSign(taken.Piece))
+        {
+            Answer(player, BuildingText.SignStays, done: false);
+            return;
+        }
 
         if (!TryFindOnPlot(taken.Piece, plot, out var placed, out var whole))
         {
@@ -898,16 +947,25 @@ internal sealed partial class Architects(
         if (!TryFindBuilding(id, out var player, out var plot))
             return;
 
-        if (!access.IsStaff(player))
-        {
-            Answer(player, BuildingText.NotYours, done: false);
-            return;
-        }
-
         if (!ArchitectRules.TryReadSpot(spot, out var sign, out var yaw))
         {
             logger.LogWarning("[CyrodiilRP] {Player} sent a sign of {Count} numbers for plot #{Plot}.", player.Ref, spot.Length, plot.Id);
             Answer(player, BuildingText.Malformed, done: false);
+            return;
+        }
+
+        MoveSign(player, plot, sign, yaw);
+    }
+
+    // The client carries a plot's sign as the piece of the plot's id, negated: no piece has an id below 1.
+    private static bool IsSign(long pieceId) => pieceId < 0;
+
+    // Anyone who builds on the plot moves its sign, within reach of its edge. A home has none. It is one a plot, and stays.
+    private void MoveSign(OnlinePlayer player, PlotRecord plot, Vector3 sign, float yaw)
+    {
+        if (plot.IsHome)
+        {
+            Answer(player, BuildingText.Gone, done: false);
             return;
         }
 

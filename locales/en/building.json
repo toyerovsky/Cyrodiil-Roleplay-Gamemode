@@ -144,5 +144,6 @@
   },
   "building.sale_sold": "Plot #{id} was sold for {price} gold, now in your bank account.",
   "building.offered_for_sale": "Plot #{id} is for sale for {price} gold. Its sign stands until it sells or you take it off.",
-  "building.offer_withdrawn": "Plot #{id} is off sale. Its sign is gone."
+  "building.offer_withdrawn": "Plot #{id} is off sale. Its sign is gone.",
+  "building.sign_stays": "The plot's sign stays: it can be moved alone, never removed, copied or taken with other pieces."
 }

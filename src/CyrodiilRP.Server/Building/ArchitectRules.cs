@@ -180,11 +180,5 @@ internal static class ArchitectRules
     }
 
     // A sign stands at the plot's edge, near the height of its ground.
-    public static bool SignFits(PlotBox box, Vector3 sign)
-    {
-        var nearestX = Math.Clamp(sign.X, box.MinX, box.MaxX);
-        var nearestY = Math.Clamp(sign.Y, box.MinY, box.MaxY);
-        var fromEdge = new Vector2(sign.X - nearestX, sign.Y - nearestY).Length();
-        return fromEdge <= BuildingRules.SignReach && MathF.Abs(sign.Z - box.GroundZ) <= BuildingRules.GroundReach;
-    }
+    public static bool SignFits(PlotBox box, Vector3 sign) => PlotSigns.Fits(box, sign);
 }

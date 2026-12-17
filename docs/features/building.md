@@ -207,7 +207,11 @@ finished at once, paid for in building materials (planks, stone bricks, iron ore
 - **The page closes** when the player walks more than 5 m off, the plot goes, or the player leaves the world. It follows
   the purse and the plot while open: a plot bought by someone else meanwhile shows as taken.
 - **The sign stands** while nobody owns the plot (for sale or kept off it by the staff), and on an owned plot only while
-  its owner offers it. An owned plot not offered has no sign, and H finds nothing there.
+  its owner offers it. An owned plot not offered has no sign, and H finds nothing there. In architect mode on the plot
+  its sign always stands, and anyone who builds there picks it and moves or turns it as a piece, within 5 m of the
+  plot's edge (inside it or out). It is one a plot: it is never removed, copied, taken apart or moved with other pieces
+  ("The plot's sign stays"). The client carries it as the piece of the plot's id negated (`BuildingProps.SignIdOf`),
+  under the catalogue key `plot.sign`; the server's `Architects.MoveSign` moves it.
 - **Selling one's plot**: Owner in architect mode, Sale: a price in gold (1 to 10,000,000) and Put up for sale, or Take
   off sale. The sign comes back at the plot at once for everyone near. A buyer pays at the sign as for any plot; the
   gold goes into the seller's bank account, online or not, with a line in their chat if they are on. The buyer takes the

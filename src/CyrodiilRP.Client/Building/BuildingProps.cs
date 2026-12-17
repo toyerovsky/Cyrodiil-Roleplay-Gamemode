@@ -54,6 +54,8 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
     // The asset the plots' signs stand as, null until the server sent the plots here.
     public string? SignAsset { get; private set; }
 
+    private long _buildingOn;
+
     // The highest id of the pieces here, so a piece placed after it is told from one that stood there already.
     public long HighestPieceId => _pieces.Count == 0 ? 0 : _pieces.Keys.Max();
 
@@ -186,8 +188,8 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
             _pieces[id] = Stand(piece);
     }
 
-    // Handle: the sign standing, null for a home, which has none.
-    private sealed record StandingPlot(PlotBox Box, Prop Sign, LocalPropHandle? Handle, PlotRole Role)
+    // Sign: where its sale sign stands, as a piece of its own (SignIdOf) while it is shown.
+    private sealed record StandingPlot(PlotBox Box, Prop Sign, PlotRole Role)
     {
         public bool IsHome => Role == PlotRole.Home;
     }
@@ -249,10 +251,50 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
         });
     }
 
-    private void RemoveSign(StandingPlot plot)
+    // A plot's sign is picked and carried in architect mode as a piece whose id is the plot's, negated: a piece's id is
+    // always above 0. The server moves the sign for it, and refuses to remove it or take it with others.
+    public static long SignIdOf(long plotId) => -plotId;
+
+    public static bool IsSign(long pieceId) => pieceId < 0;
+
+    // The plot architect mode builds on, 0 for none: its sign stands while building there even when the plot is not for sale.
+    public void BuildOn(long plotId)
     {
-        if (plot.Handle is { } sign)
-            props.Remove(sign);
+        if (_buildingOn == plotId)
+            return;
+
+        _buildingOn = plotId;
+        var changed = StandSigns();
+        if (changed.Count > 0)
+            Changed?.Invoke(changed);
+    }
+
+    // Each plot outside with its sign shown stands it, one not shown takes it down; a sign moved is stood again.
+    private List<long> StandSigns()
+    {
+        var changed = new List<long>();
+        foreach (var (plotId, plot) in _plots)
+        {
+            var id = SignIdOf(plotId);
+            var shown = plot.Role == PlotRole.Outside || (plot.Role == PlotRole.OutsideNoSign && plotId == _buildingOn);
+            var standing = _pieces.GetValueOrDefault(id);
+            if (shown && standing is not null && standing.Prop == plot.Sign)
+                continue;
+            if (!shown && standing is null)
+                continue;
+
+            if (standing is not null)
+            {
+                TakeDown(standing);
+                _pieces.Remove(id);
+            }
+
+            if (shown)
+                _pieces[id] = Stand(new StandingPiece(plotId, plot.Sign, null, 0, Collides: true, null, null, PieceRole.Plain));
+            changed.Add(id);
+        }
+
+        return changed;
     }
 
     // A door marker only while architect mode is open. A home's shell is never picked by architect mode, which picks through it.
@@ -321,9 +363,6 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
         rpc.PlotsArrived -= OnPlotsArrived;
         rpc.PiecesStood -= OnPiecesStood;
         rpc.PiecesGone -= OnPiecesGone;
-        foreach (var plot in _plots.Values)
-            RemoveSign(plot);
-
         foreach (var piece in _pieces.Values)
             TakeDown(piece);
 
@@ -356,23 +395,12 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
             var at = index * NumbersPerPlot;
             var box = new PlotBox((int)numbers[at], (int)numbers[at + 1], (int)numbers[at + 2], (int)numbers[at + 3], numbers[at + 4], numbers[at + 5]);
             var sign = new Prop(signAsset, new Vector3(numbers[at + 6], numbers[at + 7], numbers[at + 8]), new Vector3(0f, numbers[at + 9], 0f), 1f);
-            wanted[ids[index]] = new StandingPlot(box, sign, null, PlotRoleOf(numbers[at + 10]));
+            wanted[ids[index]] = new StandingPlot(box, sign, PlotRoleOf(numbers[at + 10]));
         }
 
-        foreach (var (id, plot) in _plots.ToList())
-        {
-            if (wanted.TryGetValue(id, out var still) && still.Sign == plot.Sign && still.Role == plot.Role)
-            {
-                _plots[id] = plot with { Box = still.Box };
-                continue;
-            }
-
-            RemoveSign(plot);
-            _plots.Remove(id);
-        }
-
-        foreach (var (id, plot) in wanted.Where(pair => !_plots.ContainsKey(pair.Key)))
-            _plots[id] = plot.Role == PlotRole.Outside ? plot with { Handle = props.Place(plot.Sign, collides: true) } : plot;
+        _plots.Clear();
+        foreach (var (id, plot) in wanted)
+            _plots[id] = plot;
 
         var gone = _pieces.Where(pair => !wanted.ContainsKey(pair.Value.PlotId)).Select(pair => pair.Key).ToList();
         foreach (var id in gone)
@@ -381,8 +409,9 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
             _pieces.Remove(id);
         }
 
-        if (gone.Count > 0)
-            Changed?.Invoke(gone);
+        var changed = gone.Concat(StandSigns()).Distinct().ToList();
+        if (changed.Count > 0)
+            Changed?.Invoke(changed);
     }
 
     private void OnPiecesStood(long plot, long[] ids, string[] assets, float[] numbers, long[] references)

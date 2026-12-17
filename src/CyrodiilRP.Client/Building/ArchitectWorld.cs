@@ -242,6 +242,7 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
         _plotId = plotId;
         _tool = tool;
         _marking = tool == ArchitectTool.Mark;
+        building.BuildOn(tool == ArchitectTool.Build ? plotId : 0);
         DrawPlot();
     }
 
@@ -255,6 +256,7 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
         _plotId = 0;
         _tool = ArchitectTool.Choose;
         _marking = false;
+        building.BuildOn(0);
     }
 
     // Again after the server's plots came, so a plot whose size changed is drawn as it is. Choosing, every plot around.
@@ -277,6 +279,9 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
             case ArchitectTool.Build:
                 if (!building.IsHome(_plotId) && building.TryFindPlot(_plotId, out var box))
                     DrawPlotShape(box, _plotShape, PlotSideOpacity);
+                // The plot's sign is picked and moved as a piece of its own (BuildingProps.SignIdOf)
+                if (building.SignAsset is { } signAsset && !_catalogue.ContainsKey(PlotSigns.Key))
+                    _catalogue[PlotSigns.Key] = new CataloguePiece(PlotSigns.Key, signAsset, 1f, null);
                 return;
             default:
                 throw new ArgumentOutOfRangeException(nameof(_tool), _tool, "Not an architect tool.");
@@ -1629,6 +1634,9 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
         // A home is built on anywhere inside: the server keeps a piece within the cells loaded
         if (building.IsHome(_plotId))
             return GhostFit.Fits;
+
+        if (piece.Key == PlotSigns.Key)
+            return PlotSigns.Fits(box, position) ? GhostFit.Fits : GhostFit.Outside;
 
         var fit = piece.Bounds is { } bounds
             ? box.Judge(bounds.Min, bounds.Max, position, yaw)
