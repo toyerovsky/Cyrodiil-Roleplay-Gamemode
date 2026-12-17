@@ -7,7 +7,6 @@ using CyrodiilRP.Server.Players;
 using CyrodiilRP.Server.Zones;
 using Microsoft.Extensions.Logging;
 using OblivionMP.SDK.Common.Archetypes;
-using OblivionMP.SDK.Common.Archetypes.Mixins;
 using OblivionMP.SDK.Common.Events;
 using OblivionMP.SDK.Serverside.Archetypes;
 using ReadyM.Api.Idents;
