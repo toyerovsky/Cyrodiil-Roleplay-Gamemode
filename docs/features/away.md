@@ -40,5 +40,7 @@ silent character is not refusing to talk, and a screen over the player's own gam
   every second while the screen is up, so the screen goes at the first touch.
 - **The screen** gets `AwayWarning` (seconds left), `AwayMarked` (seconds since the last sign) and `AwayEnded`. The page
   counts the seconds on by itself. Its layer is over the chat's log and under every window (`WebPages.AwayLayer`), so a
-  window the player opened covers it. The client shows it again after each load, as the game rebuilds its overlay.
+  window the player opened covers it. The client shows it again after each load, as the game rebuilds its overlay. A game
+  that reconnects to the server (a timeout) keeps running with the screen it showed, while the server starts the player
+  afresh, so the server sends `AwayEnded` as the player's account loads on every connection.
 - The mark is the name's prefix (`Nameplate.AwayMark`), drawn grey by `Nameplates`.
