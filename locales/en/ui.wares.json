@@ -89,5 +89,8 @@
   "ui.wares.WeapIronLongsword": "Iron Longsword",
   "ui.wares.WeapIronMace": "Iron Mace",
   "ui.wares.WeapIronShortsword": "Iron Shortsword",
-  "ui.wares.WeapIronWarAxe": "Iron War Axe"
+  "ui.wares.WeapIronWarAxe": "Iron War Axe",
+  "ui.wares.Plank": "Plank",
+  "ui.wares.StoneWallStone01": "Stone Brick",
+  "ui.wares.DL9Gem0IronNugget": "Iron Ore"
 }

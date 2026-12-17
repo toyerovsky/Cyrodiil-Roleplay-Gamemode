@@ -2,11 +2,15 @@
   "prices": {
     "Torch02": 3,
     "FishingRod": 25,
-    "Water": 2
+    "Water": 2,
+    "Plank": 3,
+    "StoneWallStone01": 3,
+    "DL9Gem0IronNugget": 8
   },
   "custom": {
     "FishingRod": { "item": "fishing.rod", "name": "Fishing Rod", "icon": "Oar01", "weight": 3 },
-    "Water": { "item": "hunger.water", "name": "Water", "icon": "PotionRestoreFatigueW", "weight": 0.5 }
+    "Water": { "item": "hunger.water", "name": "Water", "icon": "PotionRestoreFatigueW", "weight": 0.5 },
+    "Plank": { "item": "jobs.firewood", "name": "Plank", "icon": "GnarlBark", "weight": 2 }
   },
   "shops": {
     "general": {
@@ -31,6 +35,10 @@
         "Book1CheapBriefHistoryoftheEmpirev1", "Book1CheapBriefHistoryoftheEmpirev2", "Book1CheapBriefHistoryoftheEmpirev3",
         "Book1CheapBriefHistoryoftheEmpirev4"
       ]
+    },
+    "builder": {
+      "materials": ["Plank", "StoneWallStone01", "DL9Gem0IronNugget"],
+      "tools": ["Torch02", "RepairHammer"]
     }
   }
 }

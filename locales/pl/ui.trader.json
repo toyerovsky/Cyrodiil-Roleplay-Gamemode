@@ -23,5 +23,6 @@
   "ui.trader.too_poor": "Za mało złota",
   "ui.trader.bought": "Kupiono: {name} × {count}.",
   "ui.trader.hint": "Strzałki wybierają towar, + i - ustawiają ilość, Enter kupuje, Esc wychodzi.",
-  "ui.trader.close": "Wyjdź"
+  "ui.trader.close": "Wyjdź",
+  "ui.trader.category.materials": "Materiały budowlane"
 }

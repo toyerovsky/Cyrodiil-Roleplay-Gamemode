@@ -23,5 +23,6 @@
   "ui.trader.too_poor": "Not enough gold",
   "ui.trader.bought": "Bought {name} × {count}.",
   "ui.trader.hint": "Arrows pick a ware, + and - set how many, Enter buys, Esc leaves.",
-  "ui.trader.close": "Leave"
+  "ui.trader.close": "Leave",
+  "ui.trader.category.materials": "Building materials"
 }

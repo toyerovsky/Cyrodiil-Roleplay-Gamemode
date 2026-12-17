@@ -120,20 +120,20 @@ public sealed class DocksTests : IDisposable
     private static float ChopGeometryDistance(Vector3 one, Vector3 other) => new Vector2(one.X - other.X, one.Y - other.Y).Length();
 
     [Fact]
-    public void The_lumber_camp_leader_sells_the_axe_and_buys_firewood()
+    public void The_lumber_camp_leader_sells_the_axe_and_buys_planks()
     {
         var leader = _config.Docks.Foremen.Single(role => role.Name == "Lumber Camp Leader");
 
-        var offers = ForemanDeals.OffersFor(leader, new Dictionary<string, int> { ["Firewood"] = 12 });
+        var offers = ForemanDeals.OffersFor(leader, new Dictionary<string, int> { ["Plank"] = 12 });
 
         var axe = Assert.Single(offers, offer => offer.Kind == ForemanOfferKind.Buy);
         Assert.Equal(ForemanDeals.BuyPrefix + "0", axe.Id);
         Assert.Equal("Lumber Axe", axe.Name);
         Assert.Equal(50, axe.Price);
         Assert.Equal("WeapIronWarAxe", axe.Icon);
-        var firewood = Assert.Single(offers, offer => offer.Kind == ForemanOfferKind.Sell);
-        Assert.Equal(ForemanDeals.SellPrefix + "Firewood", firewood.Id);
-        Assert.Equal(12, firewood.Carried);
+        var plank = Assert.Single(offers, offer => offer.Kind == ForemanOfferKind.Sell);
+        Assert.Equal(ForemanDeals.SellPrefix + "Plank", plank.Id);
+        Assert.Equal(12, plank.Carried);
     }
 
     [Fact]

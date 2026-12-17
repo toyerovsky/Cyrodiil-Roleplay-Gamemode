@@ -110,15 +110,15 @@ public sealed class WoodcuttingConfig : IHitRules
     // the best of it. Item is a form id, or "custom:" and the Key of one of Items.
     public List<TreeDrop> Drops { get; set; } =
     [
-        new() { Item = "custom:jobs.firewood", Name = "Firewood", Value = 1, Base = 3f, ScaleExponent = 2f, ScalesWithWood = true, Min = 1, Max = 20 },
+        new() { Item = "custom:jobs.firewood", Name = "Plank", Value = 1, Base = 3f, ScaleExponent = 2f, ScalesWithWood = true, Min = 1, Max = 20 },
     ];
 
-    // The items woodcutting makes, which the game has none of. Firewood is a Stone Brick (a plain misc item) shown as
-    // a wooden plank (Wood01), with Gnarl Bark's icon.
+    // The items woodcutting makes, which the game has none of. A plank (jobs.firewood, the key it had as firewood) is a
+    // Stone Brick (a plain misc item) shown as a wooden plank (Wood01), with Gnarl Bark's icon.
     // A Lumber Axe is an Iron Battle Axe that does next to no harm in a fight.
     public List<JobItem> Items { get; set; } =
     [
-        new() { Key = "jobs.firewood", Base = "0x00025946", Name = "Firewood", Value = 1, Weight = 2f, Mesh = "/Game/Forms/worldobjects/static/Wood01.Wood01", Icon = "0x00044E5E" },
+        new() { Key = "jobs.firewood", Base = "0x00025946", Name = "Plank", Value = 1, Weight = 2f, Mesh = "/Game/Forms/worldobjects/static/Wood01.Wood01", Icon = "0x00044E5E" },
         new() { Key = "jobs.lumber-axe", Base = "0x00000D7F", Name = "Lumber Axe", Damage = 1 },
         new() { Key = "test.barrel", Base = "0x00025946", Name = "Test Barrel", Mesh = "/Game/Forms/worldobjects/static/MiddleBarrelTopped04.MiddleBarrelTopped04" },
         new() { Key = "test.crate", Base = "0x00025946", Name = "Test Crate", Mesh = "/Game/Forms/worldobjects/container/PCCrateClutterMiddle01.PCCrateClutterMiddle01" },

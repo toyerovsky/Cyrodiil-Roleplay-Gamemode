@@ -69,7 +69,7 @@ public sealed class WoodShareTests
         var firewood = config.Items[0];
         Assert.Equal("jobs.firewood", firewood.Key);
         Assert.Equal("0x00025946", firewood.Base); // MISC StoneWallStone01, "Stone Brick", in Oblivion.esm
-        Assert.Equal("Firewood", firewood.Name);
+        Assert.Equal("Plank", firewood.Name);
         Assert.Equal("/Game/Forms/worldobjects/static/Wood01.Wood01", firewood.Mesh);
         var lumberAxe = config.Items[1];
         Assert.Equal("jobs.lumber-axe", lumberAxe.Key);

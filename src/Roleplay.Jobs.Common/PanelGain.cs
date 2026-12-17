@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Roleplay.Jobs.Common;
 
-/// <summary>A gain the Jobs panel shows: how many of what, as the server words it ("6 Firewood").</summary>
+/// <summary>A gain the Jobs panel shows: how many of what, as the server words it ("6 Plank").</summary>
 public sealed record PanelGain(int Count, string Item)
 {
     public string Text => $"+{Count.ToString(CultureInfo.InvariantCulture)} {Item}";
