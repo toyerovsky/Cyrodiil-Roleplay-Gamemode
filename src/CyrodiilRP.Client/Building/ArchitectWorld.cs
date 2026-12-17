@@ -1387,6 +1387,30 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
 
     private bool IsGroup => _others.Count > 0;
 
+    // The pieces whose docking markers are shown, by their catalogue key: what the mouse or the gizmo carries, where it
+    // would stand, else the pieces picked where they stand. None out of building.
+    public List<PlacedFurniture> ListShownFurniture()
+    {
+        var shown = new List<PlacedFurniture>();
+        if (_tool != ArchitectTool.Build)
+            return shown;
+
+        var carrying = _drag is ArchitectDrag.NewPiece or ArchitectDrag.MovePiece or ArchitectDrag.AxisMove or ArchitectDrag.AxisTurn;
+        if (carrying && !IsGroup && _carried is { } carried && _spot is { } spot)
+        {
+            shown.Add(new PlacedFurniture(carried, spot, CarriedRotation.Y));
+            return shown;
+        }
+
+        foreach (var id in Picked)
+        {
+            if (building.TryFindPiece(id, out var prop) && KeyOf(prop) is { } key)
+                shown.Add(new PlacedFurniture(key, prop.Position, prop.Rotation.Y));
+        }
+
+        return shown;
+    }
+
     // Every piece picked, the selected one first.
     private IReadOnlyList<long> Picked => _selected == 0 ? [] : [_selected, .. _others];
 

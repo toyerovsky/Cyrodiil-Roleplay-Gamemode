@@ -100,6 +100,15 @@ finished at once, paid for in building materials (planks, stone bricks, iron ore
   The catalog names some light forms only by their bare mesh (the cathedral crypt lights): `import_catalog.py` places
   every light by its form, `/Game/Forms/worldobjects/light/<editor id>`. A light casts shadows as the game's does. A chandelier is let fall like any piece: raise it to the ceiling (Z+W, or the plot's ground under
   Stand on).
+- **Furniture markers**: furniture carried or picked in architect mode shows the game's own markers where it docks a
+  character, as the Construction Set shows them: the game's marker mesh of each kind (lying down, sitting), in green
+  wireframe so its capsule hides nothing (the engine's `WireframeMaterial`), standing
+  where the character is put and facing as they will, which is also where they stand again as they get up. Only the
+  markers the furniture uses are shown. `tools/building/make_furniture_markers.py` reads them out of the furniture's
+  meshes in the shipped archives (`Oblivion - Meshes.bsa` and the Shivering Isles' and Knights' ones, their FRN extra
+  data) into `Building/furniture-markers.json` (186 forms), turned into the mode's frame as the house shells are; the
+  server sends them with the pieces and the catalog's search results (`ArchitectFurnitureMarkers`), the client draws
+  them (`FurnitureMarkerShapes`).
 - **Doors**: the Doors tab holds doors and gates the game animates where they stand (17: coastal, Chorrol, Imperial,
   Bruma, Skingrad and Leyawiin doors, a tower, cellar and ship's door, farm, stick, wooden and iron gates). Placed, each
   is the game's own door, made by the server as an SDK `Door` (its open or shut state is every player's), and it swings

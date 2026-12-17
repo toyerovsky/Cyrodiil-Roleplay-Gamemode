@@ -56,9 +56,12 @@ internal sealed partial class PropSearches(RpcHandlers rpc, OnlinePlayers online
         });
     }
 
-    private void Send(OnlinePlayer player, ArchitectFoundView view, List<Piece> pieces) =>
+    private void Send(OnlinePlayer player, ArchitectFoundView view, List<Piece> pieces)
+    {
         rpc.SendArchitectFound(player.Id, JsonSerializer.Serialize(view, ArchitectJson.Default.ArchitectFoundView),
             pieces.Select(p => p.Key).ToArray(), pieces.Select(p => p.Asset).ToArray(), pieces.Select(p => p.Scale).ToArray());
+        architects.SendFurnitureMarkers(player, pieces);
+    }
 
     // Null for a page's garbage: no query, a kind or size outside the lists, words too long or a page before the first.
     private ArchitectPropQuery? Read(OnlinePlayer player, string json)

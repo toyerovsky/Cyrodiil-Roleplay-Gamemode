@@ -32,6 +32,7 @@ internal sealed partial class ArchitectOverlay(
     BuildingProps building,
     ArchitectCamera view,
     PiecePictures pictures,
+    FurnitureMarkerShapes furniture,
     ILogger logger)
 {
     private const string PageName = "architect";
@@ -173,6 +174,7 @@ internal sealed partial class ArchitectOverlay(
     private void Update()
     {
         pictures.Wanted = _open;
+        furniture.Show(_open ? world.ListShownFurniture() : []);
         if (!_open || !Page.IsReady || Page.Opened is not { } opened)
             return;
 

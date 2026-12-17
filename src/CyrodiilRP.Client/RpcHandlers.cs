@@ -426,6 +426,8 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     public event Action<string[], string[], float[]>? ArchitectCatalogueArrived;
 
+    public event Action<string[], int[], float[]>? ArchitectFurnitureMarkersArrived;
+
     public event Action<string, long, string>? ArchitectChanged;
 
     public event Action<string>? PlotSaleChanged;
@@ -454,6 +456,9 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
     partial void OnPiecesGone(long[] pieces) => PiecesGone?.Invoke(pieces);
 
     partial void OnArchitectCatalogue(string[] keys, string[] assets, float[] scales) => ArchitectCatalogueArrived?.Invoke(keys, assets, scales);
+
+    partial void OnArchitectFurnitureMarkers(string[] pieces, int[] counts, float[] numbers) =>
+        ArchitectFurnitureMarkersArrived?.Invoke(pieces, counts, numbers);
 
     partial void OnArchitectState(string json, long plot, string tool) => ArchitectChanged?.Invoke(json, plot, tool);
 

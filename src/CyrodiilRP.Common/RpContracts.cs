@@ -696,6 +696,11 @@ public static partial class RpContracts
     [ServerToClient]
     public static partial void ArchitectCatalogue(string[] keys, string[] assets, float[] scales);
 
+    // The furniture among those pieces the game docks a character on: for each piece by its key, how many markers, then
+    // five numbers each (x, y, z along the piece, its yaw, its kind; FurnitureMarker).
+    [ServerToClient]
+    public static partial void ArchitectFurnitureMarkers(string[] pieces, int[] counts, float[] numbers);
+
     // The drawer's pieces as a JSON array of ArchitectPieceView, sent as the mode opens in parts under a message's limit:
     // the first part starts the list again, the others add to it.
     [ServerToClient]

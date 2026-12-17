@@ -90,6 +90,22 @@ internal sealed partial class Architects(
         var parts = ArchitectPieceParts.Write(views, ArchitectPieceParts.MostBytes);
         for (var index = 0; index < parts.Count; index++)
             rpc.SendArchitectPieces(player.Id, parts[index], first: whole && index == 0);
+        SendFurnitureMarkers(player, pieces);
+    }
+
+    // Where the game docks a character on each piece of furniture among them, which architect mode shows.
+    public void SendFurnitureMarkers(OnlinePlayer player, IReadOnlyList<Piece> pieces)
+    {
+        var furniture = pieces.Where(piece => piece.Object == PieceObject.Furniture)
+            .Select(piece => new { piece.Key, Markers = FurnitureMarkerTable.Of(piece.FormId) })
+            .Where(each => each.Markers.Count > 0)
+            .ToList();
+        if (furniture.Count == 0)
+            return;
+
+        rpc.SendArchitectFurnitureMarkers(player.Id, furniture.Select(each => each.Key).ToArray(), furniture.Select(each => each.Markers.Count).ToArray(),
+            furniture.SelectMany(each => each.Markers.SelectMany(marker =>
+                new[] { marker.Offset.X, marker.Offset.Y, marker.Offset.Z, marker.Yaw, (float)marker.Kind })).ToArray());
     }
 
     // A prop of the asset catalog placed: the other architects, who never searched for it, pick it too.

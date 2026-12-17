@@ -47,6 +47,8 @@
     <!-- The asset catalog's props architect mode searches (tools/building/import_catalog.py writes props.json). -->
     <ItemGroup>
         <EmbeddedResource Include="Building\props.json" LogicalName="props.json" />
+        <!-- Where the game docks a character on its furniture (tools/building/make_furniture_markers.py). -->
+        <EmbeddedResource Include="Building\furniture-markers.json" LogicalName="furniture-markers.json" />
     </ItemGroup>
 
     <!-- The game's leveled creature lists the zones roll (tools/generate-zone-lists.py writes game-lists.json). -->
