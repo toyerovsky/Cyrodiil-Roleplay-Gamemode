@@ -46,8 +46,9 @@ can stand round the chest.
   change (10 s after the clear). Taking the share or leaving the run takes it down. It never takes a click.
 - **When it drops**, a show by its tier plays on it (Uncommon, Rare or Legendary) for everyone inside, and they read:
   "The last creature fell, and the spoils of the delve with it."
-- **A share each.** Taking the Spoils of the Delve out of the chest never takes it: it stays for the others. Each
-  character the run counts gets `delve.prizesEach` (3) prizes of its tier's table instead, one more from an Epic chest
+- **A share each.** The chest never opens: opening it closes its window at once, and the Spoils of the Delve in it
+  stay for the others. Each character the run counts gets `delve.prizesEach` (3) prizes of its tier's table as they
+  open it, one more from an Epic chest
   and two more from a Legendary one (3, 4, 5), into the pack, with
   the show and the card (titled "Spoils of the Delve"). A second try says the share was taken; someone the run does not
   count is told the spoils are not theirs.
@@ -60,7 +61,7 @@ can stand round the chest.
 |---|---|---|
 | A run's refill, then each second | The run set up and followed until cleared, then the chest made at the last kill | `Dungeons/DelveChests.cs` |
 | The RPC `DelveRestFound` from the game asked | Where the chest lies under the spot, and its tilt | `Dungeons/DelveChests.cs`, client `Goodies/DelveRests.cs` |
-| The Spoils of the Delve taken from the chest | Refused, and a share for the one who reached for it | `Dungeons/DelveChests.cs`, `Goodies/LootRewards.cs` |
+| Opening the chest | Refused, and a share for the one who opened it | `Dungeons/DelveChests.cs`, `Goodies/LootRewards.cs` |
 | `/adelve <tier>` (staff) | The tier of the chest of the run the staff member is in, before or after it drops, the shares given back, everyone marked again | `Dungeons/DelveCommands.cs` |
 | `delve` in `server/config.json` | On or off, the token's name, prizes each, the wait, the tables and each zone's odds, checked at start; without tables and zones the mode's own (`Dungeons/delve-loot.json`) | `DelveSettings.cs` |
 
@@ -107,11 +108,13 @@ can stand round the chest.
   on a container, server-authoritative and saved: each client's game has the chest's components ignore the engine's
   Pawn channel, so the look trace still finds it and it opens). It goes when the run ends; one whose interior is not
   loaded then stays in the interior's save until the next run there sets up.
-- **The share.** Taking from a container is a request (`ItemTransferEvent`, cause `Container`), so the take of the
-  token is always cancelled, as is a player's take of a stray token from a body or the ground. The game's own people
-  take from containers too, and their inventories reach the server only as whole lists, so while the chest stands
-  `DelveChests` takes the token back from any NPC of the interior each second. A character the run `Holds` and has not claimed is marked claimed and given their prizes
-  through `LootRewards`, as a goodie box gives.
+- **The share.** Opening a container is a request (`ContainerOpenEvent`), so `DelveChests.ClaimShare` cancels every
+  opening of a delve chest (`ContainerOpenReject.Refused`), and a character the run `Holds` and has not claimed is
+  marked claimed and given their prizes through `LootRewards`, as a goodie box gives. The menu shows the chest's
+  things until the refusal comes, so the token keeps it from looking empty, and taking it (`ItemTransferEvent`) is
+  always cancelled, as is a player's take of a stray token from a body or the ground. The game's own people take from
+  containers too, and their inventories reach the server only as whole lists, so while the chest stands `DelveChests`
+  takes the token back from any NPC of the interior each second.
 - **The mark** is the RPC `DelveMark` (the chest's point, `Open` or `Gone`, its `DelveTier`, its base form and its name
   in the player's language) to each character inside who has not taken their share and whose game does not show it as it
   stands, kept in the chest's `Marked`: new in the run, back from a load (which takes every effect) and everyone again
