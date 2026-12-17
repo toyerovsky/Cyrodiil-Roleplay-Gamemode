@@ -159,9 +159,9 @@ internal sealed partial class Architects(
 
         // The materials are taken first, and given back if the piece does not stand
         var bill = BuildingMaterials.Pays(player) ? materials.CostOf(piece) : MaterialBill.Empty;
-        if (!materials.TryTake(player, bill))
+        if (!materials.TryTake(player, plot, bill))
         {
-            Answer(player, BuildingText.NeedMaterials(Describe(materials.Missing(player, bill))), done: false);
+            Answer(player, BuildingText.NeedMaterials(Describe(materials.Missing(player, plot, bill))), done: false);
             return;
         }
 
@@ -654,10 +654,10 @@ internal sealed partial class Architects(
 
         // What a removal gave back goes again before the piece stands again, and comes back if it does not
         var takenBack = change.Kind == ArchitectChangeKind.Removed ? change.Moved : MaterialBill.Empty;
-        if (!materials.TryTake(player, takenBack))
+        if (!materials.TryTake(player, plot, takenBack))
         {
             _changes.Record(player.Ref, step);
-            Answer(player, BuildingText.UndoNeedsMaterials(Describe(materials.Missing(player, takenBack))), done: false);
+            Answer(player, BuildingText.UndoNeedsMaterials(Describe(materials.Missing(player, plot, takenBack))), done: false);
             return;
         }
 
@@ -725,10 +725,10 @@ internal sealed partial class Architects(
         }
 
         var takenBack = kind == ArchitectChangeKind.Removed ? step.Aggregate(MaterialBill.Empty, (sum, change) => sum.Plus(change.Moved)) : MaterialBill.Empty;
-        if (!materials.TryTake(player, takenBack))
+        if (!materials.TryTake(player, plot, takenBack))
         {
             _changes.Record(player.Ref, step);
-            Answer(player, BuildingText.UndoNeedsMaterials(Describe(materials.Missing(player, takenBack))), done: false);
+            Answer(player, BuildingText.UndoNeedsMaterials(Describe(materials.Missing(player, plot, takenBack))), done: false);
             return;
         }
 
@@ -1090,7 +1090,7 @@ internal sealed partial class Architects(
         {
             if (CheckSession(player, session) is { } broken)
                 Close(player, broken);
-            else if (session.Tool == ArchitectTool.Build && materials.Held(player) != session.Held)
+            else if (session.Tool == ArchitectTool.Build && plots.TryFindPlot(session.PlotId, out var plot) && materials.Held(player, plot) != session.Held)
                 SendState(player);
         }
     }
@@ -1295,7 +1295,7 @@ internal sealed partial class Architects(
         }
 
         var pays = BuildingMaterials.Pays(player);
-        var held = materials.Held(player);
+        var held = session.Tool == ArchitectTool.Build && plots.TryFindPlot(session.PlotId, out var heldOn) ? materials.Held(player, heldOn) : MaterialBill.Empty;
         _open[player] = session with { Held = held };
 
         var choices = session.Tool == ArchitectTool.Choose ? ListChoices(player) : [];

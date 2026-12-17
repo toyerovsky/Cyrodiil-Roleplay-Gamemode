@@ -215,17 +215,19 @@ finished at once, paid for in building materials (planks, stone bricks, iron ore
 
 ## 2a2. Building materials (as a player sees it)
 
-- **Every piece costs materials** from the builder's pack, taken as it is placed: a bed 2 Plank, a chest 2 Plank and 1
+- **Every piece costs materials** from the builder's pack and the chests on the plot (outside and in its home),
+  taken as it is placed, the pack first: a bed 2 Plank, a chest 2 Plank and 1
   Iron Ore, a fireplace 5 Stone Brick, a house frame 12 Plank, a whole house 30 Plank, 10 Stone Brick and 2 Iron Ore, a
-  fence 1 Plank, a catalog prop by its size. A placing the pack cannot pay for is refused with what is missing.
+  fence 1 Plank, a catalog prop by its size. A placing they cannot pay for is refused with what is missing. A chest
+  counts while the server has its cell loaded: always on the plot one stands on, in the home while it is live.
 - **Where they come from**: Plank is the Jobs mod's plank from felling trees (the custom item `jobs.firewood`), Stone
   Brick any of the game's five from the quarry, Iron Ore from ore nodes. A trader set up as `/anpc here trader builder`
   (the builder's supplies) sells all three with a torch and a repair hammer.
 - **Taking a piece away gives back half** of what was paid for it, rounded down. Ctrl+Z of a placing gives everything
-  back; Ctrl+Z of a removal takes back what the removal gave, and is refused while the pack lacks it. A piece taken
+  back; Ctrl+Z of a removal takes back what the removal gave, and is refused while the builder lacks it. A piece taken
   apart keeps what was paid with its first part.
-- **The page shows** the materials in the pack in the bar, and each piece's cost on its tile, the materials the pack is
-  short of in red. It follows the pack once a second.
+- **The page shows** the materials in the pack and the plot's chests in the bar, and each piece's cost on its tile,
+  the materials short in red. It follows them once a second.
 - **The staff on duty** build for nothing and are given nothing back. Pieces placed before costs came in were paid
   nothing and give nothing back. A home's own starting pieces cost nothing.
 - **Server owners** set the materials (`materials`: a key, a name, the items that count as it, `0x...` or

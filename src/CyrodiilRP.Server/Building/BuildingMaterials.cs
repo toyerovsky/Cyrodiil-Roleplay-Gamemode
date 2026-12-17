@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using OblivionMP.SDK.Common.Archetypes;
 using OblivionMP.SDK.Common.Archetypes.Mixins;
 using OblivionMP.SDK.Serverside.Items;
+using OblivionMP.SDK.Serverside.World;
 using ReadyM.Relay.Common.Oblivion;
 using ReadyM.Relay.Common.Oblivion.ECS.Values;
 using ReadyM.Relay.Common.Oblivion.Rpc;
@@ -12,10 +13,19 @@ using ReadyM.SDK.Server.Entities;
 
 namespace CyrodiilRP.Server.Building;
 
-// The building materials in a character's pack: what a piece costs, whether the builder carries it, and taking and giving
-// it. Every item of a material counts as it, so a pack of mixed stone bricks pays for stone. Update thread only.
+// The building materials a builder has: in their pack, and in the chests of the plot they build on, outside and in its
+// home, that stand loaded. What a piece costs, whether they have it, and taking it (the pack first, then the chests) and
+// giving it back (into the pack). Every item of a material counts as it, so a pack of mixed stone bricks pays for stone.
+// Update thread only.
 [Service]
-internal sealed partial class BuildingMaterials(Plots plots, ICustomItems customItems, IEntities entities, Inventories inventories, ILogger logger)
+internal sealed partial class BuildingMaterials(
+    Plots plots,
+    Homes homes,
+    WorldRefs refs,
+    ICustomItems customItems,
+    IEntities entities,
+    Inventories inventories,
+    ILogger logger)
 {
     // The staff on duty build without paying.
     public static bool Pays(OnlinePlayer player) => player.DutySince is null;
@@ -27,38 +37,43 @@ internal sealed partial class BuildingMaterials(Plots plots, ICustomItems custom
     public string NameOf(string material) =>
         Materials.FirstOrDefault(each => each.Key == material)?.Name ?? throw new InvalidOperationException($"No building material is '{material}'.");
 
-    // What the pack holds of every material, in the order of the settings.
-    public MaterialBill Held(OnlinePlayer player) =>
-        MaterialBill.Of(Materials.Select(material => new MaterialAmount(material.Key, Count(player, material))));
-
-    // What the pack lacks of the bill: empty when it carries all of it.
-    public MaterialBill Missing(OnlinePlayer player, MaterialBill bill)
+    // What the builder has of every material, in the pack and the plot's chests together.
+    public MaterialBill Held(OnlinePlayer player, PlotRecord plot)
     {
-        var held = Held(player);
+        var chests = ListChests(plot);
+        return MaterialBill.Of(Materials.Select(material => new MaterialAmount(material.Key, ItemsOf(material).Sum(item =>
+            (TryFindPack(player, out var pack) ? Count(pack, item) : 0) + chests.Sum(chest => Count(chest.As<ContainerItems>(), item))))));
+    }
+
+    // What the builder lacks of the bill: empty when they have all of it.
+    public MaterialBill Missing(OnlinePlayer player, PlotRecord plot, MaterialBill bill)
+    {
+        var held = Held(player, plot);
         return MaterialBill.Of(bill.Amounts.Select(amount => amount with { Count = amount.Count - held.CountOf(amount.Material) }));
     }
 
-    // All of it or none: false, with nothing taken, when the pack lacks any.
-    public bool TryTake(OnlinePlayer player, MaterialBill bill)
+    // All of it or none: false, with nothing taken, when anything is missing. The pack pays first, then each chest.
+    public bool TryTake(OnlinePlayer player, PlotRecord plot, MaterialBill bill)
     {
         if (bill.IsEmpty)
             return true;
 
-        if (!TryFindPack(player, out var pack) || !Missing(player, bill).IsEmpty)
+        if (!TryFindPack(player, out var pack) || !Missing(player, plot, bill).IsEmpty)
             return false;
 
+        var chests = ListChests(plot);
         foreach (var amount in bill.Amounts)
         {
             var left = amount.Count;
             foreach (var item in ItemsOf(MaterialOf(amount.Material)))
             {
-                var taking = Math.Min(left, inventories.CountCarried(pack, Stack(item, 1)));
-                if (taking > 0 && !inventories.TryTake(pack, Stack(item, taking)))
-                    throw new InvalidOperationException($"{player.Ref} carried {taking} of {item} for building but they could not be taken.");
-                left -= taking;
-                if (left == 0)
-                    break;
+                left -= Take(pack, item, left, player.Ref);
+                foreach (var chest in chests)
+                    left -= Take(chest.As<ContainerItems>(), item, left, player.Ref);
             }
+
+            if (left != 0)
+                throw new InvalidOperationException($"{player.Ref} had {amount.Count} {amount.Material} for building, yet {left} could not be taken.");
         }
 
         return true;
@@ -80,8 +95,38 @@ internal sealed partial class BuildingMaterials(Plots plots, ICustomItems custom
             inventories.Add(pack, new InventoryEntry(ItemsOf(MaterialOf(amount.Material)).First(), amount.Count, 0));
     }
 
-    private int Count(OnlinePlayer player, MaterialSettings material) =>
-        TryFindPack(player, out var pack) ? ItemsOf(material).Sum(item => inventories.CountCarried(pack, Stack(item, 1))) : 0;
+    private int Count<T>(T inventory, NetworkFormId item) where T : struct, IInventory => inventories.CountCarried(inventory, Stack(item, 1));
+
+    // As many as it holds, at most the most; how many were taken.
+    private int Take<T>(T inventory, NetworkFormId item, int most, string builder) where T : struct, IInventory
+    {
+        var taking = Math.Min(most, Count(inventory, item));
+        if (taking > 0 && !inventories.TryTake(inventory, Stack(item, taking)))
+            throw new InvalidOperationException($"{builder} had {taking} of {item} for building but they could not be taken.");
+        return taking;
+    }
+
+    // The containers placed on the plot outside and in its home, as they stand loaded. One not loaded holds nothing here.
+    private List<Container> ListChests(PlotRecord building)
+    {
+        var outside = plots.FindOutside(building) ?? building;
+        var home = outside.IsHome ? null : plots.FindHomeOf(outside.Id);
+        var chests = new List<Container>();
+        foreach (var plot in home is null ? [outside] : new[] { outside, home })
+        {
+            if (homes.DimensionOf(plot) is not { } dimension)
+                continue;
+
+            foreach (var piece in plots.ListOn(plot.Id))
+            {
+                if (piece.RefId != 0 && plots.Pieces.TryFind(piece.Piece, out var found) && found.Object == PieceObject.Container
+                    && refs.TryFindContainer(piece.RefId, dimension, out var chest))
+                    chests.Add(chest);
+            }
+        }
+
+        return chests;
+    }
 
     private MaterialSettings MaterialOf(string key) =>
         Materials.FirstOrDefault(each => each.Key == key) ?? throw new InvalidOperationException($"No building material is '{key}'.");

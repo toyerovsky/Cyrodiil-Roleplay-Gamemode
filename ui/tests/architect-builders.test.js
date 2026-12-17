@@ -75,14 +75,14 @@ describe("a player building on their own plot", () => {
   });
 
   it("shows what the pack holds and what each piece costs, marking one the pack cannot pay for", async () => {
-    expect(page.find("[data-materials]").attributes("aria-label")).toBe("Building materials in your pack: 3 Plank, 0 Stone Brick, 1 Iron Ore");
+    expect(page.find("[data-materials]").attributes("aria-label")).toBe("Building materials in your pack and the plot's chests: 3 Plank, 0 Stone Brick, 1 Iron Ore");
     expect(page.find('[data-material="plank"]').text()).toBe("3 Plank");
 
     await page.find('[data-action="catalogue"]').trigger("click");
     const cost = (key) => page.find(`[data-piece="${key}"] [data-cost]`);
     expect(cost("furniture.chest").attributes("aria-label")).toBe("Costs 1 Iron Ore, 2 Plank");
     expect(cost("furniture.chest").classes()).not.toContain("architect__piece-cost--short");
-    expect(cost("furniture.fireplace").attributes("aria-label")).toBe("Costs 5 Stone Brick, more than your pack holds");
+    expect(cost("furniture.fireplace").attributes("aria-label")).toBe("Costs 5 Stone Brick, more than you have");
     expect(cost("furniture.fireplace").classes()).toContain("architect__piece-cost--short");
     expect(cost("furniture.fireplace").find(".architect__cost--short").text()).toBe("5 Stone Brick");
     expect(cost("furniture.chest").find(".architect__cost--short").exists()).toBe(false);
