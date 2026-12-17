@@ -226,7 +226,13 @@ they share it, their faction's ranks that hold Build. Everything placed stands f
   for them within a second, and every change they send after is refused.
 
 - **Locking**: Lock and Unlock on the G wheel lock the nearest container or door within 2.5 m on a plot one builds on,
-  or inside its home. A lock is the game's own at level 100, "needs a key", so no lockpick or spell opens it. Whoever
+  or inside its home. A lock is the game's own at level 100, "needs a key", so no lockpick or spell opens it. A door
+  locked while it stands open is shut for everyone (`Doorway.IsOpen`), as the game leaves an open door open, lock or
+  not, until it loads again. A home's doors lock as one: locking the door into it on the plot, or a door out of it
+  inside, locks them all, and a home that is not live gets its doors locked when it goes live (`Homes`). Anyone inside a
+  home passes its doors out: a lock keeps others out, never in. A player's game is told a pass once the door's ref
+  reaches it (`LockPassRegistry`, `LockPassSyncSystem` in the SDK's client), as the server sends the passes on joining
+  an area, before the refs. Whoever
   may build on the plot gets a pass to it (the SDK's `ILockPasses`): their game shows it open and the server lets them
   through. The passes are given when a thing is locked and again each time a player enters an area, since home copies
   of one interior share reference ids. The server still refuses anyone else as a backstop: "It's locked." for a

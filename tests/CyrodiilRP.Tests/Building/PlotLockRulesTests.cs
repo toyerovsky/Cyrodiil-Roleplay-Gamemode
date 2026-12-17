@@ -8,10 +8,11 @@ public sealed class PlotLockRulesTests
     [Fact]
     public void What_is_locked_lets_through_only_who_may_build_and_what_is_not_lets_anyone()
     {
-        Assert.True(PlotLockRules.MayPass(locked: true, mayBuild: true));
-        Assert.False(PlotLockRules.MayPass(locked: true, mayBuild: false));
-        Assert.True(PlotLockRules.MayPass(locked: false, mayBuild: false));
-        Assert.True(PlotLockRules.MayPass(locked: false, mayBuild: true));
+        Assert.True(PlotLockRules.MayPass(locked: true, mayBuild: true, insideHome: false));
+        Assert.False(PlotLockRules.MayPass(locked: true, mayBuild: false, insideHome: false));
+        Assert.True(PlotLockRules.MayPass(locked: false, mayBuild: false, insideHome: false));
+        Assert.True(PlotLockRules.MayPass(locked: false, mayBuild: true, insideHome: false));
+        Assert.True(PlotLockRules.MayPass(locked: true, mayBuild: false, insideHome: true));
     }
 
     [Fact]

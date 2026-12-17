@@ -33,8 +33,6 @@ internal sealed partial class PlotLocks(
 {
     private const string WriteJob = "locks.write";
 
-    // The game's lock that needs a key: no lockpick or spell opens it.
-    private const int NeedsKeyLevel = 100;
     private const string LockOption = "self.lock";
     private const string UnlockOption = "self.unlock";
     private const int LockOrder = 37;
@@ -97,7 +95,7 @@ internal sealed partial class PlotLocks(
     {
         if (!online.TryGet(origin, out var player) || PlotOf(player, at) is not { } plot)
             return false;
-        if (PlotLockRules.MayPass(locks.IsLocked(plot.Id, refId), access.MayBuild(player, plot)))
+        if (PlotLockRules.MayPass(locks.IsLocked(plot.Id, refId), access.MayBuild(player, plot), plot.IsHome))
             return false;
 
         chat.Notify(player, BuildingText.Locked);
@@ -141,32 +139,65 @@ internal sealed partial class PlotLocks(
             return;
         }
 
-        var key = new PlotLockKey(target.Plot.Id, target.RefId);
-        var row = new PlotLock { PlotId = key.PlotId, RefId = key.RefId, LockedByCharacterId = character.Id, LockedAt = clock.UtcNow };
-        if (!target.Entity.TryAs<LockState>(out var lockState))
+        if (!target.Entity.TryAs<LockState>(out _))
         {
             logger.LogError("[CyrodiilRP] locks: {RefId:X8} on plot {Plot} has no lock of the game's to set.", target.RefId, target.Plot.Id);
             return;
         }
 
-        lockState.IsLocked = locked;
-        lockState.Level = NeedsKeyLevel;
-        foreach (var other in online.All.Where(other => other.IsLive && other.IsPlaying))
-            Pass(other, target.Plot, target.Dimension, target.RefId, locked);
+        var group = GroupOf(target);
+        foreach (var thing in group)
+            Apply(thing, locked, character.Id);
 
+        chat.Notify(player, locked ? BuildingText.LockedNow : BuildingText.UnlockedNow);
+        logger.LogInformation("[CyrodiilRP] locks: {Player} {Change} {RefId:X8} on plot {Plot}, {Count} in all.", player.Id, locked ? "locked" : "unlocked",
+            target.RefId, target.Plot.Id, group.Count);
+    }
+
+    // A home's doors lock as one, the ones on the plot outside and the ones inside; anything else alone.
+    private List<PlotLockThing> GroupOf(PlotLockTarget target)
+    {
+        if (!IsHomeDoor(target.Plot, target.RefId))
+            return [new PlotLockThing(target.Plot, target.RefId)];
+
+        var outside = target.Plot.IsHome ? plots.FindOutside(target.Plot) : target.Plot;
+        var home = outside is null ? null : plots.FindHomeOf(outside.Id);
+        return new[] { outside, home }.OfType<PlotRecord>()
+            .SelectMany(plot => plots.ListOn(plot.Id).Where(piece => IsHomeDoor(plot, piece.RefId)).Select(piece => new PlotLockThing(plot, piece.RefId)))
+            .ToList();
+    }
+
+    private bool IsHomeDoor(PlotRecord plot, uint refId) =>
+        refId != 0 && plots.ListOn(plot.Id).FirstOrDefault(piece => piece.RefId == refId) is { } placed
+        && plots.Pieces.TryFind(placed.Piece, out var piece) && piece.HomeDoor;
+
+    // The game's lock of the thing where it is loaded (a home's while the home is live; Homes locks it when it goes live),
+    // the passes of whoever is there, and the row.
+    private void Apply(PlotLockThing thing, bool locked, long characterId)
+    {
+        if (homes.DimensionOf(thing.Plot) is { } dimension && refs.TryFind<LockState>(thing.RefId, dimension, out var lockState))
+        {
+            lockState.IsLocked = locked;
+            lockState.Level = PlotLockRules.NeedsKeyLevel;
+            // A door locked while it stands open stays open in every game until it loads again, and lets anyone through
+            if (locked && refs.TryFind<Doorway>(thing.RefId, dimension, out var doorway) && doorway.IsOpen)
+                doorway.IsOpen = false;
+            foreach (var other in online.All.Where(other => other.IsLive && other.IsPlaying))
+                Pass(other, thing.Plot, dimension, thing.RefId, locked);
+        }
+
+        var key = new PlotLockKey(thing.Plot.Id, thing.RefId);
         if (locked)
         {
             locks.Add(key);
+            var row = new PlotLock { PlotId = key.PlotId, RefId = key.RefId, LockedByCharacterId = characterId, LockedAt = clock.UtcNow };
             fire.Run(WriteJob, () => persistence.Writer.EnqueueAsync(WriteJob, (db, ct) => PlotLockBook.LockAsync(db, row, ct)));
-            chat.Notify(player, BuildingText.LockedNow);
         }
         else
         {
             locks.Remove(key);
             fire.Run(WriteJob, () => persistence.Writer.EnqueueAsync(WriteJob, (db, ct) => PlotLockBook.UnlockAsync(db, key.PlotId, key.RefId, ct)));
-            chat.Notify(player, BuildingText.UnlockedNow);
         }
-        logger.LogInformation("[CyrodiilRP] locks: {Player} {Change} {RefId:X8} on plot {Plot}.", player.Id, locked ? "locked" : "unlocked", target.RefId, target.Plot.Id);
     }
 
     // Every lock of the world the player joins an area in: a pass while they may build on its plot, none once they may not.
@@ -184,7 +215,7 @@ internal sealed partial class PlotLocks(
 
     private void Pass(OnlinePlayer player, PlotRecord plot, DimensionId dimension, uint refId, bool locked)
     {
-        if (locked && access.MayBuild(player, plot))
+        if (locked && PlotLockRules.MayPass(locked, access.MayBuild(player, plot), plot.IsHome))
             passes.Grant(player.Id, dimension, refId);
         else
             passes.Revoke(player.Id, dimension, refId);

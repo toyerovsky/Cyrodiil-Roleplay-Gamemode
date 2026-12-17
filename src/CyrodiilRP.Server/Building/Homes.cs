@@ -33,6 +33,7 @@ namespace CyrodiilRP.Server.Building;
 internal sealed partial class Homes(
     Plots plots,
     PlotLockRegistry locks,
+    ILockPasses lockPasses,
     OnlinePlayers online,
     Proximity proximity,
     PlayerMoves moves,
@@ -354,7 +355,18 @@ internal sealed partial class Homes(
                 throw new InvalidOperationException($"The live home dimension {dimension} has no home.");
             foreach (var door in entities.Query<Door>().InDimension(dimension))
             {
-                if (!door.IsLocked || locks.IsLocked(home.HomeId, door.RefId))
+                if (locks.IsLocked(home.HomeId, door.RefId))
+                {
+                    // Locked while the home was not live, or loaded unlocked from its save
+                    if (!door.IsLocked || door.Level != PlotLockRules.NeedsKeyLevel)
+                    {
+                        door.IsLocked = true;
+                        door.Level = PlotLockRules.NeedsKeyLevel;
+                    }
+                    continue;
+                }
+
+                if (!door.IsLocked)
                     continue;
 
                 door.IsLocked = false;
@@ -376,6 +388,11 @@ internal sealed partial class Homes(
             return;
 
         ctx.Cancel(DoorTransitionReject.Refused);
+        // A locked door into the home lets in only whoever passes it; PlotLocks says it is locked
+        if (locks.IsLocked(door.PlotId, refId) && plots.TryFindPlot(door.PlotId, out var doorPlot) && !doorPlot.IsHome
+            && !lockPasses.Passes(player.Id, dimensions.GetCurrentDimension(player.Id), refId))
+            return;
+
         var characterId = character.Id;
         gameThread.Post(LeaveJob, () =>
         {
