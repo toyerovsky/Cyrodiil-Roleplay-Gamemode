@@ -410,6 +410,7 @@ public sealed class CyrodiilContext(DbContextOptions<CyrodiilContext> options) :
             entity.Property(x => x.Piece).HasMaxLength(ColumnLengths.PieceKey);
             entity.Property(x => x.State).HasConversion<string>().HasMaxLength(ColumnLengths.EnumName);
             entity.Property(x => x.PlacedByRef).HasMaxLength(ColumnLengths.Reference);
+            entity.Property(x => x.Paid).HasMaxLength(ColumnLengths.MaterialBill);
             entity.HasIndex(x => x.PlotId);
             entity.HasOne<Plot>().WithMany().HasForeignKey(x => x.PlotId).OnDelete(DeleteBehavior.Cascade);
         });

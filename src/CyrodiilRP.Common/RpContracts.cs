@@ -766,6 +766,10 @@ public static partial class RpContracts
     [ClientToServer]
     public static partial void ArchitectShareWithFaction(bool shared);
 
+    // The owner of the plot built on offers it for sale at the price in gold, or takes it off sale (price 0).
+    [ClientToServer]
+    public static partial void ArchitectOfferForSale(bool forSale, int price);
+
     // A piece's box as the game measured its mesh at its scale: min x, y, z, then max x, y, z, in centimetres.
     [ClientToServer]
     public static partial void ArchitectMeasured(string piece, float[] bounds);

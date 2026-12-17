@@ -26,6 +26,7 @@ internal sealed partial class BuildingProps(RpcHandlers rpc, OnlinePlayers onlin
     // A plot's last number in PlotsHere, and a piece's in PiecesStood.
     private const float PlotOutside = 1f;
     private const float Home = 0f;
+    private const float PlotOutsideNoSign = 2f;
     private const float Plain = 0f;
     private const float Marker = 1f;
     private const float Shell = 2f;
@@ -112,7 +113,7 @@ internal sealed partial class BuildingProps(RpcHandlers rpc, OnlinePlayers onlin
         var plotNumbers = near.SelectMany(p => new[]
         {
             p.Box.FirstTileX, p.Box.FirstTileY, p.Box.Width, p.Box.Depth, p.Box.GroundZ, p.Box.Height,
-            p.SignPosition.X, p.SignPosition.Y, p.SignPosition.Z, p.SignYaw, p.IsHome ? Home : PlotOutside,
+            p.SignPosition.X, p.SignPosition.Y, p.SignPosition.Z, p.SignYaw, RoleOf(p),
         }).ToArray();
         rpc.SendPlotsHere(player.Id, plots.Settings.SignAsset, ids.ToArray(), plotNumbers);
         foreach (var plot in near.Where(plot => told is null || !told.Plots.Contains(plot.Id)))
@@ -120,6 +121,8 @@ internal sealed partial class BuildingProps(RpcHandlers rpc, OnlinePlayers onlin
 
         _told[player] = new ToldPlots(area, ids);
     }
+
+    private static float RoleOf(PlotRecord plot) => plot.IsHome ? Home : PlotSaleRules.ShowsSign(plot) ? PlotOutside : PlotOutsideNoSign;
 
     private void SendPieces(OnlinePlayer player, long plotId, IReadOnlyList<PlotObjectRecord> pieces)
     {

@@ -150,5 +150,17 @@
   "building.locked": "Zamknięte na klucz.",
   "building.locked_now": "Zamknięte: otworzą to tylko ci, którzy budują na tej działce.",
   "building.unlocked_now": "Otwarte: każdy może to otworzyć.",
-  "building.lock_nothing_near": "W zasięgu nie ma pojemnika ani drzwi działki, na której budujesz."
+  "building.lock_nothing_near": "W zasięgu nie ma pojemnika ani drzwi działki, na której budujesz.",
+  "building.need_materials": "Za mało materiałów: brakuje jeszcze {materials}.",
+  "building.undo_needs_materials": "Żeby to cofnąć, w plecaku musi znowu być {materials}.",
+  "building.removed_back": "Usunięto: {name}, {materials} wraca do plecaka.",
+  "building.removed_many_back": {
+    "one": "Usunięto {count} element, {materials} wraca do plecaka.",
+    "few": "Usunięto {count} elementy, {materials} wraca do plecaka.",
+    "many": "Usunięto {count} elementów, {materials} wraca do plecaka.",
+    "other": "Usunięto {count} elementu, {materials} wraca do plecaka."
+  },
+  "building.sale_sold": "Działka #{id} sprzedana za {price} sztuk złota, które są już na twoim koncie w banku.",
+  "building.offered_for_sale": "Działka #{id} jest na sprzedaż za {price} sztuk złota. Jej tabliczka stoi, dopóki się nie sprzeda albo jej nie wycofasz.",
+  "building.offer_withdrawn": "Działka #{id} nie jest już na sprzedaż. Tabliczki nie ma."
 }

@@ -231,6 +231,23 @@
   object-fit: contain;
 }
 
+/* A building material's icon, cut from the trader's sheet of the game's icons. */
+.architect__material-icon {
+  --cell: 22px;
+  display: inline-block;
+  flex: none;
+  width: var(--cell);
+  height: var(--cell);
+  background-image: url("../trader/wares.webp");
+  background-size: calc(var(--columns) * var(--cell)) auto;
+  background-position: calc(var(--col) * -1 * var(--cell)) calc(var(--row) * -1 * var(--cell));
+  background-repeat: no-repeat;
+}
+
+.architect__material-icon--small {
+  --cell: 18px;
+}
+
 /* The tools: the game's icon over a short name, the key in the corner, lit as the inventory's picked row. */
 .architect__tools {
   display: flex;
@@ -462,6 +479,26 @@
   color: var(--ink-soft);
 }
 
+.architect__piece-cost {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* More of it than the pack holds: the server refuses the placing, so the tile says so first. */
+.architect__cost--short {
+  color: var(--problem);
+}
+
+.architect__cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
 .architect__catalogue-foot {
   display: flex;
   align-items: center;
@@ -602,6 +639,15 @@
   min-height: 200px;
   padding: 30px 32px;
   pointer-events: auto;
+}
+
+/* The owner's panel holds more than its builders: on a short screen the whole of it scrolls, nothing in it shrinks. */
+.architect__list-panel--scroll {
+  overflow-y: auto;
+}
+
+.architect__list-panel.architect__list-panel--scroll > * {
+  flex: none;
 }
 
 .architect__list {

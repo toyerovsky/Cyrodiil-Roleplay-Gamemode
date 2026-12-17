@@ -90,5 +90,5 @@ public sealed class ArchitectChangeRegistryTests
     }
 
     private static ArchitectChange Change(ArchitectChangeKind kind, long plot, long piece) =>
-        new(kind, plot, piece, "furniture.table", Vector3.Zero, Vector3.Zero, []);
+        new(kind, plot, piece, "furniture.table", Vector3.Zero, Vector3.Zero, [], MaterialBill.Empty, MaterialBill.Empty);
 }

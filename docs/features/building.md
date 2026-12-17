@@ -6,7 +6,8 @@ Plots of land the staff mark out on a grid, and pieces of the game's own buildin
 from architect mode: a page over the game with a catalogue of pieces, each drawn by the game, dragged into the world
 under the mouse, seen from a camera of the mode's own over the plot. The staff on duty build on every plot and mark
 them. A player buys a plot for sale at its sign and builds on it, with the characters they let build there and, when
-they share it, their faction's ranks that hold Build. Everything placed stands finished at once, for no cost yet.
+they share it, their faction's ranks that hold Build, and may put it up for sale again. Everything placed stands
+finished at once, paid for in building materials (planks, stone bricks, iron ore) from the builder's pack.
 
 ## 2. Rules (as the staff see them)
 
@@ -205,6 +206,32 @@ they share it, their faction's ranks that hold Build. Everything placed stands f
   `building` in `server/config.json`, 1 by default), or the plot is another's or theirs already.
 - **The page closes** when the player walks more than 5 m off, the plot goes, or the player leaves the world. It follows
   the purse and the plot while open: a plot bought by someone else meanwhile shows as taken.
+- **The sign stands** while nobody owns the plot (for sale or kept off it by the staff), and on an owned plot only while
+  its owner offers it. An owned plot not offered has no sign, and H finds nothing there.
+- **Selling one's plot**: Owner in architect mode, Sale: a price in gold (1 to 10,000,000) and Put up for sale, or Take
+  off sale. The sign comes back at the plot at once for everyone near. A buyer pays at the sign as for any plot; the
+  gold goes into the seller's bank account, online or not, with a line in their chat if they are on. The buyer takes the
+  plot with all that stands on it; the seller's builders and the faction share end, and the plot is off sale again.
+
+## 2a2. Building materials (as a player sees it)
+
+- **Every piece costs materials** from the builder's pack, taken as it is placed: a bed 2 Plank, a chest 2 Plank and 1
+  Iron Ore, a fireplace 5 Stone Brick, a house frame 12 Plank, a whole house 30 Plank, 10 Stone Brick and 2 Iron Ore, a
+  fence 1 Plank, a catalog prop by its size. A placing the pack cannot pay for is refused with what is missing.
+- **Where they come from**: Plank is the Jobs mod's plank from felling trees (the custom item `jobs.firewood`), Stone
+  Brick any of the game's five from the quarry, Iron Ore from ore nodes. A trader set up as `/anpc here trader builder`
+  (the builder's supplies) sells all three with a torch and a repair hammer.
+- **Taking a piece away gives back half** of what was paid for it, rounded down. Ctrl+Z of a placing gives everything
+  back; Ctrl+Z of a removal takes back what the removal gave, and is refused while the pack lacks it. A piece taken
+  apart keeps what was paid with its first part.
+- **The page shows** the materials in the pack in the bar, and each piece's cost on its tile, the materials the pack is
+  short of in red. It follows the pack once a second.
+- **The staff on duty** build for nothing and are given nothing back. Pieces placed before costs came in were paid
+  nothing and give nothing back. A home's own starting pieces cost nothing.
+- **Server owners** set the materials (`materials`: a key, a name, the items that count as it, `0x...` or
+  `custom:<key>`) and the prices (`costRules`, the first rule a piece matches: by key or key start with `*`, a word of
+  its name, its category, its kind of object or a prop's size) in `building` in `server/config.json`. A wrong rule
+  stops the mod at start.
 
 ## 2b. Building on a plot (as a player sees it)
 
@@ -321,7 +348,8 @@ Both commands are an administrator's. Reading a sign is everyone's.
 
 - **Database**: `plots` (area, first tile, width and depth in tiles, ground height, height, kind, price, weekly tax,
   owner, the sign's spot) and `plot_objects` (plot, the piece's key, position, rotation, state). A plot taken away takes
-  its pieces with it. A deleted owner leaves the plot for sale.
+  its pieces with it. A character deleted from the database leaves its plot with no owner and off sale (a bought plot
+  is off sale), as an event plot, until the staff put it up for sale.
 - **In memory**: `Plots` keeps the plots (`PlotRegistry`), the pieces on them (`PlotObjectRegistry`) and the catalogue
   (`PieceRegistry`). Every change is written first and kept after.
 - **The pieces in the world**: each player's game stands the signs and pieces of the plots near its character as meshes
@@ -412,8 +440,21 @@ Both commands are an administrator's. Reading a sign is everyone's.
   owns that is off sale as `NotForSale`, and `PlotAccessRules` lets the builders the staff let build on such a plot.
 - **The limits**: `Architects.RefuseMore` before a piece is placed, a piece taken apart into more and a removal undone.
 - **Buying**: `PlotSales` judges the buyer (`PlotSaleRules.Judge`), takes the gold, then writes the owner with
-  `PlotBook.BuyAsync`, a single update that holds only while the plot has no owner, so of two buyers at once one gets it
-  and the other has the gold back. A failed write gives the gold back too. Audit `economy.plot_buy`.
+  `PlotBook.BuyAsync`, an update that holds only while the plot still has the seller it had (nobody, or its owner) and
+  is still for sale, so of two buyers at once one gets it and the other has the gold back. A failed write gives the gold
+  back too. In the same transaction the plot goes off sale and unshared, and its builders go. The seller is paid by
+  `BankAccounts.DepositAsync`. Audit `economy.plot_buy`, with the seller.
+- **Resale**: `plots.for_sale` on an owned plot means its owner offers it (`Architects.OnSaleAsked`,
+  `PlotBook.SetSaleAsync`, audit `plot.offer_for_sale`); the migration `PlotResale` took every owned plot off sale.
+  `PlotSaleRules.ShowsSign` decides the sign: `BuildingProps` sends each plot's role (0 home, 1 outside with its sign, 2
+  outside without) and tells the plots again on a change, and the client's `BuildingProps` stands or takes down the sign.
+- **Materials**: `BuildingMaterials` counts, takes and gives the materials in a pack (`Inventories`), all of a bill or
+  none; `PieceCosts` prices a piece from `BuildingSettings.CostRules` (a catalog prop's size from `PropIndex.SizeOf`);
+  `MaterialBill` is a bill, stored as `iron:1,plank:2` in `plot_objects.paid`. `Architects` takes the bill before a
+  placing and gives it back if the placing fails, gives half back on a removal (`GiveBack`), and records what moved in
+  `ArchitectChange.Moved` so an undo moves it the other way. The page gets the pack's materials and `pays` in its state,
+  each piece's cost with the pieces and the catalog's search results, and a new state when the pack changes
+  (`ArchitectSession.Held`, looked at every second).
 - **Strays**: the server holds a cell's objects only while a player is near it, so a piece of furniture, a container or a
   door whose piece goes while its cell is not loaded (a plot removed from the admin panel far away) cannot be deleted
   then. `BuildingReferences.Delete` keeps its ref id in `stray_references` and tries again every second; it goes once
@@ -467,8 +508,8 @@ Both commands are an administrator's. Reading a sign is everyone's.
 
 ## 5. Not built yet
 
-- Players: selling a plot back; a plot owned by a faction itself rather than shared by its owner.
-- Materials for each piece, the plot's storage in a window, blueprints built when the storage holds the materials.
+- Players: a plot owned by a faction itself rather than shared by its owner.
+- The plot's storage in a window, blueprints built when the storage holds the materials.
 - The weekly tax and what happens when it is not paid.
 - Removing the flora on a plot (trees, bushes and rocks are the SDK's `IFoliage`, plants are `Flora` entities).
 - Snapping to the piece next to the one carried.

@@ -1499,6 +1499,12 @@ namespace CyrodiilRP.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("collides");
 
+                    b.Property<string>("Paid")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("paid");
+
                     b.Property<string>("Piece")
                         .IsRequired()
                         .HasMaxLength(64)

@@ -107,7 +107,7 @@ public sealed class HomeTests
         Assert.Contains(settings.HouseShells, each => each.Buildings.Contains(settings.ShellFallback));
         Assert.Contains(settings.HouseShells, each => each.Buildings.Contains("AnvilLCHouse01"));
 
-        var start = new PlotObjectRecord(1, 2, "prop.farmhouseinterior01", Vector3.Zero, Vector3.Zero, PlotObjectState.Built, 0, true, HomeStartRefs.Shell);
+        var start = new PlotObjectRecord(1, 2, "prop.farmhouseinterior01", Vector3.Zero, Vector3.Zero, PlotObjectState.Built, 0, true, HomeStartRefs.Shell, MaterialBill.Empty);
         Assert.True(HomeStartRefs.IsStart(start));
         Assert.True(HomeStartRefs.IsStart(start with { PlacedByRef = HomeStartRefs.Start }));
         Assert.False(HomeStartRefs.IsStart(start with { PlacedByRef = "account:someone" }));

@@ -15,8 +15,17 @@ internal static class PlotSaleRules
         null when !plot.ForSale => PlotStanding.NotForSale,
         null => PlotStanding.ForSale,
         var owner when owner == characterId => PlotStanding.Yours,
+        _ when plot.ForSale => PlotStanding.ForSale,
         _ => PlotStanding.Taken,
     };
+
+    // A home has none. One owned stands at its plot only while its owner offers it; one nobody owns always, for sale or not.
+    public static bool ShowsSign(PlotRecord plot) => !plot.IsHome && (plot.OwnerCharacterId is null || plot.ForSale);
+
+    // The price an owner may ask: at least 1 gold, at most what a purse holds.
+    public const int MostPrice = 10_000_000;
+
+    public static bool IsPrice(int price) => price is >= 1 and <= MostPrice;
 
     // Owned: how many plots the buyer owns now. Most: how many a character may own.
     public static SaleVerdict Judge(PlotRecord plot, long characterId, int owned, int most, int gold) => StandingOf(plot, characterId) switch

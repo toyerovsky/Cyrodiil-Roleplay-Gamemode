@@ -45,7 +45,33 @@ public sealed class PlotSaleRulesTests
         Assert.Equal(SaleVerdict.Yours, PlotSaleRules.Judge(Plot(owner: Buyer), Buyer, owned: 1, OneAllowed, gold: Price * 2));
     }
 
+    [Fact]
+    public void An_owner_offering_their_plot_sells_it_to_another_and_its_sign_stands_only_while_it_is_offered()
+    {
+        var offered = Plot(owner: Other) with { ForSale = true };
+
+        Assert.Equal(PlotStanding.ForSale, PlotSaleRules.StandingOf(offered, Buyer));
+        Assert.Equal(PlotStanding.Yours, PlotSaleRules.StandingOf(offered, Other));
+        Assert.Equal(SaleVerdict.Accepted, PlotSaleRules.Judge(offered, Buyer, owned: 0, OneAllowed, gold: Price));
+        Assert.Equal(SaleVerdict.Yours, PlotSaleRules.Judge(offered, Other, owned: 1, OneAllowed, gold: Price));
+        Assert.True(PlotSaleRules.ShowsSign(offered));
+        Assert.False(PlotSaleRules.ShowsSign(Plot(owner: Other)));
+        Assert.True(PlotSaleRules.ShowsSign(Plot(owner: null)));
+        Assert.True(PlotSaleRules.ShowsSign(Plot(owner: null) with { ForSale = false }));
+        Assert.False(PlotSaleRules.ShowsSign(Plot(owner: null) with { HomeOf = 3 }));
+    }
+
+    [Fact]
+    public void An_owner_asks_at_least_one_gold_and_at_most_what_a_purse_holds()
+    {
+        Assert.False(PlotSaleRules.IsPrice(0));
+        Assert.False(PlotSaleRules.IsPrice(-5));
+        Assert.True(PlotSaleRules.IsPrice(1));
+        Assert.True(PlotSaleRules.IsPrice(PlotSaleRules.MostPrice));
+        Assert.False(PlotSaleRules.IsPrice(PlotSaleRules.MostPrice + 1));
+    }
+
     private static PlotRecord Plot(long? owner) =>
-        new(1, "L_Tamriel", new PlotBox(0, 0, 10, 4, 100f, 1500f), PlotKind.Residential, Price, 100, owner, Vector3.Zero, 0f, SharedWithFaction: false, ForSale: true,
+        new(1, "L_Tamriel", new PlotBox(0, 0, 10, 4, 100f, 1500f), PlotKind.Residential, Price, 100, owner, Vector3.Zero, 0f, SharedWithFaction: false, ForSale: owner is null,
             HomeOf: null, Interior: null);
 }

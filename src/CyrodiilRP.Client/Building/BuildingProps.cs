@@ -187,7 +187,10 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
     }
 
     // Handle: the sign standing, null for a home, which has none.
-    private sealed record StandingPlot(PlotBox Box, Prop Sign, LocalPropHandle? Handle, bool IsHome);
+    private sealed record StandingPlot(PlotBox Box, Prop Sign, LocalPropHandle? Handle, PlotRole Role)
+    {
+        public bool IsHome => Role == PlotRole.Home;
+    }
 
     // PlotId: the plot it stands on. Handle: null while architect mode carries it, and for the game's own object (RefId).
     // Collides: it blocks whoever walks into it. Light: the light it brings, null for none, and LightHandle that light while
@@ -278,6 +281,20 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
         return piece with { Handle = null, LightHandle = null };
     }
 
+    private PlotRole PlotRoleOf(float number) => number switch
+    {
+        0f => PlotRole.Home,
+        1f => PlotRole.Outside,
+        2f => PlotRole.OutsideNoSign,
+        _ => LogUnknownPlotRole(number),
+    };
+
+    private PlotRole LogUnknownPlotRole(float number)
+    {
+        logger.LogError("[CyrodiilRP] The server sent a plot of role {Role}, which is none.", number);
+        return PlotRole.Outside;
+    }
+
     private PieceRole RoleOf(float number) => number switch
     {
         0f => PieceRole.Plain,
@@ -339,12 +356,12 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
             var at = index * NumbersPerPlot;
             var box = new PlotBox((int)numbers[at], (int)numbers[at + 1], (int)numbers[at + 2], (int)numbers[at + 3], numbers[at + 4], numbers[at + 5]);
             var sign = new Prop(signAsset, new Vector3(numbers[at + 6], numbers[at + 7], numbers[at + 8]), new Vector3(0f, numbers[at + 9], 0f), 1f);
-            wanted[ids[index]] = new StandingPlot(box, sign, null, numbers[at + 10] == 0f);
+            wanted[ids[index]] = new StandingPlot(box, sign, null, PlotRoleOf(numbers[at + 10]));
         }
 
         foreach (var (id, plot) in _plots.ToList())
         {
-            if (wanted.TryGetValue(id, out var still) && still.Sign == plot.Sign && still.IsHome == plot.IsHome)
+            if (wanted.TryGetValue(id, out var still) && still.Sign == plot.Sign && still.Role == plot.Role)
             {
                 _plots[id] = plot with { Box = still.Box };
                 continue;
@@ -355,7 +372,7 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
         }
 
         foreach (var (id, plot) in wanted.Where(pair => !_plots.ContainsKey(pair.Key)))
-            _plots[id] = plot.IsHome ? plot : plot with { Handle = props.Place(plot.Sign, collides: true) };
+            _plots[id] = plot.Role == PlotRole.Outside ? plot with { Handle = props.Place(plot.Sign, collides: true) } : plot;
 
         var gone = _pieces.Where(pair => !wanted.ContainsKey(pair.Value.PlotId)).Select(pair => pair.Key).ToList();
         foreach (var id in gone)

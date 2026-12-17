@@ -136,7 +136,7 @@
   "ui.architect.gizmo_tool_label": "Uchwyty",
   "ui.architect.gizmo_tool.Move": "Przesuwanie",
   "ui.architect.gizmo_tool.Turn": "Obracanie",
-  "ui.architect.builders": "Budujący",
+  "ui.architect.builders": "Właściciel",
   "ui.architect.builders_title": "Budujący",
   "ui.architect.builders_none": "Tylko ty tu budujesz.",
   "ui.architect.builder_remove": "Odbierz",
@@ -196,5 +196,15 @@
   "ui.architect.legend.leave": "Wyjdź",
   "ui.architect.legend.mouse_left": "Lewy przycisk myszy",
   "ui.architect.legend.mouse_right": "Prawy przycisk myszy",
-  "ui.architect.legend.mouse_middle": "Kółko myszy"
+  "ui.architect.legend.mouse_middle": "Kółko myszy",
+  "ui.architect.material_amount": "{count} {name}",
+  "ui.architect.materials_held": "Materiały budowlane w plecaku: {materials}",
+  "ui.architect.cost": "Koszt: {cost}",
+  "ui.architect.cost_short": "Koszt: {cost}, więcej niż masz w plecaku",
+  "ui.architect.sale_title": "Sprzedaż",
+  "ui.architect.sale_price": "Cena w złocie",
+  "ui.architect.sale_offer": "Wystaw na sprzedaż",
+  "ui.architect.sale_offered": "Na sprzedaż za {price} sztuk złota. Tabliczka stoi przy działce.",
+  "ui.architect.sale_withdraw": "Wycofaj ze sprzedaży",
+  "ui.architect.sale_hint": "Kupujący płaci przy tabliczce i bierze działkę ze wszystkim, co na niej stoi. Złoto trafia na twoje konto w banku."
 }

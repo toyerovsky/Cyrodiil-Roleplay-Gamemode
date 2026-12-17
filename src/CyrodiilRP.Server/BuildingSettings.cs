@@ -7,6 +7,9 @@ namespace CyrodiilRP.Server;
 internal sealed class BuildingSettings
 {
     public const string HomeMarkerKey = "marker.home";
+    private const string Plank = "plank";
+    private const string Stone = "stone";
+    private const string Iron = "iron";
     private const string Static = "static";
     private const string FurnitureFolder = "furniture";
     private const string ContainerFolder = "container";
@@ -246,12 +249,61 @@ internal sealed class BuildingSettings
     // these whole.
     public List<KitSettings> Kits { get; set; } = ShippedKits.All();
 
+    // What building takes: the materials, and the rules of what each piece costs. A piece no rule matches costs nothing.
+    public List<MaterialSettings> Materials { get; set; } =
+    [
+        new() { Key = Plank, Name = "Plank", Items = ["custom:jobs.firewood"] },
+        new() { Key = Stone, Name = "Stone Brick", Items = ["0x00025946", "0x00025947", "0x00025948", "0x00025949", "0x0002594A"] },
+        new() { Key = Iron, Name = "Iron Ore", Items = ["0x040014C0"] },
+    ];
+
+    public List<CostRuleSettings> CostRules { get; set; } =
+    [
+        Cost(words: ["fireplace", "hearth"], cost: Of(stone: 5)),
+        Cost(pieces: ["farm.forge"], cost: Of(stone: 6, iron: 2)),
+        Cost(pieces: ["farm.anvil"], cost: Of(iron: 4)),
+        Cost(pieces: ["farm.well", "farm.well-stone"], cost: Of(stone: 8)),
+        Cost(pieces: ["farm.fire-pit"], cost: Of(stone: 3)),
+        Cost(pieces: ["house.tent-*"], cost: Of(plank: 4)),
+        Cost(pieces: ["house.frame-*"], cost: Of(plank: 12)),
+        Cost(pieces: ["house.inn"], cost: Of(plank: 50, stone: 20, iron: 4)),
+        Cost(category: PieceCategory.Houses, cost: Of(plank: 30, stone: 10, iron: 2)),
+        Cost(pieces: ["farm.stable*"], cost: Of(plank: 20)),
+        Cost(pieces: ["floor.brick*"], cost: Of(stone: 4)),
+        Cost(category: PieceCategory.Floors, cost: Of(plank: 3)),
+        Cost(category: PieceCategory.Kits, cost: Of(plank: 2)),
+        Cost(objectKind: PieceObject.Container, cost: Of(plank: 2, iron: 1)),
+        Cost(objectKind: PieceObject.Door, cost: Of(plank: 3, iron: 1)),
+        Cost(objectKind: PieceObject.Furniture, cost: Of(plank: 2)),
+        Cost(category: PieceCategory.Lights, cost: Of(iron: 1)),
+        Cost(category: PieceCategory.Fences, cost: Of(plank: 1)),
+        Cost(size: PropSize.Large, cost: Of(plank: 6, stone: 2)),
+        Cost(size: PropSize.Medium, cost: Of(plank: 3)),
+        Cost(cost: Of(plank: 1)),
+    ];
+
+    private static CostRuleSettings Cost(Dictionary<string, int> cost, List<string>? pieces = null, List<string>? words = null,
+        PieceCategory? category = null, PieceObject? objectKind = null, PropSize? size = null) =>
+        new() { Pieces = pieces ?? [], Words = words ?? [], Category = category, Object = objectKind, Size = size, Cost = cost };
+
+    private static Dictionary<string, int> Of(int plank = 0, int stone = 0, int iron = 0) =>
+        new Dictionary<string, int> { [Plank] = plank, [Stone] = stone, [Iron] = iron }.Where(each => each.Value > 0).ToDictionary();
+
     // The drawer's whole catalogue: the pieces, then every kit's parts.
     public IEnumerable<PieceSettings> ListPieces() => Pieces.Concat(Kits.SelectMany(kit => kit.ToPieces()));
 
     // A server owner's mistake stops the mod at start rather than turning into a rule nobody meant.
     public void Check()
     {
+        if (Materials.Count == 0 || Materials.Any(material => string.IsNullOrWhiteSpace(material.Key) || string.IsNullOrWhiteSpace(material.Name)
+                || material.Items.Count == 0 || material.Items.Any(item => !MaterialItems.IsItem(item)))
+            || Materials.Select(material => material.Key).Distinct(StringComparer.Ordinal).Count() != Materials.Count)
+            throw new InvalidOperationException("building in config.json: every material needs a key of its own, a name and items, each \"0x...\" or \"custom:<key>\".");
+
+        var materialKeys = Materials.Select(material => material.Key).ToHashSet(StringComparer.Ordinal);
+        if (CostRules.Any(rule => rule.Cost.Count == 0 || rule.Cost.Any(each => !materialKeys.Contains(each.Key) || each.Value < 1)))
+            throw new InvalidOperationException("building in config.json: every cost rule names one or more materials, each a key of materials and a count of 1 or more.");
+
         if (MostTiles < 1 || PlotHeight <= 0f || PlotPrice < 0 || PlotWeeklyTax < 0 || PlotsPerCharacter < 1)
             throw new InvalidOperationException("building in config.json: mostTiles and plotsPerCharacter must be 1 or more, plotHeight above 0, plotPrice and plotWeeklyTax 0 or more.");
 

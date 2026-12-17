@@ -1,3 +1,5 @@
+using CyrodiilRP.Server;
+using CyrodiilRP.Server.Building;
 using CyrodiilRP.Server.Traders;
 using CyrodiilRP.Tests.Fakes;
 
@@ -122,6 +124,16 @@ public sealed class WareCatalogTests
 
         Assert.All(WareCatalog.Shipped.Shops.SelectMany(shop => shop.Wares).Select(ware => ware.Category).Distinct(),
             category => Assert.Contains($"\"ui.trader.category.{category}\"", names, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_builders_supplies_sell_an_item_of_every_building_material()
+    {
+        var builder = WareCatalog.Shipped.FindShop("builder");
+
+        Assert.NotNull(builder);
+        Assert.All(new BuildingSettings().Materials, material => Assert.Contains(builder.Wares, ware => material.Items.Any(item =>
+            MaterialItems.IsCustom(item, out var key) ? ware.CustomKey == key : MaterialItems.IsForm(item, out var form) && ware.FormId == form)));
     }
 
     private static string BuildStocks(string shops, string prices = "{}", string custom = "{}") =>

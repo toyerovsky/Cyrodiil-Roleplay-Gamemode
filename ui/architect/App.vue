@@ -9,6 +9,7 @@ import { makeTabId, RpButton, RpChip, RpField, RpKey, RpPanel, RpTabs } from "..
 import { PROP_SEARCH_MOST_LENGTH } from "../shared/limits.js";
 import { fill, usePageTexts } from "../shared/locale.js";
 import { isComposing, isHeldPress, readCode } from "../shared/press.js";
+import { WARE_COLUMNS, WARE_ICONS } from "../trader/wares.js";
 import { keyGroups, legendOf } from "./legend.js";
 
 const props = defineProps({ bridge: { type: Object, required: true } });
@@ -121,6 +122,7 @@ const buildersOpen = ref(false);
 // The chooser of the plot's home, its interior.
 const homeOpen = ref(false);
 const inviteNumber = ref("");
+const salePrice = ref("");
 const listFilter = ref("");
 // The row last clicked in the list, where a Shift+click picks from.
 let listAnchor = null;
@@ -198,6 +200,27 @@ const SHELL_PERCENT = 60;
 const shellPercent = ref(SHELL_PERCENT);
 const homeInterior = computed(() => (view.value?.interiors ?? []).find((interior) => interior.key === view.value?.plot?.home) ?? null);
 const invitable = computed(() => /^\d{1,5}$/.test(inviteNumber.value.trim()));
+const salePriceValid = computed(() => {
+  const text = salePrice.value.trim();
+  return /^\d{1,8}$/.test(text) && Number(text) >= 1 && Number(text) <= (view.value.plot?.mostSalePrice ?? 0);
+});
+
+// The building materials the pack holds, and what a piece costs of them while the builder pays (the staff on duty do not).
+// The trader's icon of each material the mod ships, by its key.
+const MATERIAL_WARES = { plank: "Plank", stone: "StoneWallStone01", iron: "DL9Gem0IronNugget" };
+const materials = computed(() => view.value?.materials ?? []);
+const pays = computed(() => !!view.value?.pays);
+const heldOf = (key) => materials.value.find((material) => material.key === key)?.count ?? 0;
+const materialName = (key) => materials.value.find((material) => material.key === key)?.name ?? key;
+const materialIcon = (key) => {
+  const place = WARE_ICONS[MATERIAL_WARES[key]];
+  return place === undefined ? null : { "--columns": WARE_COLUMNS, "--col": place % WARE_COLUMNS, "--row": Math.floor(place / WARE_COLUMNS) };
+};
+const costOf = (piece) => (pays.value ? (piece.cost ?? []) : []);
+const affords = (piece) => costOf(piece).every((amount) => heldOf(amount.material) >= amount.count);
+const amountsText = (amounts) => amounts.map((amount) => fill(t.value.material_amount, { count: amount.count, name: amount.name ?? materialName(amount.material) })).join(", ");
+const costLabel = (piece) => fill(affords(piece) ? t.value.cost : t.value.cost_short, { cost: amountsText(costOf(piece)) });
+const materialsLabel = computed(() => fill(t.value.materials_held, { materials: amountsText(materials.value) }));
 
 function distanceToSegment(point, from, to) {
   const along = [to[0] - from[0], to[1] - from[1]];
@@ -764,6 +787,12 @@ function toggleHome() {
   }
 }
 
+function offerForSale() {
+  if (!salePriceValid.value) return;
+  props.bridge.offerForSale(true, Number(salePrice.value.trim()));
+  salePrice.value = "";
+}
+
 function inviteBuilder() {
   if (!invitable.value) return;
   props.bridge.inviteBuilder(Number(inviteNumber.value.trim()));
@@ -1223,6 +1252,11 @@ onUnmounted(() => {
             <img class="architect__fact-icon" :src="chip.icon" alt="">{{ chip.text }}
           </li>
         </ul>
+        <ul v-if="building && pays && materials.length" class="architect__facts architect__materials" :aria-label="materialsLabel" data-materials>
+          <li v-for="material in materials" :key="material.key" class="architect__fact" :title="material.name" :data-material="material.key" aria-hidden="true">
+            <span v-if="materialIcon(material.key)" class="architect__material-icon" :style="materialIcon(material.key)" />{{ fill(t.material_amount, { count: material.count, name: material.name }) }}
+          </li>
+        </ul>
       </div>
       <nav class="architect__tools" :aria-label="t.tools_label">
         <button v-if="building" type="button" class="architect__tool" data-action="catalogue" :aria-expanded="catalogue" @click="toggleCatalogue">
@@ -1397,7 +1431,7 @@ onUnmounted(() => {
       <p class="architect__list-hint">{{ t.home_hint }}</p>
     </aside>
 
-    <aside v-if="building && owner && buildersOpen && !playing" class="architect__list-panel architect__sheet" :style="listStyle" :aria-label="t.builders_title" data-builders>
+    <aside v-if="building && owner && buildersOpen && !playing" class="architect__list-panel architect__list-panel--scroll architect__sheet" :style="listStyle" :aria-label="t.builders_title" data-builders>
       <p class="architect__setting-name architect__sheet-title">{{ t.builders_title }}</p>
       <ul v-if="view.plot.builders.length" class="architect__list" :aria-label="t.builders_title">
         <li v-for="builder in view.plot.builders" :key="builder.character" class="architect__list-row architect__builder" :data-builder="builder.character">
@@ -1425,6 +1459,16 @@ onUnmounted(() => {
         {{ t.share }}
       </RpChip>
       <p class="architect__list-hint">{{ view.plot.hasFaction || view.plot.sharedWithFaction ? t.share_hint : t.share_no_faction }}</p>
+      <p class="architect__setting-name architect__sheet-title">{{ t.sale_title }}</p>
+      <template v-if="view.plot.forSale">
+        <p class="architect__plot-facts" data-sale-offered>{{ fill(t.sale_offered, { price: view.plot.salePrice }) }}</p>
+        <RpButton data-action="withdraw-sale" @click="props.bridge.offerForSale(false, 0)">{{ t.sale_withdraw }}</RpButton>
+      </template>
+      <form v-else class="architect__invite" novalidate data-sale @submit.prevent="offerForSale">
+        <RpField v-model="salePrice" :label="t.sale_price" inputmode="numeric" data-field="sale-price" />
+        <RpButton type="submit" data-action="offer-sale" :disabled="!salePriceValid">{{ t.sale_offer }}</RpButton>
+      </form>
+      <p class="architect__list-hint">{{ t.sale_hint }}</p>
     </aside>
 
     <section v-if="building && group" class="architect__picked architect__sheet" :aria-label="fill(t.picked_many, { count: pickedIds.length })" data-picked data-group>
@@ -1498,6 +1542,11 @@ onUnmounted(() => {
                 <span v-else class="architect__picture architect__picture--waiting" />
                 <span class="architect__piece-name">{{ piece.name }}</span>
                 <span class="architect__piece-use">{{ t[`use.${piece.use}`] }}</span>
+                <span v-if="costOf(piece).length" class="architect__piece-cost" :class="{ 'architect__piece-cost--short': !affords(piece) }" :aria-label="costLabel(piece)" data-cost>
+                  <span v-for="amount in costOf(piece)" :key="amount.material" class="architect__cost" :class="{ 'architect__cost--short': heldOf(amount.material) < amount.count }" aria-hidden="true">
+                    <span v-if="materialIcon(amount.material)" class="architect__material-icon architect__material-icon--small" :style="materialIcon(amount.material)" />{{ fill(t.material_amount, { count: amount.count, name: materialName(amount.material) }) }}
+                  </span>
+                </span>
               </button>
             </li>
             <li v-if="found.props.length" class="architect__shelf" data-from-catalog>{{ t.from_catalog }}</li>
@@ -1508,6 +1557,11 @@ onUnmounted(() => {
               <span v-else class="architect__picture architect__picture--waiting" />
               <span class="architect__piece-name">{{ prop.name }}</span>
               <span class="architect__piece-use">{{ propFacts(prop) }}</span>
+              <span v-if="costOf(prop).length" class="architect__piece-cost" :class="{ 'architect__piece-cost--short': !affords(prop) }" :aria-label="costLabel(prop)" data-cost>
+                <span v-for="amount in costOf(prop)" :key="amount.material" class="architect__cost" :class="{ 'architect__cost--short': heldOf(amount.material) < amount.count }" aria-hidden="true">
+                  <span v-if="materialIcon(amount.material)" class="architect__material-icon architect__material-icon--small" :style="materialIcon(amount.material)" />{{ fill(t.material_amount, { count: amount.count, name: materialName(amount.material) }) }}
+                </span>
+              </span>
             </button>
           </li>
           <li v-if="moreProps" class="architect__more">
@@ -1521,6 +1575,11 @@ onUnmounted(() => {
               <span v-else class="architect__picture architect__picture--waiting" />
               <span class="architect__piece-name">{{ piece.name }}</span>
               <span class="architect__piece-use">{{ t[`use.${piece.use}`] }}</span>
+              <span v-if="costOf(piece).length" class="architect__piece-cost" :class="{ 'architect__piece-cost--short': !affords(piece) }" :aria-label="costLabel(piece)" data-cost>
+                <span v-for="amount in costOf(piece)" :key="amount.material" class="architect__cost" :class="{ 'architect__cost--short': heldOf(amount.material) < amount.count }" aria-hidden="true">
+                  <span v-if="materialIcon(amount.material)" class="architect__material-icon architect__material-icon--small" :style="materialIcon(amount.material)" />{{ fill(t.material_amount, { count: amount.count, name: materialName(amount.material) }) }}
+                </span>
+              </span>
             </button>
           </li>
         </ul>

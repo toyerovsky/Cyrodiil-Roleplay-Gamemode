@@ -413,6 +413,11 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
 
     public event Action<PlayerId, bool>? ArchitectShareAsked;
 
+    public event Action<PlayerId, bool, int>? ArchitectSaleAsked;
+
+    partial void OnArchitectOfferForSale(RpcContext context, bool forSale, int price) =>
+        callbacks.Raise("rpc.architect_offer_for_sale", ArchitectSaleAsked, context.Sender, forSale, price);
+
     partial void OnArchitectInviteBuilder(RpcContext context, int player) =>
         callbacks.Raise("rpc.architect_invite_builder", ArchitectInviteAsked, context.Sender, player);
 

@@ -6,6 +6,8 @@ namespace CyrodiilRP.Server.Building;
 // plots, move signs and remove plots, which a player's page does not offer. Plot: null while choosing or marking.
 // Plots: the ones within reach while choosing, the nearest first. Form: what a new plot starts with, and its limits.
 // Presets: the drawer's tabs that list the catalog's props under their own pieces. Interiors: what a plot's home may be.
+// Pays: the builder pays for pieces in materials (the staff on duty do not). Materials: every building material and how
+// much of it the pack holds.
 internal sealed record ArchitectView(
     ArchitectTool Tool,
     bool Staff,
@@ -15,4 +17,6 @@ internal sealed record ArchitectView(
     IReadOnlyList<PieceCategory> Categories,
     IReadOnlyList<PieceCategory> Presets,
     ArchitectFormView Form,
-    IReadOnlyList<ArchitectInteriorView> Interiors);
+    IReadOnlyList<ArchitectInteriorView> Interiors,
+    bool Pays,
+    IReadOnlyList<ArchitectMaterialView> Materials);

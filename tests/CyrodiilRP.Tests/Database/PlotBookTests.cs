@@ -81,12 +81,62 @@ public sealed class PlotBookTests(PostgresFixture pg) : IClassFixture<PostgresFi
         var second = await Seeds.CreateCharacterAsync(pg.Factory);
         var plot = await AddPlotAsync();
 
-        Assert.True(await pg.RunAsync(db => PlotBook.BuyAsync(db, plot, first.Id, default)));
-        Assert.False(await pg.RunAsync(db => PlotBook.BuyAsync(db, plot, second.Id, default)));
+        Assert.True(await pg.RunAsync(db => PlotBook.BuyAsync(db, plot, null, first.Id, default)));
+        Assert.False(await pg.RunAsync(db => PlotBook.BuyAsync(db, plot, null, second.Id, default)));
+        Assert.False(await pg.RunAsync(db => PlotBook.BuyAsync(db, plot, first.Id, second.Id, default)));
         Assert.Equal(first.Id, await pg.RunAsync(db => db.Plots.Where(p => p.Id == plot).Select(p => p.OwnerCharacterId).SingleAsync()));
+        Assert.False(await pg.RunAsync(db => db.Plots.Where(p => p.Id == plot).Select(p => p.ForSale).SingleAsync()));
 
         Assert.True(await pg.RunAsync(db => PlotBook.RemovePlotAsync(db, plot, default)));
-        Assert.False(await pg.RunAsync(db => PlotBook.BuyAsync(db, plot, second.Id, default)));
+        Assert.False(await pg.RunAsync(db => PlotBook.BuyAsync(db, plot, null, second.Id, default)));
+    }
+
+    [Fact]
+    public async Task An_owner_offers_their_plot_and_its_buyer_takes_it_with_its_pieces_but_without_the_sellers_builders_or_share()
+    {
+        var seller = await Seeds.CreateCharacterAsync(pg.Factory);
+        var buyer = await Seeds.CreateCharacterAsync(pg.Factory);
+        var builder = await Seeds.CreateCharacterAsync(pg.Factory);
+        var plot = await AddPlotAsync();
+        var piece = await AddPieceAsync(plot, "fence.post");
+        Assert.True(await pg.RunAsync(db => PlotBook.BuyAsync(db, plot, null, seller.Id, default)));
+        Assert.True(await pg.RunAsync(db => PlotBook.AddBuilderAsync(db, plot, builder.Id, Now, default)));
+        Assert.True(await pg.RunAsync(db => PlotBook.SetSharedWithFactionAsync(db, plot, true, default)));
+
+        Assert.False(await pg.RunAsync(db => PlotBook.SetSaleAsync(db, plot, buyer.Id, true, 900, default)));
+        Assert.True(await pg.RunAsync(db => PlotBook.SetSaleAsync(db, plot, seller.Id, true, 900, default)));
+        Assert.True(await pg.RunAsync(db => PlotBook.BuyAsync(db, plot, seller.Id, buyer.Id, default)));
+
+        var sold = await pg.RunAsync(db => db.Plots.AsNoTracking().SingleAsync(p => p.Id == plot));
+        Assert.Equal(buyer.Id, sold.OwnerCharacterId);
+        Assert.Equal(900, sold.Price);
+        Assert.False(sold.ForSale);
+        Assert.False(sold.SharedWithFaction);
+        Assert.False(await pg.RunAsync(db => db.PlotBuilders.AnyAsync(b => b.PlotId == plot)));
+        Assert.True(await pg.RunAsync(db => db.PlotObjects.AnyAsync(o => o.Id == piece)));
+
+        Assert.False(await pg.RunAsync(db => PlotBook.BuyAsync(db, plot, buyer.Id, seller.Id, default)));
+        Assert.True(await pg.RunAsync(db => PlotBook.SetSaleAsync(db, plot, buyer.Id, true, 1200, default)));
+        Assert.True(await pg.RunAsync(db => PlotBook.SetSaleAsync(db, plot, buyer.Id, false, 1200, default)));
+        Assert.False(await pg.RunAsync(db => PlotBook.BuyAsync(db, plot, buyer.Id, seller.Id, default)));
+    }
+
+    [Fact]
+    public async Task What_was_paid_for_a_piece_is_kept_with_it()
+    {
+        var plot = await AddPlotAsync();
+        var piece = await pg.RunAsync(db => PlotBook.AddObjectAsync(db, new PlotObject
+        {
+            PlotId = plot,
+            Piece = "house.frame-small",
+            State = PlotObjectState.Built,
+            PlacedByRef = "account:test",
+            PlacedAt = Now,
+            Paid = "iron:1,plank:12",
+        }, default));
+
+        var stored = Assert.Single(await pg.RunAsync(db => PlotBook.LoadObjectsAsync(db, default)), o => o.Id == piece);
+        Assert.Equal("iron:1,plank:12", stored.Paid);
     }
 
     [Fact]

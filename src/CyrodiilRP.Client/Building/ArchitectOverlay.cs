@@ -521,6 +521,9 @@ internal sealed partial class ArchitectOverlay(
     private void OnArchitectShareWithFaction(BrowserHandle browser, bool shared) => rpc.SendArchitectShareWithFaction(shared);
 
     [ReceiveFromCef]
+    private void OnArchitectOfferForSale(BrowserHandle browser, bool forSale, int price) => rpc.SendArchitectOfferForSale(forSale, price);
+
+    [ReceiveFromCef]
     private void OnArchitectChooseHome(BrowserHandle browser, string interior) => rpc.SendArchitectChooseHome(interior);
 
     // How much of a home's shell shows, in percent.

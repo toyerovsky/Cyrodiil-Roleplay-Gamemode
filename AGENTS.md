@@ -74,7 +74,9 @@ client half (`client/`) and a server half (`server/`), built on the platform's S
   `docs/features/notice-board.md`.
 - **Building:** the staff mark plots of land on a grid of 1.83 m tiles (`/aplot new`) and place, move and remove the
   game's buildings, fences and furniture on them in architect mode (`/abuild`), a page over the game with a drawer of
-  pieces dragged into the world under the mouse. See `docs/features/building.md`.
+  pieces dragged into the world under the mouse. A player buys a plot at its sign, builds on it paying each piece in
+  planks, stone bricks and iron ore (half back on removal), and may sell it on at a price of their own. See
+  `docs/features/building.md`.
 - **Spawn:** the staff set it in the outside world (`/aspawn here`, a button in the panel), a new character goes
   there after closing the game's creator.
 - **Level zones:** the zone, not the player's level, decides what spawns and how tough it is: game regions in Oblivion

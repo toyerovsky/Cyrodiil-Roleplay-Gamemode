@@ -134,5 +134,15 @@
   "building.locked": "It's locked.",
   "building.locked_now": "Locked: only those who build on this plot can open it.",
   "building.unlocked_now": "Unlocked: anyone can open it.",
-  "building.lock_nothing_near": "There is no container or door of a plot you build on within reach."
+  "building.lock_nothing_near": "There is no container or door of a plot you build on within reach.",
+  "building.need_materials": "Not enough materials: {materials} more is needed.",
+  "building.undo_needs_materials": "To take that back, the pack needs {materials} again.",
+  "building.removed_back": "{name} removed, {materials} back in the pack.",
+  "building.removed_many_back": {
+    "one": "{count} piece removed, {materials} back in the pack.",
+    "other": "{count} pieces removed, {materials} back in the pack."
+  },
+  "building.sale_sold": "Plot #{id} was sold for {price} gold, now in your bank account.",
+  "building.offered_for_sale": "Plot #{id} is for sale for {price} gold. Its sign stands until it sells or you take it off.",
+  "building.offer_withdrawn": "Plot #{id} is off sale. Its sign is gone."
 }

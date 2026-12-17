@@ -215,10 +215,50 @@ test("a player on their own plot sees no staff tools, lets a builder go, lets an
   expect(await readSent(page, "ArchitectInviteBuilder")).toEqual([[12]]);
 });
 
+test("a player sees the building materials in their pack and what each piece costs, the ones they cannot pay for marked", async ({ page }, testInfo) => {
+  await page.goto("/architect/index.html#own");
+  await expect(page.locator("[data-panel]")).toBeVisible();
+
+  const held = page.locator("[data-materials]");
+  await expect(held).toHaveAttribute("aria-label", t("materials_held").replace("{materials}", "12 Plank, 4 Stone Brick, 1 Iron Ore"));
+  await expect(held.locator('[data-material="plank"]')).toHaveText("12 Plank");
+
+  await page.getByRole("button", { name: t("pieces") }).click();
+  await expect(page.locator("[data-catalogue]")).toBeVisible();
+  const house = page.locator('[data-piece="house.farmhouse-1"] [data-cost]');
+  await expect(house).toHaveClass(/architect__piece-cost--short/);
+  await expect(house).toHaveAttribute("aria-label", t("cost_short").replace("{cost}", "30 Plank, 10 Stone Brick, 2 Iron Ore"));
+  await screenshot(page, testInfo, "architect-costs-short");
+  await page.getByRole("tab", { name: t("category.Fences") }).click();
+  const fence = page.locator('[data-piece="fence.rail"] [data-cost]');
+  await expect(fence).not.toHaveClass(/architect__piece-cost--short/);
+  await expectNoHorizontalOverflow(page, "[data-catalogue]");
+  await screenshot(page, testInfo, "architect-costs");
+});
+
+test("the owner puts the plot up for sale at a price and takes it off again", async ({ page }, testInfo) => {
+  await page.goto("/architect/index.html#own");
+  await expect(page.locator("[data-panel]")).toBeVisible();
+
+  await page.locator('[data-action="builders"]').click();
+  const panel = page.locator("[data-builders]");
+  await expect(panel.locator('[data-action="offer-sale"]')).toBeDisabled();
+  await panel.locator('[data-field="sale-price"]').fill("900");
+  await panel.locator('[data-action="offer-sale"]').click();
+  await expect(panel.locator("[data-sale-offered]")).toHaveText(t("sale_offered").replace("{price}", "900"));
+  await expect(page.locator("[data-status]")).toContainText(server("offered_for_sale").replace("{id}", "3").replace("{price}", "900"));
+  await expectNoHorizontalOverflow(page, "[data-builders]");
+  await screenshot(page, testInfo, "architect-sale-offered");
+
+  await panel.locator('[data-action="withdraw-sale"]').click();
+  await expect(panel.locator('[data-field="sale-price"]')).toBeVisible();
+  expect(await readSent(page, "ArchitectOfferForSale")).toEqual([[true, 900], [false, 0]]);
+});
+
 test("the owner chooses the home inside the plot from its interiors, and the one chosen is lit", async ({ page }, testInfo) => {
   await page.goto("/architect/index.html#own");
-  await expect(page.locator("[data-catalogue]")).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Building starts over the plot with its tools, the catalogue shut
+  await expect(page.locator("[data-panel]")).toBeVisible();
   await expect(page.locator("[data-catalogue]")).toHaveCount(0);
 
   await page.locator('[data-action="home"]').click();

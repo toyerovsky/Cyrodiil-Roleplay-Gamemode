@@ -32,5 +32,8 @@ public sealed class PlotObject
 
     public required string PlacedByRef { get; set; }
 
+    // The building materials paid for it, "iron:1,plank:2", empty for none (placed by the staff on duty, or before costs).
+    public string Paid { get; set; } = string.Empty;
+
     public DateTimeOffset PlacedAt { get; set; }
 }

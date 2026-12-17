@@ -140,7 +140,12 @@ internal sealed partial class Plots(
         if (!written || !_plots.TryFind(plot.Id, out var current))
             return null;
 
-        var now = current with { OwnerCharacterId = characterId, SharedWithFaction = !newOwner && current.SharedWithFaction };
+        var now = current with
+        {
+            OwnerCharacterId = characterId,
+            SharedWithFaction = !newOwner && current.SharedWithFaction,
+            ForSale = characterId is null && current.ForSale,
+        };
         _plots.Replace(now);
         callbacks.Raise(PlotsChangedEvent, PlotsChanged, now.AreaId);
         return now;
@@ -184,15 +189,32 @@ internal sealed partial class Plots(
     public int CountOwnedBy(long characterId) => _plots.CountOwnedBy(characterId);
 
     // The plot written to the character if it is still for sale: false when another bought it first or it is gone.
+    // From whoever had it up for sale as the plot was read (nobody, or its owner): false when it was sold or taken off sale
+    // meanwhile. The builders and the faction's share were the seller's, so they go.
     public async Task<bool> BuyAsync(PlotRecord plot, long characterId)
     {
-        var bought = await persistence.Writer.EnqueueAsync(BuyJob, (db, ct) => PlotBook.BuyAsync(db, plot.Id, characterId, ct));
+        var seller = plot.OwnerCharacterId;
+        var bought = await persistence.Writer.EnqueueAsync(BuyJob, (db, ct) => PlotBook.BuyAsync(db, plot.Id, seller, characterId, ct));
         if (!bought || !_plots.TryFind(plot.Id, out var current))
             return false;
 
-        _plots.Replace(current with { OwnerCharacterId = characterId });
+        _builders.RemovePlot(plot.Id);
+        _plots.Replace(current with { OwnerCharacterId = characterId, ForSale = false, SharedWithFaction = false });
         callbacks.Raise(PlotsChangedEvent, PlotsChanged, plot.AreaId);
         return true;
+    }
+
+    // The owner offers their plot at the price, or takes it off sale: null when it is not theirs (any more).
+    public async Task<PlotRecord?> SetSaleAsync(PlotRecord plot, long ownerCharacterId, bool forSale, int price)
+    {
+        var written = await persistence.Writer.EnqueueAsync(SaleJob, (db, ct) => PlotBook.SetSaleAsync(db, plot.Id, ownerCharacterId, forSale, price, ct));
+        if (!written || !_plots.TryFind(plot.Id, out var current))
+            return null;
+
+        var now = current with { ForSale = forSale, Price = price };
+        _plots.Replace(now);
+        callbacks.Raise(PlotsChangedEvent, PlotsChanged, now.AreaId);
+        return now;
     }
 
     private void Start()
@@ -289,11 +311,12 @@ internal sealed partial class Plots(
     }
 
     // A piece taken apart into its parts, in one write: null when it was gone already, the parts placed otherwise.
+    // What was paid for the piece goes with its first part, so taking every part away gives back what the piece would.
     public async Task<IReadOnlyList<PlotObjectRecord>?> BreakApartAsync(PlotRecord plot, PlotObjectRecord piece, IReadOnlyList<PiecePart> parts,
         string placedByRef)
     {
         var now = clock.UtcNow;
-        var rows = parts.Select(part => new PlotObject
+        var rows = parts.Select((part, index) => new PlotObject
         {
             PlotId = plot.Id,
             Piece = part.Piece.Key,
@@ -307,6 +330,7 @@ internal sealed partial class Plots(
             Collides = part.Piece.Collides,
             PlacedByRef = placedByRef,
             PlacedAt = now,
+            Paid = index == 0 ? piece.Paid.Format() : string.Empty,
         }).ToList();
         var replaced = await persistence.Writer.EnqueueAsync(BreakApartJob, (db, ct) => PlotBook.ReplaceObjectAsync(db, piece.Id, rows, ct));
         if (!replaced)
@@ -393,7 +417,7 @@ internal sealed partial class Plots(
 
     // Rotation: pitch, yaw and roll.
     public async Task<PlotObjectRecord> AddObjectAsync(PlotRecord plot, Piece piece, Vector3 position, Vector3 rotation, PlotObjectState state,
-        uint refId, string placedByRef)
+        uint refId, string placedByRef, MaterialBill paid)
     {
         var row = new PlotObject
         {
@@ -410,6 +434,7 @@ internal sealed partial class Plots(
             Collides = piece.Collides,
             PlacedByRef = placedByRef,
             PlacedAt = clock.UtcNow,
+            Paid = paid.Format(),
         };
         var id = await persistence.Writer.EnqueueAsync(AddObjectJob, (db, ct) => PlotBook.AddObjectAsync(db, row, ct));
         var placed = ToRecord(row) with { Id = id };
@@ -527,5 +552,5 @@ internal sealed partial class Plots(
 
     private static PlotObjectRecord ToRecord(PlotObject row) =>
         new(row.Id, row.PlotId, row.Piece, new Vector3(row.X, row.Y, row.Z), new Vector3(row.Pitch, row.Yaw, row.Roll), row.State,
-            row.RefId is { } refId ? (uint)refId : 0, row.Collides, row.PlacedByRef);
+            row.RefId is { } refId ? (uint)refId : 0, row.Collides, row.PlacedByRef, MaterialBill.Parse(row.Paid));
 }

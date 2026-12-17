@@ -136,7 +136,7 @@
   "ui.architect.gizmo_tool_label": "Gizmo",
   "ui.architect.gizmo_tool.Move": "Move",
   "ui.architect.gizmo_tool.Turn": "Turn",
-  "ui.architect.builders": "Builders",
+  "ui.architect.builders": "Owner",
   "ui.architect.builders_title": "Builders",
   "ui.architect.builders_none": "Only you build here.",
   "ui.architect.builder_remove": "Stop",
@@ -196,5 +196,15 @@
   "ui.architect.legend.leave": "Leave",
   "ui.architect.legend.mouse_left": "Left mouse button",
   "ui.architect.legend.mouse_right": "Right mouse button",
-  "ui.architect.legend.mouse_middle": "Mouse wheel"
+  "ui.architect.legend.mouse_middle": "Mouse wheel",
+  "ui.architect.material_amount": "{count} {name}",
+  "ui.architect.materials_held": "Building materials in your pack: {materials}",
+  "ui.architect.cost": "Costs {cost}",
+  "ui.architect.cost_short": "Costs {cost}, more than your pack holds",
+  "ui.architect.sale_title": "Sale",
+  "ui.architect.sale_price": "Price in gold",
+  "ui.architect.sale_offer": "Put up for sale",
+  "ui.architect.sale_offered": "For sale for {price} gold. Its sign stands at the plot.",
+  "ui.architect.sale_withdraw": "Take off sale",
+  "ui.architect.sale_hint": "The buyer pays at the sign and takes the plot with all that stands on it. The gold goes to your bank account."
 }
