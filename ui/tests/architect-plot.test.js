@@ -28,7 +28,6 @@ describe("the architect's pieces on the plot", () => {
     await game.emit("Pieces", JSON.stringify(PIECES), true);
     await game.emit("State", JSON.stringify({ tool: "Build", plot: PLOT, plots: [], kits: [], categories: ["Furniture", "Lights", "Props"], form: FORM }));
     await game.emit("PlotPieces", JSON.stringify(ON_PLOT));
-    await page.find('[data-action="close-catalogue"]').trigger("click");
   });
 
   afterEach(() => {
@@ -42,6 +41,12 @@ describe("the architect's pieces on the plot", () => {
   };
   const rows = () => page.findAll("[data-list-piece]");
   const picks = () => game.readSent("ArchitectPickPieces").map(([ids]) => ids);
+
+  it("starts over the plot with the catalogue shut, and opens it with Pieces", async () => {
+    expect(page.find("[data-catalogue]").exists()).toBe(false);
+    await page.find('[data-action="catalogue"]').trigger("click");
+    expect(page.find("[data-catalogue]").exists()).toBe(true);
+  });
 
   it("lists every piece of the plot by name, lights and props too, and narrows it by the words typed", async () => {
     await openList();

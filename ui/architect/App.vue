@@ -91,8 +91,8 @@ const saving = ref(false);
 // What the form's check refused: {field, text}, the field being "price", "weeklyTax", "height" or "size".
 const problem = ref(null);
 const form = reactive({ kind: "Residential", price: "", weeklyTax: "", height: "" });
-// The catalogue over the whole screen: open as building starts, gone while a piece is dragged out of it, C brings it back.
-const catalogue = ref(true);
+// The catalogue over the whole screen: shut as building starts, so a piece can be picked at once; C or Pieces opens it.
+const catalogue = ref(false);
 // Each piece's picture as the game drew it, a data URL by the piece's key.
 const pictures = reactive({});
 const panelId = useId();
@@ -909,7 +909,7 @@ function onState(next) {
   if (!opening) return;
 
   lookingAround.value = false;
-  catalogue.value = next.tool === "Build";
+  catalogue.value = false;
   selected.value = "";
   marked.value = { width: 0, depth: 0 };
   problem.value = null;

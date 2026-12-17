@@ -34,6 +34,8 @@ describe("the architect's catalog of props", () => {
     ({ game, page } = await mountPage(App, createBridge));
     await game.emit("Pieces", JSON.stringify([{ key: "furniture.table", name: "Table", category: "Furniture", use: "Any" }]), true);
     await game.emit("State", state());
+    // Building starts over the plot: the catalogue opens with Pieces
+    await page.find('[data-action="catalogue"]').trigger("click");
   });
 
   afterEach(() => {

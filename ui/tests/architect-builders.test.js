@@ -20,7 +20,6 @@ describe("a player building on their own plot", () => {
     ({ game, page } = await mountPage(App, createBridge));
     await game.emit("Pieces", JSON.stringify([{ key: "furniture.table", name: "Table", category: "Furniture", use: "Any" }]), true);
     await game.emit("State", state(OWN, false));
-    await page.find('[data-action="close-catalogue"]').trigger("click");
   });
 
   afterEach(() => {

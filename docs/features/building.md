@@ -44,11 +44,13 @@ they share it, their faction's ranks that hold Build. Everything placed stands f
 - **Choosing a plot**: `/abuild` off a plot opens architect mode on a list of the plots within 100 m, the nearest
   first, and their outlines in the world. A click on a plot's ground or its Build opens it to build on, New plot marks a
   new one (as `/aplot new`), and Plots in the bar goes back to the list from building or marking.
-- **Building**: `/abuild` on a plot opens architect mode there, with the catalogue over the whole screen: the five
-  categories as the game's tabs, each piece with its picture. A piece dragged out of it closes it and stands where the
-  mouse lets go, on the ground or on the highest thing under its whole footprint, and is picked once it stands. C or
-  Pieces opens the catalogue again where it was left: the same tab, words, chips and kit, and each tab's list (each kit's
-  in Kits) scrolled as far as it was, also after architect mode is opened again; a new search starts at the top. Its box shows green where it fits and red where not. A piece fits when every corner
+- **Building**: `/abuild` on a plot opens architect mode there, over the plot with its tools, so a piece standing there
+  can be picked and moved at once. C or Pieces opens the catalogue over the whole screen: the categories as the game's
+  tabs, each piece with its picture. A piece dragged out of it closes it and stands where the mouse lets go, on the
+  ground or on the highest thing under its whole footprint, and is picked once it stands. The catalogue opens again
+  where it was left: the same tab, words, chips and kit, and each tab's list (each kit's in Kits) scrolled as far as it
+  was, also after architect mode is opened again; a new search starts at the top. Its box shows green where it fits and
+  red where not. A piece fits when every corner
   of its box stays on the plot's tiles and its top stays under the plot's height. It may sink into the ground. Pieces
   may overlap.
 - A click on a piece picks it and leaves it where it stands: the game outlines it and a green box marks it. It moves only
