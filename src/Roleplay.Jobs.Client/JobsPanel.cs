@@ -92,6 +92,8 @@ public sealed partial class JobsPanel(CefHost cef, IPlayers players, ILogger log
             _lines.AddGain(gain);
         if (gains.Count == 0 && sentence.Length > 0)
             _lines.Say("note", sentence);
+        if (_title.Length == 0 && _lines.Lines.Count == 0)
+            return;
         Changed();
     }
 
