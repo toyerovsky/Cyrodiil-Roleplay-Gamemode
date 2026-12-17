@@ -33,43 +33,43 @@ using ReadyM.SDK.Attributes;
 namespace CyrodiilRP.Client;
 
 [ModEntry]
-internal sealed partial class Mod(IDependencyContainer services, ILogger logger)
+internal sealed partial class Mod
 {
-    private void Init()
+    // The CEF registry finds page messages through ICefRpcHandler.
+    private void Register(IDependencyRegistrar services)
     {
-        // The CEF registry finds page messages through ICefRpcHandler.
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<ChatOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<NameFormOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<RadialOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<ExchangeOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<PartyOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<AsksOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<TraderOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<ForemanOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<BankOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<AuctionOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<FisherOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<StableOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<PlotSaleOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<MentorOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<BoardOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<NotebookOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<LootOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<GamblingOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<PlayerMenuOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<DiceOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<LoreOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<AdminOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<ArchitectOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<FrozenOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<WelcomeOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<GuideOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<AwayOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<ZoneOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<DelveOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<FishingOverlay>());
-        services.RegisterSingleton<ICefRpcHandler>(services.Resolve<PresenceReports>());
-
-        logger.LogInformation("[CyrodiilRP] Client half up.");
+        services.RegisterMapping<ICefRpcHandler, ChatOverlay>();
+        services.RegisterMapping<ICefRpcHandler, NameFormOverlay>();
+        services.RegisterMapping<ICefRpcHandler, RadialOverlay>();
+        services.RegisterMapping<ICefRpcHandler, ExchangeOverlay>();
+        services.RegisterMapping<ICefRpcHandler, PartyOverlay>();
+        services.RegisterMapping<ICefRpcHandler, AsksOverlay>();
+        services.RegisterMapping<ICefRpcHandler, TraderOverlay>();
+        services.RegisterMapping<ICefRpcHandler, ForemanOverlay>();
+        services.RegisterMapping<ICefRpcHandler, BankOverlay>();
+        services.RegisterMapping<ICefRpcHandler, AuctionOverlay>();
+        services.RegisterMapping<ICefRpcHandler, FisherOverlay>();
+        services.RegisterMapping<ICefRpcHandler, StableOverlay>();
+        services.RegisterMapping<ICefRpcHandler, PlotSaleOverlay>();
+        services.RegisterMapping<ICefRpcHandler, MentorOverlay>();
+        services.RegisterMapping<ICefRpcHandler, BoardOverlay>();
+        services.RegisterMapping<ICefRpcHandler, NotebookOverlay>();
+        services.RegisterMapping<ICefRpcHandler, LootOverlay>();
+        services.RegisterMapping<ICefRpcHandler, GamblingOverlay>();
+        services.RegisterMapping<ICefRpcHandler, PlayerMenuOverlay>();
+        services.RegisterMapping<ICefRpcHandler, DiceOverlay>();
+        services.RegisterMapping<ICefRpcHandler, LoreOverlay>();
+        services.RegisterMapping<ICefRpcHandler, AdminOverlay>();
+        services.RegisterMapping<ICefRpcHandler, ArchitectOverlay>();
+        services.RegisterMapping<ICefRpcHandler, FrozenOverlay>();
+        services.RegisterMapping<ICefRpcHandler, WelcomeOverlay>();
+        services.RegisterMapping<ICefRpcHandler, GuideOverlay>();
+        services.RegisterMapping<ICefRpcHandler, AwayOverlay>();
+        services.RegisterMapping<ICefRpcHandler, ZoneOverlay>();
+        services.RegisterMapping<ICefRpcHandler, DelveOverlay>();
+        services.RegisterMapping<ICefRpcHandler, FishingOverlay>();
+        services.RegisterMapping<ICefRpcHandler, PresenceReports>();
     }
+
+    private void Init(IDependencyResolver services) => services.Resolve<ILogger>().LogInformation("[CyrodiilRP] Client half up.");
 }

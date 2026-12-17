@@ -6,11 +6,9 @@ namespace Roleplay.Emotes.Client;
 
 // The client half's entry point: offers ILocalEmotes to the mods that depend on this one.
 [ModEntry]
-public sealed partial class Mod(IDependencyContainer services, EmotePlayback playback, ILogger logger)
+public sealed partial class Mod
 {
-    private void Init()
-    {
-        services.RegisterSingleton<ILocalEmotes>(playback);
-        logger.LogInformation("Emotes: client half loaded.");
-    }
+    private void Register(IDependencyRegistrar services) => services.RegisterMapping<ILocalEmotes, EmotePlayback>();
+
+    private void Init(IDependencyResolver services) => services.Resolve<ILogger>().LogInformation("Emotes: client half loaded.");
 }
