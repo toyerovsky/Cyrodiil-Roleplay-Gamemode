@@ -37,6 +37,13 @@ internal sealed class PieceSettings
     // A light it brings with it, null for none: the game's own lights shine by themselves.
     public PieceLightSettings? Light { get; set; }
 
+    // A door into the home of the plot it stands on: the game's load door form it stands as.
+    public bool HomeDoor { get; set; }
+
+    // Where one comes into the home (in it) or out of it (on its plot): the construction set's teleport marker, shown in
+    // architect mode alone.
+    public bool HomeMarker { get; set; }
+
     // The form's id, 0 when there is none or it is no hex number.
     public uint ReadForm()
     {

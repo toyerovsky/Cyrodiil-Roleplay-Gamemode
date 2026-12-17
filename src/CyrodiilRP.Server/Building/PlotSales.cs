@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using CyrodiilRP.Common.Building;
+using CyrodiilRP.Server.Bank;
 using CyrodiilRP.Server.Characters;
 using CyrodiilRP.Server.Chat;
 using CyrodiilRP.Server.Economy;
@@ -17,6 +18,7 @@ namespace CyrodiilRP.Server.Building;
 
 // A plot's sign: H in front of it opens a window of the plot, its price and tax, and Buy while it is for sale. The gold
 // leaves the purse before the purchase is written, and goes back if the write fails or another bought the plot first.
+// A plot its owner offers is bought from them: the gold goes into the seller's bank account, online or not.
 [Service]
 internal sealed partial class PlotSales(
     RpcHandlers rpc,
@@ -25,6 +27,7 @@ internal sealed partial class PlotSales(
     Proximity proximity,
     Plots plots,
     Wallet wallet,
+    BankAccounts bank,
     RpChat chat,
     Audit audit,
     Timers timers,
@@ -57,7 +60,7 @@ internal sealed partial class PlotSales(
     {
         PlotRecord? nearest = null;
         distance = float.MaxValue;
-        foreach (var plot in plots.All)
+        foreach (var plot in plots.All.Where(PlotSaleRules.ShowsSign))
         {
             if (proximity.MeasureInFront(actor.Id, plot.AreaId, plot.SignPosition, reach, coneDegrees) is { } away && away < distance)
             {
@@ -109,6 +112,7 @@ internal sealed partial class PlotSales(
         }
 
         var characterId = open.CharacterId;
+        var seller = plot.OwnerCharacterId;
         _buying.Add(player);
         fire.Run(BuyAction, async () =>
         {
@@ -134,12 +138,32 @@ internal sealed partial class PlotSales(
                 return;
             }
 
-            audit.Log(BuyAction, player.Ref, CharacterRecord.FormatRef(characterId), new PurchaseDetails(plot.Id, plot.Price, plot.WeeklyTax));
+            audit.Log(BuyAction, player.Ref, CharacterRecord.FormatRef(characterId), new PurchaseDetails(plot.Id, plot.Price, plot.WeeklyTax, seller));
             Finish(player, BuildingText.SaleBought(plot.Id, plot.Price, plot.WeeklyTax), bought: true);
+            if (seller is { } sellerId)
+                await PaySellerAsync(sellerId, plot);
         });
     }
 
     // The plot was not written to the buyer: the gold goes back.
+    // The plot is the buyer's already, so a deposit that fails is ours to put right by hand: said loudly, with the sum.
+    private async Task PaySellerAsync(long sellerId, PlotRecord plot)
+    {
+        try
+        {
+            await bank.DepositAsync(sellerId, plot.Price);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "[CyrodiilRP] Plot #{Plot} was sold for {Price} gold, which could not be put in seller {Seller}'s bank account.",
+                plot.Id, plot.Price, CharacterRecord.FormatRef(sellerId));
+            return;
+        }
+
+        if (online.All.FirstOrDefault(each => each.IsLive && each.Character?.Id == sellerId) is { } sellerOnline)
+            chat.Notify(sellerOnline, BuildingText.SaleSold(plot.Id, plot.Price));
+    }
+
     private void Refund(OnlinePlayer player, PlotRecord plot, Phrase why)
     {
         var refunded = plot.Price == 0 || (player.IsLive && wallet.TryGive(player.Id, plot.Price));
@@ -257,5 +281,5 @@ internal sealed partial class PlotSales(
         rpc.SendPlotSaleState(player.Id, JsonSerializer.Serialize(view, PlotSaleJson.Default.PlotSaleView));
     }
 
-    private sealed record PurchaseDetails(long Plot, int Price, int WeeklyTax);
+    private sealed record PurchaseDetails(long Plot, int Price, int WeeklyTax, long? Seller);
 }

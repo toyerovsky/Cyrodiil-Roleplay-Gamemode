@@ -116,8 +116,8 @@ public sealed class DelveChestRulesTests
     }
 
     [Fact]
-    public void Without_a_rest_the_chest_stands_at_the_feet_of_the_spot() =>
-        Assert.Equal(Level(Stood with { Z = Stood.Z - DelveChestRules.FeetBelowPosition }), DelveChestRules.FallbackRest(Stood));
+    public void Without_a_rest_the_chest_stands_at_the_spot_itself_never_lower() =>
+        Assert.Equal(Level(Stood), DelveChestRules.FallbackRest(Stood));
 
     [Fact]
     public void A_run_is_cleared_once_its_creatures_were_seen_and_none_is_alive()

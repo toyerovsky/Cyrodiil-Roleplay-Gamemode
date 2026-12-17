@@ -17,11 +17,18 @@ namespace CyrodiilRP.Client.Building;
 [Service]
 internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, RpcHandlers rpc, ILogger logger)
 {
-    // A plot's first tile x and y, width, depth, ground, height, and its sign's x, y, z and yaw.
-    private const int NumbersPerPlot = 10;
+    // A plot's first tile x and y, width, depth, ground, height, its sign's x, y, z and yaw, and 1 for a plot outside, 0
+    // for a home.
+    private const int NumbersPerPlot = 11;
 
-    // A piece's x, y, z, pitch, yaw, roll, scale, 1 where it collides, and its light's red, green, blue and reach.
-    private const int NumbersPerPiece = 12;
+    // A piece's x, y, z, pitch, yaw, roll, scale, 1 where it collides, its light's red, green, blue and reach, and its role
+    // (PieceRole).
+    private const int NumbersPerPiece = 13;
+
+    // A home's shell seen through in architect mode: the engine's translucent debug material, in the colour of old plaster.
+    private const string GhostMaterial = "/Engine/EngineDebugMaterials/M_SimpleUnlitTranslucent.M_SimpleUnlitTranslucent";
+    private static readonly Vector4 GhostColour = new(0.85f, 0.78f, 0.62f, 1f);
+    private const float Opaque = 1f;
 
     // A piece's own light stands this far over its origin, in centimetres, at the heart of a fire, as bright as an eighth of
     // a candela a game unit of its reach, and casts shadows so it stays inside the walls round it.
@@ -33,6 +40,12 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
 
     private readonly Dictionary<long, StandingPiece> _pieces = [];
 
+    // Whether the homes' door markers stand: while architect mode is open.
+    private bool _showMarkers;
+
+    // How much of a home's shell shows in architect mode, from 0 to 1 (Opaque: as it is).
+    private float _shellOpacity = Opaque;
+
     // The pawn (PawnWatch.Number) the server was last asked for.
     private int _askedFor;
 
@@ -40,6 +53,8 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
 
     // The asset the plots' signs stand as, null until the server sent the plots here.
     public string? SignAsset { get; private set; }
+
+    private long _buildingOn;
 
     // The highest id of the pieces here, so a piece placed after it is told from one that stood there already.
     public long HighestPieceId => _pieces.Count == 0 ? 0 : _pieces.Keys.Max();
@@ -53,6 +68,9 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
         position = plot.Sign.Position;
         return true;
     }
+
+    // A home: no tiles and no sign, built on anywhere inside.
+    public bool IsHome(long id) => _plots.TryGetValue(id, out var plot) && plot.IsHome;
 
     public bool TryFindPlot(long id, out PlotBox box)
     {
@@ -170,19 +188,131 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
             _pieces[id] = Stand(piece);
     }
 
-    private sealed record StandingPlot(PlotBox Box, Prop Sign, LocalPropHandle Handle);
+    // Sign: where its sale sign stands, as a piece of its own (SignIdOf) while it is shown.
+    private sealed record StandingPlot(PlotBox Box, Prop Sign, PlotRole Role)
+    {
+        public bool IsHome => Role == PlotRole.Home;
+    }
 
     // PlotId: the plot it stands on. Handle: null while architect mode carries it, and for the game's own object (RefId).
     // Collides: it blocks whoever walks into it. Light: the light it brings, null for none, and LightHandle that light while
     // it stands.
     private sealed record StandingPiece(long PlotId, Prop Prop, LocalPropHandle? Handle, uint RefId, bool Collides, PropLight? Light,
-        LocalPropHandle? LightHandle);
+        LocalPropHandle? LightHandle, PieceRole Role);
 
-    private StandingPiece Stand(StandingPiece piece) => piece with
+    // The homes' door markers stand while architect mode is open, so an architect moves them, and nobody else sees them.
+    public void ShowMarkers(bool show)
     {
-        Handle = props.Place(piece.Prop, collides: piece.Collides),
-        LightHandle = piece.Light is { } light ? props.PlaceLight(light) : null,
-    };
+        if (_showMarkers == show)
+            return;
+
+        _showMarkers = show;
+        var changed = new List<long>();
+        foreach (var (id, piece) in _pieces.ToList())
+        {
+            if (piece.Role != PieceRole.Marker)
+                continue;
+
+            _pieces[id] = show ? Stand(piece) : TakeDown(piece);
+            changed.Add(id);
+        }
+
+        if (!show)
+            SeeShellsThrough(Opaque);
+        if (changed.Count > 0)
+            Changed?.Invoke(changed);
+    }
+
+    // A home's shell seen through as much as the architect asks, while architect mode is open: drawn in a translucent
+    // colour below Opaque, in its own materials at it.
+    public void SeeShellsThrough(float opacity)
+    {
+        _shellOpacity = Math.Clamp(opacity, 0f, Opaque);
+        foreach (var piece in _pieces.Values)
+        {
+            if (piece.Role == PieceRole.Shell && piece.Handle is { } handle)
+                Ghost(handle);
+        }
+    }
+
+    private void Ghost(LocalPropHandle handle)
+    {
+        if (_shellOpacity >= Opaque)
+        {
+            props.ClearSurface(handle);
+            return;
+        }
+
+        props.SetSurface(handle, new PropSurface
+        {
+            Material = GhostMaterial,
+            Vectors = [new SurfaceVector("Color", null, GhostColour with { W = _shellOpacity }), new SurfaceVector("GizmoColor", null, GhostColour with { W = _shellOpacity })],
+            Scalars = [new SurfaceScalar("Opacity", null, _shellOpacity)],
+        });
+    }
+
+    // A plot's sign is picked and carried in architect mode as a piece whose id is the plot's, negated: a piece's id is
+    // always above 0. The server moves the sign for it, and refuses to remove it or take it with others.
+    public static long SignIdOf(long plotId) => -plotId;
+
+    public static bool IsSign(long pieceId) => pieceId < 0;
+
+    // The plot architect mode builds on, 0 for none: its sign stands while building there even when the plot is not for sale.
+    public void BuildOn(long plotId)
+    {
+        if (_buildingOn == plotId)
+            return;
+
+        _buildingOn = plotId;
+        var changed = StandSigns();
+        if (changed.Count > 0)
+            Changed?.Invoke(changed);
+    }
+
+    // Each plot outside with its sign shown stands it, one not shown takes it down; a sign moved is stood again.
+    private List<long> StandSigns()
+    {
+        var changed = new List<long>();
+        foreach (var (plotId, plot) in _plots)
+        {
+            var id = SignIdOf(plotId);
+            var shown = plot.Role == PlotRole.Outside || (plot.Role == PlotRole.OutsideNoSign && plotId == _buildingOn);
+            var standing = _pieces.GetValueOrDefault(id);
+            if (shown && standing is not null && standing.Prop == plot.Sign)
+                continue;
+            if (!shown && standing is null)
+                continue;
+
+            if (standing is not null)
+            {
+                TakeDown(standing);
+                _pieces.Remove(id);
+            }
+
+            if (shown)
+                _pieces[id] = Stand(new StandingPiece(plotId, plot.Sign, null, 0, Collides: true, null, null, PieceRole.Plain));
+            changed.Add(id);
+        }
+
+        return changed;
+    }
+
+    // A door marker only while architect mode is open. A home's shell is never picked by architect mode, which picks through it.
+    private StandingPiece Stand(StandingPiece piece)
+    {
+        if (piece.Role == PieceRole.Marker && !_showMarkers)
+            return piece;
+
+        var handle = props.Place(piece.Prop, collides: piece.Collides);
+        if (piece.Role == PieceRole.Shell)
+        {
+            props.SetPickable(handle, pickable: false);
+            if (_shellOpacity < Opaque)
+                Ghost(handle);
+        }
+
+        return piece with { Handle = handle, LightHandle = piece.Light is { } light ? props.PlaceLight(light) : null };
+    }
 
     private StandingPiece TakeDown(StandingPiece piece)
     {
@@ -191,6 +321,34 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
         if (piece.LightHandle is { } light)
             props.Remove(light);
         return piece with { Handle = null, LightHandle = null };
+    }
+
+    private PlotRole PlotRoleOf(float number) => number switch
+    {
+        0f => PlotRole.Home,
+        1f => PlotRole.Outside,
+        2f => PlotRole.OutsideNoSign,
+        _ => LogUnknownPlotRole(number),
+    };
+
+    private PlotRole LogUnknownPlotRole(float number)
+    {
+        logger.LogError("[CyrodiilRP] The server sent a plot of role {Role}, which is none.", number);
+        return PlotRole.Outside;
+    }
+
+    private PieceRole RoleOf(float number) => number switch
+    {
+        0f => PieceRole.Plain,
+        1f => PieceRole.Marker,
+        2f => PieceRole.Shell,
+        _ => LogUnknownRole(number),
+    };
+
+    private PieceRole LogUnknownRole(float number)
+    {
+        logger.LogError("[CyrodiilRP] The server sent a piece of role {Role}, which is none.", number);
+        return PieceRole.Plain;
     }
 
     private void Start()
@@ -205,9 +363,6 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
         rpc.PlotsArrived -= OnPlotsArrived;
         rpc.PiecesStood -= OnPiecesStood;
         rpc.PiecesGone -= OnPiecesGone;
-        foreach (var plot in _plots.Values)
-            props.Remove(plot.Handle);
-
         foreach (var piece in _pieces.Values)
             TakeDown(piece);
 
@@ -240,23 +395,12 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
             var at = index * NumbersPerPlot;
             var box = new PlotBox((int)numbers[at], (int)numbers[at + 1], (int)numbers[at + 2], (int)numbers[at + 3], numbers[at + 4], numbers[at + 5]);
             var sign = new Prop(signAsset, new Vector3(numbers[at + 6], numbers[at + 7], numbers[at + 8]), new Vector3(0f, numbers[at + 9], 0f), 1f);
-            wanted[ids[index]] = new StandingPlot(box, sign, default);
+            wanted[ids[index]] = new StandingPlot(box, sign, PlotRoleOf(numbers[at + 10]));
         }
 
-        foreach (var (id, plot) in _plots.ToList())
-        {
-            if (wanted.TryGetValue(id, out var still) && still.Sign == plot.Sign)
-            {
-                _plots[id] = plot with { Box = still.Box };
-                continue;
-            }
-
-            props.Remove(plot.Handle);
-            _plots.Remove(id);
-        }
-
-        foreach (var (id, plot) in wanted.Where(pair => !_plots.ContainsKey(pair.Key)))
-            _plots[id] = plot with { Handle = props.Place(plot.Sign, collides: true) };
+        _plots.Clear();
+        foreach (var (id, plot) in wanted)
+            _plots[id] = plot;
 
         var gone = _pieces.Where(pair => !wanted.ContainsKey(pair.Value.PlotId)).Select(pair => pair.Key).ToList();
         foreach (var id in gone)
@@ -265,8 +409,9 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
             _pieces.Remove(id);
         }
 
-        if (gone.Count > 0)
-            Changed?.Invoke(gone);
+        var changed = gone.Concat(StandSigns()).Distinct().ToList();
+        if (changed.Count > 0)
+            Changed?.Invoke(changed);
     }
 
     private void OnPiecesStood(long plot, long[] ids, string[] assets, float[] numbers, long[] references)
@@ -289,7 +434,7 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
                 ? new PropLight(prop.Position + new Vector3(0f, 0f, LightOverOrigin), (byte)numbers[at + 8], (byte)numbers[at + 9], (byte)numbers[at + 10],
                     reach * CandelasPerCentimetre, reach, LightShadows)
                 : null;
-            var wanted = new StandingPiece(plot, prop, null, (uint)references[index], numbers[at + 7] > 0f, light, null);
+            var wanted = new StandingPiece(plot, prop, null, (uint)references[index], numbers[at + 7] > 0f, light, null, RoleOf(numbers[at + 12]));
             if (Apply(ids[index], wanted))
                 changed.Add(ids[index]);
         }
@@ -326,7 +471,7 @@ internal sealed partial class BuildingProps(ILocalProps props, PawnWatch pawn, R
     // The same piece in another place or turn: its mesh, size, collision, game object and light all as they were.
     private static bool IsAlike(StandingPiece one, StandingPiece other) =>
         one.PlotId == other.PlotId && one.Prop.Asset == other.Prop.Asset && one.Prop.Scale == other.Prop.Scale && one.RefId == other.RefId
-        && one.Collides == other.Collides && (one.Light is { } light ? other.Light is { } next && light with { Position = next.Position } == next : other.Light is null);
+        && one.Collides == other.Collides && one.Role == other.Role && (one.Light is { } light ? other.Light is { } next && light with { Position = next.Position } == next : other.Light is null);
 
     private void OnPiecesGone(long[] ids)
     {

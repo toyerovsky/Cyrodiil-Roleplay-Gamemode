@@ -115,7 +115,7 @@
     //   { "item": "0x000A793E", "name": "Wormwood Leaves", "value": 1, "chance": 0.5, "base": 2, "scaleExponent": 1,
     //     "scalesWithWood": false, "min": 1, "max": 6, "kinds": [ "Oak", "Maple" ] }
     "drops": [
-      { "item": "custom:jobs.firewood", "name": "Firewood", "value": 1, "chance": 1, "base": 3, "scaleExponent": 2, "scalesWithWood": true, "min": 1, "max": 20, "kinds": [] }
+      { "item": "custom:jobs.firewood", "name": "Plank", "value": 1, "chance": 1, "base": 3, "scaleExponent": 2, "scalesWithWood": true, "min": 1, "max": 20, "kinds": [] }
     ],
 
     // The items woodcutting makes, which the game has none of: each a copy of base (a form id) with name, value,
@@ -124,9 +124,9 @@
     // the base's. An enchantment is { "charge": <a weapon's>, "effects": [ { "effect": "FIDG", "stat": "", "magnitude":
     // 10, "duration": 1 } ] }: effect a magic effect's four letter code, stat the stat it works on when it names one
     // (Health, Strength, Blade, ...), duration how many seconds a weapon's lasts on whoever it strikes, 0 for apparel's. mesh is the Unreal asset it is shown with, a StaticMesh or a TES form's
-    // asset whose mesh is taken. Firewood is a Stone Brick (a plain misc item) shown as a wooden plank (Wood01), with Gnarl Bark's icon.
+    // asset whose mesh is taken. A plank (jobs.firewood, the key it had as firewood) is a Stone Brick (a plain misc item) shown as a wooden plank (Wood01), with Gnarl Bark's icon.
     "items": [
-      { "key": "jobs.firewood", "base": "0x00025946", "name": "Firewood", "value": 1, "weight": 2, "mesh": "/Game/Forms/worldobjects/static/Wood01.Wood01", "icon": "0x00044E5E" },
+      { "key": "jobs.firewood", "base": "0x00025946", "name": "Plank", "value": 1, "weight": 2, "mesh": "/Game/Forms/worldobjects/static/Wood01.Wood01", "icon": "0x00044E5E" },
       { "key": "jobs.lumber-axe", "base": "0x00000D7F", "name": "Lumber Axe", "damage": 1 },
       { "key": "test.barrel", "base": "0x00025946", "name": "Test Barrel", "mesh": "/Game/Forms/worldobjects/static/MiddleBarrelTopped04.MiddleBarrelTopped04" },
       { "key": "test.crate", "base": "0x00025946", "name": "Test Crate", "mesh": "/Game/Forms/worldobjects/container/PCCrateClutterMiddle01.PCCrateClutterMiddle01" },
@@ -436,7 +436,7 @@
       { "name": "Dock Foreman", "paysWages": true, "sells": [], "buys": [] },
       { "name": "Lumber Camp Leader", "paysWages": false,
         "sells": [ { "item": "custom:jobs.lumber-axe", "name": "Lumber Axe", "price": 50, "icon": "WeapIronWarAxe" } ],
-        "buys": [ { "item": "custom:jobs.firewood", "name": "Firewood", "price": 1, "icon": "" } ] },
+        "buys": [ { "item": "custom:jobs.firewood", "name": "Plank", "price": 1, "icon": "" } ] },
       { "name": "Quarry Foreman", "paysWages": false,
         "sells": [ { "item": "0x00019172", "name": "Iron Warhammer", "price": 150, "icon": "WeapIronMace" } ],
         "buys": [ { "item": "0x00025946", "name": "Stone Brick", "price": 1, "icon": "" }, { "item": "0x00025947", "name": "Stone Brick", "price": 1, "icon": "" } ] }

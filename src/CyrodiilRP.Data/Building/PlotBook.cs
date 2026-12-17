@@ -54,8 +54,12 @@ public static class PlotBook
         await db.PlotBuilders.Where(b => b.PlotId == plotId && b.CharacterId == characterId).ExecuteDeleteAsync(ct) > 0;
 
     // Null: nobody owns it. False when the plot was gone already.
+    // A plot given to a character is off sale, as one bought is; one taken from its owner keeps what the staff set.
     public static async Task<bool> SetOwnerAsync(CyrodiilContext db, long plotId, long? characterId, CancellationToken ct) =>
-        await db.Plots.Where(p => p.Id == plotId).ExecuteUpdateAsync(set => set.SetProperty(p => p.OwnerCharacterId, characterId), ct) > 0;
+        characterId is null
+            ? await db.Plots.Where(p => p.Id == plotId).ExecuteUpdateAsync(set => set.SetProperty(p => p.OwnerCharacterId, characterId), ct) > 0
+            : await db.Plots.Where(p => p.Id == plotId)
+                .ExecuteUpdateAsync(set => set.SetProperty(p => p.OwnerCharacterId, characterId).SetProperty(p => p.ForSale, false), ct) > 0;
 
     // False when the plot was gone already.
     public static async Task<bool> SetTermsAsync(CyrodiilContext db, long plotId, PlotTerms terms, CancellationToken ct) =>
@@ -74,6 +78,27 @@ public static class PlotBook
         return plot.Id;
     }
 
+    // A home's interior chosen anew, only while nothing stands in it: false otherwise, or when it was gone.
+    public static async Task<bool> SetInteriorAsync(CyrodiilContext db, long homeId, string interior, string area, float groundZ, CancellationToken ct) =>
+        await db.Plots.Where(p => p.Id == homeId && p.HomeOf != null && !db.PlotObjects.Any(o => o.PlotId == homeId))
+            .ExecuteUpdateAsync(set => set.SetProperty(p => p.Interior, interior).SetProperty(p => p.Area, area).SetProperty(p => p.GroundZ, groundZ), ct) > 0;
+
+    public static Task<List<HomeVisit>> LoadVisitsAsync(CyrodiilContext db, CancellationToken ct) => db.HomeVisits.AsNoTracking().ToListAsync(ct);
+
+    // The character is inside that home now, whichever it was in before.
+    public static async Task PutVisitAsync(CyrodiilContext db, long characterId, long homeId, DateTimeOffset at, CancellationToken ct)
+    {
+        if (await db.HomeVisits.Where(v => v.CharacterId == characterId)
+                .ExecuteUpdateAsync(set => set.SetProperty(v => v.PlotId, homeId).SetProperty(v => v.EnteredAt, at), ct) > 0)
+            return;
+
+        db.HomeVisits.Add(new HomeVisit { CharacterId = characterId, PlotId = homeId, EnteredAt = at });
+        await db.SaveChangesAsync(ct);
+    }
+
+    public static Task<int> RemoveVisitAsync(CyrodiilContext db, long characterId, CancellationToken ct) =>
+        db.HomeVisits.Where(v => v.CharacterId == characterId).ExecuteDeleteAsync(ct);
+
     // Its pieces go with it. False when it was gone already.
     public static async Task<bool> RemovePlotAsync(CyrodiilContext db, long plotId, CancellationToken ct) =>
         await db.Plots.Where(p => p.Id == plotId).ExecuteDeleteAsync(ct) > 0;
@@ -91,6 +116,9 @@ public static class PlotBook
             .ExecuteUpdateAsync(set => set.SetProperty(o => o.X, move.X).SetProperty(o => o.Y, move.Y).SetProperty(o => o.Z, move.Z)
                 .SetProperty(o => o.Pitch, move.Pitch).SetProperty(o => o.Yaw, move.Yaw).SetProperty(o => o.Roll, move.Roll), ct) > 0;
 
+    public static async Task<bool> SetObjectRefAsync(CyrodiilContext db, long objectId, uint refId, CancellationToken ct) =>
+        await db.PlotObjects.Where(o => o.Id == objectId).ExecuteUpdateAsync(set => set.SetProperty(o => o.RefId, (long?)refId), ct) > 0;
+
     // The piece goes and its parts come in one transaction: false, and nothing written, when it was gone already. The parts
     // get their ids.
     public static async Task<bool> ReplaceObjectAsync(CyrodiilContext db, long objectId, IReadOnlyList<PlotObject> parts, CancellationToken ct)
@@ -106,9 +134,27 @@ public static class PlotBook
     }
 
     // The plot written to the character while it is for sale: false when another owns it or it is gone.
-    public static async Task<bool> BuyAsync(CyrodiilContext db, long plotId, long characterId, CancellationToken ct) =>
-        await db.Plots.Where(p => p.Id == plotId && p.OwnerCharacterId == null)
-            .ExecuteUpdateAsync(set => set.SetProperty(p => p.OwnerCharacterId, characterId), ct) > 0;
+    // The buyer takes the plot from its seller (null for one nobody owns), while the seller still has it up for sale (one
+    // nobody owns is for sale unless the staff keep it off), off sale, unshared and with no builders left: false, and nothing
+    // written, when it was sold or taken off sale meanwhile.
+    public static async Task<bool> BuyAsync(CyrodiilContext db, long plotId, long? sellerCharacterId, long buyerCharacterId, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var bought = await db.Plots.Where(p => p.Id == plotId && p.OwnerCharacterId == sellerCharacterId && p.ForSale)
+            .ExecuteUpdateAsync(set => set.SetProperty(p => p.OwnerCharacterId, buyerCharacterId).SetProperty(p => p.ForSale, false)
+                .SetProperty(p => p.SharedWithFaction, false), ct) > 0;
+        if (!bought)
+            return false;
+
+        await db.PlotBuilders.Where(b => b.PlotId == plotId).ExecuteDeleteAsync(ct);
+        await transaction.CommitAsync(ct);
+        return true;
+    }
+
+    // The owner puts their plot up for sale at the price, or takes it off: false when it is not theirs (any more).
+    public static async Task<bool> SetSaleAsync(CyrodiilContext db, long plotId, long ownerCharacterId, bool forSale, int price, CancellationToken ct) =>
+        await db.Plots.Where(p => p.Id == plotId && p.OwnerCharacterId == ownerCharacterId)
+            .ExecuteUpdateAsync(set => set.SetProperty(p => p.ForSale, forSale).SetProperty(p => p.Price, price), ct) > 0;
 
     // False when it was gone already.
     public static async Task<bool> MoveSignAsync(CyrodiilContext db, long plotId, float x, float y, float z, float yaw, CancellationToken ct) =>

@@ -1,3 +1,5 @@
+using CyrodiilRP.Common.Building;
+
 namespace CyrodiilRP.Server.Building;
 
 internal static class BuildingRules
@@ -14,7 +16,7 @@ internal static class BuildingRules
     public const int WalkAwayMetres = (int)(WalkAway / 100f);
 
     // A piece in PiecesStood: x, y, z, pitch, yaw, roll, scale, collides, and its light's red, green, blue and reach.
-    public const int NumbersPerPiece = 12;
+    public const int NumbersPerPiece = 13;
 
     // A spot is x, y, z and the yaw.
     public const int SpotLength = 4;
@@ -28,9 +30,7 @@ internal static class BuildingRules
     // A plot's ground height, then its sign's x, y, z and yaw.
     public const int GroundLength = 5;
 
-    // The farthest a sign may stand from its plot's edge, in centimetres.
-    public const float SignReach = 500f;
+    public const float SignReach = PlotSigns.Reach;
 
-    // The deepest a plot may begin below or above where its sign stands, in centimetres.
-    public const float GroundReach = 3000f;
+    public const float GroundReach = PlotSigns.GroundReach;
 }

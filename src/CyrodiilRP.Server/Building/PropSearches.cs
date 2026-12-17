@@ -11,7 +11,8 @@ namespace CyrodiilRP.Server.Building;
 // The architect page's search of the asset catalog's props. A page of what it found goes to the page, and each prop's
 // key and asset to the game, which places it as any piece of the drawer.
 [Service]
-internal sealed partial class PropSearches(RpcHandlers rpc, OnlinePlayers online, Architects architects, Plots plots, Fire fire, ILogger logger)
+internal sealed partial class PropSearches(RpcHandlers rpc, OnlinePlayers online, Architects architects, Plots plots, BuildingMaterials materials, Fire fire,
+    ILogger logger)
 {
     private const string SearchJob = "building.search_props";
 
@@ -49,14 +50,18 @@ internal sealed partial class PropSearches(RpcHandlers rpc, OnlinePlayers online
                 return;
 
             var views = page.Props.Select(prop => new ArchitectPropView(prop.Piece.Key, prop.Name, prop.EditorId, PropIndex.KindOf(prop.Type),
-                [(int)prop.Size.X, (int)prop.Size.Y, (int)prop.Size.Z], prop.Placements, CatalogPropRegistry.Site + prop.Picture, prop.Description)).ToList();
+                [(int)prop.Size.X, (int)prop.Size.Y, (int)prop.Size.Z], prop.Placements, CatalogPropRegistry.Site + prop.Picture, prop.Description,
+                materials.CostOf(prop.Piece).Amounts)).ToList();
             Send(player, new ArchitectFoundView(asked.Ask, Ready: true, page.Total, page.First, views), page.Props.Select(prop => prop.Piece).ToList());
         });
     }
 
-    private void Send(OnlinePlayer player, ArchitectFoundView view, List<Piece> pieces) =>
+    private void Send(OnlinePlayer player, ArchitectFoundView view, List<Piece> pieces)
+    {
         rpc.SendArchitectFound(player.Id, JsonSerializer.Serialize(view, ArchitectJson.Default.ArchitectFoundView),
             pieces.Select(p => p.Key).ToArray(), pieces.Select(p => p.Asset).ToArray(), pieces.Select(p => p.Scale).ToArray());
+        architects.SendFurnitureMarkers(player, pieces);
+    }
 
     // Null for a page's garbage: no query, a kind or size outside the lists, words too long or a page before the first.
     private ArchitectPropQuery? Read(OnlinePlayer player, string json)

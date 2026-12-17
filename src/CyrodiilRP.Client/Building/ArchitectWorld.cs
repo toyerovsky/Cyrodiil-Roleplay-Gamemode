@@ -242,6 +242,7 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
         _plotId = plotId;
         _tool = tool;
         _marking = tool == ArchitectTool.Mark;
+        building.BuildOn(tool == ArchitectTool.Build ? plotId : 0);
         DrawPlot();
     }
 
@@ -255,6 +256,7 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
         _plotId = 0;
         _tool = ArchitectTool.Choose;
         _marking = false;
+        building.BuildOn(0);
     }
 
     // Again after the server's plots came, so a plot whose size changed is drawn as it is. Choosing, every plot around.
@@ -275,8 +277,11 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
             case ArchitectTool.Mark:
                 return;
             case ArchitectTool.Build:
-                if (building.TryFindPlot(_plotId, out var box))
+                if (!building.IsHome(_plotId) && building.TryFindPlot(_plotId, out var box))
                     DrawPlotShape(box, _plotShape, PlotSideOpacity);
+                // The plot's sign is picked and moved as a piece of its own (BuildingProps.SignIdOf)
+                if (building.SignAsset is { } signAsset && !_catalogue.ContainsKey(PlotSigns.Key))
+                    _catalogue[PlotSigns.Key] = new CataloguePiece(PlotSigns.Key, signAsset, 1f, null);
                 return;
             default:
                 throw new ArgumentOutOfRangeException(nameof(_tool), _tool, "Not an architect tool.");
@@ -1382,6 +1387,30 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
 
     private bool IsGroup => _others.Count > 0;
 
+    // The pieces whose docking markers are shown, by their catalogue key: what the mouse or the gizmo carries, where it
+    // would stand, else the pieces picked where they stand. None out of building.
+    public List<PlacedFurniture> ListShownFurniture()
+    {
+        var shown = new List<PlacedFurniture>();
+        if (_tool != ArchitectTool.Build)
+            return shown;
+
+        var carrying = _drag is ArchitectDrag.NewPiece or ArchitectDrag.MovePiece or ArchitectDrag.AxisMove or ArchitectDrag.AxisTurn;
+        if (carrying && !IsGroup && _carried is { } carried && _spot is { } spot)
+        {
+            shown.Add(new PlacedFurniture(carried, spot, CarriedRotation.Y));
+            return shown;
+        }
+
+        foreach (var id in Picked)
+        {
+            if (building.TryFindPiece(id, out var prop) && KeyOf(prop) is { } key)
+                shown.Add(new PlacedFurniture(key, prop.Position, prop.Rotation.Y));
+        }
+
+        return shown;
+    }
+
     // Every piece picked, the selected one first.
     private IReadOnlyList<long> Picked => _selected == 0 ? [] : [_selected, .. _others];
 
@@ -1625,6 +1654,13 @@ internal sealed partial class ArchitectWorld(ILocalProps props, ICamera camera, 
     {
         if (!building.TryFindPlot(_plotId, out var box))
             return GhostFit.Outside;
+
+        // A home is built on anywhere inside: the server keeps a piece within the cells loaded
+        if (building.IsHome(_plotId))
+            return GhostFit.Fits;
+
+        if (piece.Key == PlotSigns.Key)
+            return PlotSigns.Fits(box, position) ? GhostFit.Fits : GhostFit.Outside;
 
         var fit = piece.Bounds is { } bounds
             ? box.Judge(bounds.Min, bounds.Max, position, yaw)

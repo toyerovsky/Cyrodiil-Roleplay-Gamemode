@@ -20,7 +20,8 @@ internal sealed partial class BuildingCommands(
     PlotSharing sharing,
     PlotAdministration administration,
     BuildingReferences references,
-    PlotRemovals removals)
+    PlotRemovals removals,
+    Homes homes)
 {
     private const string New = "new";
     private const string Remove = "remove";
@@ -70,7 +71,9 @@ internal sealed partial class BuildingCommands(
             return;
         }
 
-        if (plots.FindAt(area, position) is { } plot && access.MayBuild(call.Sender, plot))
+        if (homes.TryFindHomeHere(call.Sender, out var home) && access.MayBuild(call.Sender, home))
+            architects.OpenBuilding(call.Sender, home);
+        else if (plots.FindAt(area, position) is { } plot && access.MayBuild(call.Sender, plot))
             architects.OpenBuilding(call.Sender, plot);
         else if (plots.ListIn(area).Any(each => PlotReach.DistanceTo(each.Box, position) <= BuildingRules.WalkAway && access.MayBuild(call.Sender, each)))
             architects.OpenChoosing(call.Sender);
@@ -218,7 +221,9 @@ internal sealed partial class BuildingCommands(
             return;
         }
 
-        if (plots.FindAt(area, position) is { } plot)
+        if (homes.TryFindHomeHere(call.Sender, out var home))
+            architects.OpenBuilding(call.Sender, home);
+        else if (plots.FindAt(area, position) is { } plot)
             architects.OpenBuilding(call.Sender, plot);
         else
             architects.OpenChoosing(call.Sender);
@@ -235,6 +240,12 @@ internal sealed partial class BuildingCommands(
         if (!proximity.TryLocate(call.Sender.Id, out _, out _))
         {
             call.Refuse(BuildingText.NotInWorld);
+            return;
+        }
+
+        if (homes.TryFindHomeHere(call.Sender, out _))
+        {
+            call.Refuse(BuildingText.HomeNoMarking);
             return;
         }
 

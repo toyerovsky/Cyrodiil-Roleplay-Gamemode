@@ -12,12 +12,13 @@ using ReadyM.Relay.Common.Oblivion.ECS.Values;
 using ReadyM.SDK.Archetypes.Core;
 using ReadyM.SDK.Attributes;
 using ReadyM.SDK.Entities;
+using ReadyM.SDK.Server.Dimensions;
 using ReadyM.SDK.Server.Entities;
 
 namespace CyrodiilRP.Server.Zones;
 
 [Service]
-internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolver, DungeonRunRegistry dungeons, SessionScaling scaling, ServerRefIds refIds, LeveledListRoll lists, Inventories inventories, SystemClock clock, Watchdog watchdog, RpConfig config, ILogger logger)
+internal sealed partial class ZoneSpawns(IEntities entities, IDimensions dimensions, ZoneResolver resolver, DungeonRunRegistry dungeons, SessionScaling scaling, ServerRefIds refIds, LeveledListRoll lists, Inventories inventories, SystemClock clock, Watchdog watchdog, RpConfig config, ILogger logger)
 {
     private readonly ZoneRespawnTimers _respawns = new();
     private readonly Dictionary<SpawnOrigin, uint> _originals = [];
@@ -156,7 +157,7 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
                 continue;
             var located = resolver.TryLocate(npc, out var cell);
             // Nothing comes back in a dungeon while its run goes on.
-            if (Settings.RespawnSeconds > 0 && !(located && dungeons.Find(cell.Area) is not null))
+            if (Settings.RespawnSeconds > 0 && !(located && dungeons.Find(cell.Dimension) is not null))
                 (IsDead(npc) ? dead : living).Add(npc.SpawnerRefId);
             if (!located)
                 continue;
@@ -425,8 +426,8 @@ internal sealed partial class ZoneSpawns(IEntities entities, ZoneResolver resolv
 
     public bool IsSpawned(Spawner spawner) => ReadRespawn().Spawned.Contains(spawner.RefId);
 
-    public static ZoneCell CellOf(Spawner spawner) =>
-        new(spawner.Area, spawner.ParentCellKind, spawner.ParentCellX, spawner.ParentCellY);
+    public ZoneCell CellOf(Spawner spawner) =>
+        new(spawner.Area, spawner.ParentCellKind, spawner.ParentCellX, spawner.ParentCellY, dimensions.GetEntityDimension(EntityHandle.Of(spawner)));
 
     private readonly record struct SpawnOrigin(ZoneCell Cell, uint RefId);
 

@@ -27,14 +27,14 @@ public sealed class ZoneTests
         return config.Zones;
     }
 
-    private static ZoneCell Outside(int x, int y) => new(GameSpace.Outside, ParentCellKind.Exterior, x, y);
+    private static ZoneCell Outside(int x, int y) => new(GameSpace.Outside, ParentCellKind.Exterior, x, y, DimensionId.Main);
 
     [Fact]
     public void An_entity_scope_supplies_the_NPC_cell_including_negative_coordinates()
     {
         Assert.Equal(Outside(-48, -9), ZoneCell.From(new FullCellId(FullAreaId.InMain(GameSpace.Outside), OblivionCellIds.Exterior(-48, -9))));
         var interior = OblivionAreaIds.BuildInterior(1);
-        Assert.Equal(new ZoneCell(interior, ParentCellKind.Interior, 0, 0), ZoneCell.From(new FullCellId(FullAreaId.InMain(interior), OblivionCellIds.Interior)));
+        Assert.Equal(new ZoneCell(interior, ParentCellKind.Interior, 0, 0, DimensionId.Main), ZoneCell.From(new FullCellId(FullAreaId.InMain(interior), OblivionCellIds.Interior)));
         Assert.Throws<FormatException>(() => ZoneCell.From(new FullCellId(FullAreaId.InMain(GameSpace.Outside), new CellId("invalid"))));
     }
 
@@ -236,7 +236,7 @@ public sealed class ZoneTests
         var map = new ZoneMap(settings);
         foreach (var zone in settings.Entries)
         foreach (var area in zone.Areas)
-            Assert.Equal(zone.Id, map.Find(new ZoneCell(OblivionAreaIds.BuildExterior(area), ParentCellKind.Exterior, 0, 0))?.Id);
+            Assert.Equal(zone.Id, map.Find(new ZoneCell(OblivionAreaIds.BuildExterior(area), ParentCellKind.Exterior, 0, 0, DimensionId.Main))?.Id);
     }
 
     [Fact]
@@ -257,7 +257,7 @@ public sealed class ZoneTests
     public void Imperial_City_sewer_interiors_are_one_dungeon_for_levels_8_to_10(uint cell)
     {
         var settings = Shipped();
-        var interior = new ZoneCell(OblivionAreaIds.BuildInterior(cell), ParentCellKind.Interior, 0, 0);
+        var interior = new ZoneCell(OblivionAreaIds.BuildInterior(cell), ParentCellKind.Interior, 0, 0, DimensionId.Main);
         var zone = new ZoneMap(settings).Find(interior);
         Assert.Equal("imperial-sewers", zone?.Id);
         Assert.Equal((8, 10), (zone!.MinLevel, zone.MaxLevel));
@@ -274,10 +274,10 @@ public sealed class ZoneTests
         var sewers = Assert.Single(settings.Entries, zone => zone.Id == "imperial-sewers");
         Assert.Equal(21, sewers.Interiors.Count);
         var levels = sewers.Interiors.Select(cell => ZoneLevels.ForCell(sewers,
-            new ZoneCell(OblivionAreaIds.BuildInterior(Convert.ToUInt32(cell, 16)), ParentCellKind.Interior, 0, 0), 1)).ToHashSet();
+            new ZoneCell(OblivionAreaIds.BuildInterior(Convert.ToUInt32(cell, 16)), ParentCellKind.Interior, 0, 0, DimensionId.Main), 1)).ToHashSet();
         Assert.Contains(8, levels);
         Assert.Contains(10, levels);
-        Assert.Null(map.Find(new ZoneCell(OblivionAreaIds.BuildInterior(0x12345), ParentCellKind.Interior, 0, 0)));
+        Assert.Null(map.Find(new ZoneCell(OblivionAreaIds.BuildInterior(0x12345), ParentCellKind.Interior, 0, 0, DimensionId.Main)));
         Assert.Equal(0x96AC5u, ZoneCell.InteriorFormId(OblivionAreaIds.BuildInterior(0x96AC5)));
         Assert.Equal(0u, ZoneCell.InteriorFormId(GameSpace.Outside));
     }
@@ -304,7 +304,7 @@ public sealed class ZoneTests
         var map = new ZoneMap(settings);
         Assert.Null(map.Find(Outside(27, 22)));
         Assert.Null(map.Find(Outside(0, 0) with { Area = OblivionAreaIds.BuildExterior("AnvilWorld") }));
-        Assert.Null(map.Find(new ZoneCell(OblivionAreaIds.BuildInterior(0x96AC5), ParentCellKind.Interior, 0, 0)));
+        Assert.Null(map.Find(new ZoneCell(OblivionAreaIds.BuildInterior(0x96AC5), ParentCellKind.Interior, 0, 0, DimensionId.Main)));
     }
 
     [Fact]

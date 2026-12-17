@@ -5,6 +5,7 @@ using CyrodiilRP.Server;
 using CyrodiilRP.Server.Admin;
 using CyrodiilRP.Server.Zones;
 using CyrodiilRP.Tests.Fakes;
+using ReadyM.Api.Idents;
 using ReadyM.Relay.Common.Oblivion.ECS.Values;
 
 namespace CyrodiilRP.Tests.Zones;
@@ -44,7 +45,7 @@ public sealed class ZonePlacesTests
             {
                 // Interior cell rows: name, form id, level from the hashed form id.
                 var formId = Convert.ToUInt32(columns[2].Trim('`'), 16);
-                var interior = new ZoneCell(ReadyM.Relay.Common.Oblivion.OblivionAreaIds.BuildInterior(formId), ParentCellKind.Interior, 0, 0);
+                var interior = new ZoneCell(ReadyM.Relay.Common.Oblivion.OblivionAreaIds.BuildInterior(formId), ParentCellKind.Interior, 0, 0, DimensionId.Main);
                 var owner = Assert.IsType<ZoneDefinition>(map.Find(interior));
                 Assert.Equal(currentZone, owner.Id);
                 Assert.Equal(ZoneLevels.ForCell(owner, interior, ZoneLevels.Minimum).ToString(CultureInfo.InvariantCulture), columns[3]);
@@ -53,7 +54,7 @@ public sealed class ZonePlacesTests
             }
             Assert.True(identifiers.Add(columns[1][(columns[1].IndexOf("(`", StringComparison.Ordinal) + 2)..^2]));
             var coordinates = columns[3].Split(',').Select(value => int.Parse(value, CultureInfo.InvariantCulture)).ToArray();
-            var cell = new ZoneCell(GameSpace.Outside, ParentCellKind.Exterior, coordinates[0], coordinates[1]);
+            var cell = new ZoneCell(GameSpace.Outside, ParentCellKind.Exterior, coordinates[0], coordinates[1], DimensionId.Main);
             var zone = Assert.IsType<ZoneDefinition>(map.Find(cell));
             Assert.Equal(currentZone, zone.Id);
             var level = zone.Mode switch

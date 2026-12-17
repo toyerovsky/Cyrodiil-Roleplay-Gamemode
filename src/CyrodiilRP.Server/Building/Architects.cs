@@ -35,6 +35,8 @@ internal sealed partial class Architects(
     PlotSharing sharing,
     Factions factions,
     PlotRemovals removals,
+    Homes homes,
+    BuildingMaterials materials,
     Audit audit,
     Timers timers,
     Fire fire,
@@ -51,6 +53,9 @@ internal sealed partial class Architects(
     private const string MoveGroupAction = "building.move_group";
     private const string RemoveGroupAction = "building.remove_group";
     private const string CollisionAction = "building.collision";
+    private const string HomeAction = "plot.home";
+    private const string SaleAction = "plot.offer_for_sale";
+    private const string HomeJob = "building.choose_home";
     private const float CentimetresPerMetre = 100f;
 
     private readonly Dictionary<OnlinePlayer, ArchitectSession> _open = [];
@@ -81,10 +86,26 @@ internal sealed partial class Architects(
     {
         rpc.SendArchitectCatalogue(player.Id, pieces.Select(p => p.Key).ToArray(), pieces.Select(p => p.Asset).ToArray(),
             pieces.Select(p => p.Scale).ToArray());
-        var views = pieces.Select(p => new ArchitectPieceView(p.Key, p.Name, p.Category, p.Use, p.Kit)).ToList();
+        var views = pieces.Select(p => new ArchitectPieceView(p.Key, p.Name, p.Category, p.Use, p.Kit, materials.CostOf(p).Amounts)).ToList();
         var parts = ArchitectPieceParts.Write(views, ArchitectPieceParts.MostBytes);
         for (var index = 0; index < parts.Count; index++)
             rpc.SendArchitectPieces(player.Id, parts[index], first: whole && index == 0);
+        SendFurnitureMarkers(player, pieces);
+    }
+
+    // Where the game docks a character on each piece of furniture among them, which architect mode shows.
+    public void SendFurnitureMarkers(OnlinePlayer player, IReadOnlyList<Piece> pieces)
+    {
+        var furniture = pieces.Where(piece => piece.Object == PieceObject.Furniture)
+            .Select(piece => new { piece.Key, Markers = FurnitureMarkerTable.Of(piece.FormId) })
+            .Where(each => each.Markers.Count > 0)
+            .ToList();
+        if (furniture.Count == 0)
+            return;
+
+        rpc.SendArchitectFurnitureMarkers(player.Id, furniture.Select(each => each.Key).ToArray(), furniture.Select(each => each.Markers.Count).ToArray(),
+            furniture.SelectMany(each => each.Markers.SelectMany(marker =>
+                new[] { marker.Offset.X, marker.Offset.Y, marker.Offset.Z, marker.Yaw, (float)marker.Kind })).ToArray());
     }
 
     // A prop of the asset catalog placed: the other architects, who never searched for it, pick it too.
@@ -117,6 +138,8 @@ internal sealed partial class Architects(
         rpc.ArchitectInviteAsked += OnInviteAsked;
         rpc.ArchitectBuilderRemoveAsked += OnBuilderRemoveAsked;
         rpc.ArchitectShareAsked += OnShareAsked;
+        rpc.ArchitectSaleAsked += OnSaleAsked;
+        rpc.ArchitectHomeChosen += OnHomeChosen;
         sharing.Changed += OnSharingChanged;
         online.Left += player => _open.Remove(player);
         plots.PlotRemoved += OnPlotRemoved;
@@ -129,6 +152,12 @@ internal sealed partial class Architects(
     {
         if (!TryFindBuilding(id, out var player, out var plot))
             return;
+
+        if (key == PlotSigns.Key)
+        {
+            Answer(player, BuildingText.SignStays, done: false);
+            return;
+        }
 
         if (!ArchitectRules.TryReadPlacement(spot, out var position, out var rotation))
         {
@@ -150,10 +179,19 @@ internal sealed partial class Architects(
             return;
         }
 
+        // The materials are taken first, and given back if the piece does not stand
+        var bill = BuildingMaterials.Pays(player) ? materials.CostOf(piece) : MaterialBill.Empty;
+        if (!materials.TryTake(player, plot, bill))
+        {
+            Answer(player, BuildingText.NeedMaterials(Describe(materials.Missing(player, plot, bill))), done: false);
+            return;
+        }
+
         // The game's own object is made first, so the row can name it, and taken away again if the row is not written
         var refId = piece.Object == PieceObject.Mesh ? 0u : references.Create(piece, player, position, yaw);
         if (piece.Object != PieceObject.Mesh && refId == 0)
         {
+            materials.Give(player, bill);
             Answer(player, BuildingText.NoCell, done: false);
             return;
         }
@@ -163,19 +201,21 @@ internal sealed partial class Architects(
             PlotObjectRecord placed;
             try
             {
-                placed = await plots.AddObjectAsync(plot, piece, position, rotation, PlotObjectState.Built, refId, player.Ref);
+                placed = await plots.AddObjectAsync(plot, piece, position, rotation, PlotObjectState.Built, refId, player.Ref, bill);
             }
             catch (Exception exception)
             {
                 logger.LogError(exception, "[CyrodiilRP] {Player} could not place '{Piece}' on plot #{Plot}.", player.Ref, piece.Key, plot.Id);
                 if (refId != 0)
                     references.Delete(refId);
+                if (player.IsLive)
+                    materials.Give(player, bill);
                 Answer(player, BuildingText.ChangeFailed, done: false);
                 return;
             }
 
             audit.Log(PlaceAction, player.Ref, null, new PieceDetails(placed.Id, plot.Id, piece.Key, position.X, position.Y, position.Z, yaw));
-            _changes.Record(player.Ref, new ArchitectChange(ArchitectChangeKind.Placed, plot.Id, placed.Id, piece.Key, position, rotation, []));
+            _changes.Record(player.Ref, new ArchitectChange(ArchitectChangeKind.Placed, plot.Id, placed.Id, piece.Key, position, rotation, [], bill, bill));
             Answer(player, BuildingText.Placed(piece.Name), done: true);
             SharePlacedProp(player, piece);
             SendState(player);
@@ -191,6 +231,15 @@ internal sealed partial class Architects(
         {
             logger.LogWarning("[CyrodiilRP] {Player} sent a spot of {Count} numbers to move piece #{Piece}.", player.Ref, spot.Length, pieceId);
             Answer(player, BuildingText.Malformed, done: false);
+            return;
+        }
+
+        if (IsSign(pieceId))
+        {
+            if (-pieceId == plot.Id)
+                MoveSign(player, plot, position, rotation.Y);
+            else
+                Answer(player, BuildingText.Gone, done: false);
             return;
         }
 
@@ -230,7 +279,8 @@ internal sealed partial class Architects(
                 references.Move(moved, position, rotation.Y);
 
             audit.Log(MoveAction, player.Ref, null, new PieceDetails(placed.Id, plot.Id, piece.Key, position.X, position.Y, position.Z, rotation.Y));
-            _changes.Record(player.Ref, new ArchitectChange(ArchitectChangeKind.Moved, plot.Id, placed.Id, piece.Key, placed.Position, placed.Rotation, []));
+            _changes.Record(player.Ref, new ArchitectChange(ArchitectChangeKind.Moved, plot.Id, placed.Id, piece.Key, placed.Position, placed.Rotation, [],
+                placed.Paid, MaterialBill.Empty));
             Answer(player, BuildingText.Moved(piece.Name), done: true);
         });
     }
@@ -239,6 +289,12 @@ internal sealed partial class Architects(
     {
         if (!TryFindBuilding(id, out var player, out var plot))
             return;
+
+        if (IsSign(pieceId))
+        {
+            Answer(player, BuildingText.SignStays, done: false);
+            return;
+        }
 
         if (!TryFindOnPlot(pieceId, plot, out var placed, out var piece))
         {
@@ -270,10 +326,12 @@ internal sealed partial class Architects(
             if (placed.RefId != 0)
                 references.Delete(placed.RefId);
 
+            var back = GiveBack(player, placed.Paid);
             audit.Log(RemoveAction, player.Ref, null,
                 new PieceDetails(placed.Id, plot.Id, piece.Key, placed.Position.X, placed.Position.Y, placed.Position.Z, placed.Rotation.Y));
-            _changes.Record(player.Ref, new ArchitectChange(ArchitectChangeKind.Removed, plot.Id, placed.Id, piece.Key, placed.Position, placed.Rotation, []));
-            Answer(player, BuildingText.Removed(piece.Name), done: true);
+            _changes.Record(player.Ref, new ArchitectChange(ArchitectChangeKind.Removed, plot.Id, placed.Id, piece.Key, placed.Position, placed.Rotation, [],
+                placed.Paid, back));
+            Answer(player, back.IsEmpty ? BuildingText.Removed(piece.Name) : BuildingText.RemovedBack(piece.Name, Describe(back)), done: true);
             SendState(player);
         });
     }
@@ -284,6 +342,12 @@ internal sealed partial class Architects(
     {
         if (!TryFindBuilding(id, out var player, out var plot))
             return;
+
+        if (pieceIds.Any(IsSign))
+        {
+            Answer(player, BuildingText.SignStays, done: false);
+            return;
+        }
 
         if (!ArchitectRules.TryReadGroup(pieceIds, spots, out var targets))
         {
@@ -335,7 +399,7 @@ internal sealed partial class Architects(
 
             audit.Log(MoveGroupAction, player.Ref, null, new GroupDetails(plot.Id, moves.Select(move => move.Piece.Id).ToList()));
             _changes.Record(player.Ref, moves.Select(move => new ArchitectChange(ArchitectChangeKind.Moved, plot.Id, move.Piece.Id, move.Piece.Piece,
-                move.Piece.Position, move.Piece.Rotation, [])).ToList());
+                move.Piece.Position, move.Piece.Rotation, [], move.Piece.Paid, MaterialBill.Empty)).ToList());
             Answer(player, BuildingText.MovedMany(moves.Count), done: true);
         });
     }
@@ -345,6 +409,12 @@ internal sealed partial class Architects(
     {
         if (!TryFindBuilding(id, out var player, out var plot))
             return;
+
+        if (pieceIds.Any(IsSign))
+        {
+            Answer(player, BuildingText.SignStays, done: false);
+            return;
+        }
 
         if (!ArchitectRules.IsGroup(pieceIds))
         {
@@ -390,10 +460,12 @@ internal sealed partial class Architects(
             foreach (var placed in taken.Where(placed => placed.RefId != 0))
                 references.Delete(placed.RefId);
 
+            var backs = taken.Select(placed => GiveBack(player, placed.Paid)).ToList();
+            var back = backs.Aggregate(MaterialBill.Empty, (sum, each) => sum.Plus(each));
             audit.Log(RemoveGroupAction, player.Ref, null, new GroupDetails(plot.Id, taken.Select(placed => placed.Id).ToList()));
             _changes.Record(player.Ref, taken.Select((placed, index) => new ArchitectChange(ArchitectChangeKind.Removed, plot.Id, placed.Id, keys[index].Key,
-                placed.Position, placed.Rotation, [])).ToList());
-            Answer(player, BuildingText.RemovedMany(taken.Count), done: true);
+                placed.Position, placed.Rotation, [], placed.Paid, backs[index])).ToList());
+            Answer(player, back.IsEmpty ? BuildingText.RemovedMany(taken.Count) : BuildingText.RemovedManyBack(taken.Count, Describe(back)), done: true);
             SendState(player);
         });
     }
@@ -403,6 +475,12 @@ internal sealed partial class Architects(
     {
         if (!TryFindBuilding(id, out var player, out var plot))
             return;
+
+        if (pieceIds.Any(IsSign))
+        {
+            Answer(player, BuildingText.SignStays, done: false);
+            return;
+        }
 
         if (!ArchitectRules.IsGroup(pieceIds))
         {
@@ -459,6 +537,10 @@ internal sealed partial class Architects(
             return;
         }
 
+        // The sign's box is not kept: it stands where it is moved to, at the plot's edge
+        if (key == PlotSigns.Key)
+            return;
+
         if (!ArchitectRules.TryReadBounds(bounds, out var min, out var max) || !plots.Pieces.Measure(key, min, max))
             logger.LogWarning("[CyrodiilRP] {Player} sent a box of {Count} numbers for '{Piece}', which is no piece's box.", player.Ref, bounds.Length, key);
     }
@@ -467,6 +549,12 @@ internal sealed partial class Architects(
     {
         if (!online.TryGet(id, out var player) || !_open.TryGetValue(player, out var session) || session.Tool != ArchitectTool.Mark)
             return;
+
+        if (homes.TryFindHomeHere(player, out _))
+        {
+            Answer(player, BuildingText.HomeNoMarking, done: false);
+            return;
+        }
 
         if (ReadForm(player, marking.Form) is not { } form)
         {
@@ -543,6 +631,12 @@ internal sealed partial class Architects(
         if (!TryFindBuilding(id, out var player, out var plot))
             return;
 
+        if (IsSign(taken.Piece))
+        {
+            Answer(player, BuildingText.SignStays, done: false);
+            return;
+        }
+
         if (!TryFindOnPlot(taken.Piece, plot, out var placed, out var whole))
         {
             Answer(player, BuildingText.Gone, done: false);
@@ -592,7 +686,7 @@ internal sealed partial class Architects(
 
             audit.Log(BreakAction, player.Ref, null, new BreakDetails(placed.Id, plot.Id, whole.Key, made.Count));
             _changes.Record(player.Ref, new ArchitectChange(ArchitectChangeKind.BrokeApart, plot.Id, placed.Id, whole.Key, placed.Position,
-                placed.Rotation, made.Select(part => part.Id).ToList()));
+                placed.Rotation, made.Select(part => part.Id).ToList(), placed.Paid, MaterialBill.Empty));
             Answer(player, BuildingText.BrokenApart(whole.Name, made.Count), done: true);
             SendState(player);
         });
@@ -623,11 +717,22 @@ internal sealed partial class Architects(
             return;
         }
 
+        // What a removal gave back goes again before the piece stands again, and comes back if it does not
+        var takenBack = change.Kind == ArchitectChangeKind.Removed ? change.Moved : MaterialBill.Empty;
+        if (!materials.TryTake(player, plot, takenBack))
+        {
+            _changes.Record(player.Ref, step);
+            Answer(player, BuildingText.UndoNeedsMaterials(Describe(materials.Missing(player, plot, takenBack))), done: false);
+            return;
+        }
+
         // The game's own object of a piece placed again is made first, as for any placing
         var standsAgain = change.Kind is ArchitectChangeKind.Removed or ArchitectChangeKind.BrokeApart;
         var refId = standsAgain && piece.Object != PieceObject.Mesh ? references.Create(piece, player, change.Position, change.Rotation.Y) : 0u;
         if (standsAgain && piece.Object != PieceObject.Mesh && refId == 0)
         {
+            materials.Give(player, takenBack);
+            _changes.Record(player.Ref, step);
             Answer(player, BuildingText.NoCell, done: false);
             return;
         }
@@ -647,6 +752,8 @@ internal sealed partial class Architects(
                     change.PieceId, plot.Id);
                 if (refId != 0)
                     references.Delete(refId);
+                if (player.IsLive)
+                    materials.Give(player, takenBack);
                 Answer(player, BuildingText.ChangeFailed, done: false);
             }
             finally
@@ -682,6 +789,14 @@ internal sealed partial class Architects(
             return;
         }
 
+        var takenBack = kind == ArchitectChangeKind.Removed ? step.Aggregate(MaterialBill.Empty, (sum, change) => sum.Plus(change.Moved)) : MaterialBill.Empty;
+        if (!materials.TryTake(player, plot, takenBack))
+        {
+            _changes.Record(player.Ref, step);
+            Answer(player, BuildingText.UndoNeedsMaterials(Describe(materials.Missing(player, plot, takenBack))), done: false);
+            return;
+        }
+
         var made = new List<uint>();
         if (kind == ArchitectChangeKind.Removed)
         {
@@ -698,6 +813,8 @@ internal sealed partial class Architects(
                 {
                     foreach (var each in made.Where(each => each != 0))
                         references.Delete(each);
+                    materials.Give(player, takenBack);
+                    _changes.Record(player.Ref, step);
                     Answer(player, BuildingText.NoCell, done: false);
                     return;
                 }
@@ -720,6 +837,8 @@ internal sealed partial class Architects(
                 logger.LogError(exception, "[CyrodiilRP] {Player} could not undo {Change} of {Count} pieces on plot #{Plot}.", player.Ref, kind, step.Count, plot.Id);
                 foreach (var each in made.Where(each => each != 0))
                     references.Delete(each);
+                if (player.IsLive)
+                    materials.Give(player, takenBack);
                 Answer(player, BuildingText.ChangeFailed, done: false);
             }
             finally
@@ -765,7 +884,12 @@ internal sealed partial class Architects(
         switch (change.Kind)
         {
             case ArchitectChangeKind.Placed:
-                return await TakeAwayAsync(player, plot, change.PieceId) ? BuildingText.UndonePlace(piece.Name) : BuildingText.Gone;
+                if (!await TakeAwayAsync(player, plot, change.PieceId))
+                    return BuildingText.Gone;
+
+                if (player.IsLive)
+                    materials.Give(player, change.Moved);
+                return BuildingText.UndonePlace(piece.Name);
             case ArchitectChangeKind.Moved:
                 if (!TryFindOnPlot(change.PieceId, plot, out var moving, out _)
                     || await plots.MoveObjectAsync(plot, moving, change.Position, change.Rotation) is not { } moved)
@@ -802,13 +926,28 @@ internal sealed partial class Architects(
         return true;
     }
 
+    // As it stood, with what was paid for it.
     private async Task PlaceAgainAsync(OnlinePlayer player, PlotRecord plot, ArchitectChange change, Piece piece, uint refId)
     {
-        var placed = await plots.AddObjectAsync(plot, piece, change.Position, change.Rotation, PlotObjectState.Built, refId, player.Ref);
+        var placed = await plots.AddObjectAsync(plot, piece, change.Position, change.Rotation, PlotObjectState.Built, refId, player.Ref, change.Paid);
         _changes.Renumber(player.Ref, change.PieceId, placed.Id);
         audit.Log(PlaceAction, player.Ref, null, new PieceDetails(placed.Id, plot.Id, piece.Key, change.Position.X, change.Position.Y,
             change.Position.Z, change.Rotation.Y));
     }
+
+    // Half of what was paid, into the remover's pack; nothing to the staff on duty, who build without paying.
+    private MaterialBill GiveBack(OnlinePlayer player, MaterialBill paid)
+    {
+        if (!BuildingMaterials.Pays(player) || !player.IsLive)
+            return MaterialBill.Empty;
+
+        var back = paid.Half();
+        materials.Give(player, back);
+        return back;
+    }
+
+    // "2 Plank, 1 Iron Ore".
+    private string Describe(MaterialBill bill) => string.Join(", ", bill.Amounts.Select(amount => $"{amount.Count} {materials.NameOf(amount.Material)}"));
 
     private static Phrase Explain(BreakVerdict verdict) => verdict switch
     {
@@ -824,16 +963,25 @@ internal sealed partial class Architects(
         if (!TryFindBuilding(id, out var player, out var plot))
             return;
 
-        if (!access.IsStaff(player))
-        {
-            Answer(player, BuildingText.NotYours, done: false);
-            return;
-        }
-
         if (!ArchitectRules.TryReadSpot(spot, out var sign, out var yaw))
         {
             logger.LogWarning("[CyrodiilRP] {Player} sent a sign of {Count} numbers for plot #{Plot}.", player.Ref, spot.Length, plot.Id);
             Answer(player, BuildingText.Malformed, done: false);
+            return;
+        }
+
+        MoveSign(player, plot, sign, yaw);
+    }
+
+    // The client carries a plot's sign as the piece of the plot's id, negated: no piece has an id below 1.
+    private static bool IsSign(long pieceId) => pieceId < 0;
+
+    // Anyone who builds on the plot moves its sign, within reach of its edge. A home has none. It is one a plot, and stays.
+    private void MoveSign(OnlinePlayer player, PlotRecord plot, Vector3 sign, float yaw)
+    {
+        if (plot.IsHome)
+        {
+            Answer(player, BuildingText.Gone, done: false);
             return;
         }
 
@@ -1016,6 +1164,8 @@ internal sealed partial class Architects(
         {
             if (CheckSession(player, session) is { } broken)
                 Close(player, broken);
+            else if (session.Tool == ArchitectTool.Build && plots.TryFindPlot(session.PlotId, out var plot) && materials.Held(player, plot) != session.Held)
+                SendState(player);
         }
     }
 
@@ -1038,6 +1188,9 @@ internal sealed partial class Architects(
         if (!access.MayBuild(player, plot))
             return roles.Allows(player, StaffPermissions.Build) && player.DutySince is null ? BuildingText.ClosedOffDuty : BuildingText.ClosedNotAllowed;
 
+        if (plot.IsHome)
+            return homes.TryFindHomeHere(player, out var here) && here.Id == plot.Id ? null : BuildingText.ClosedFar(BuildingRules.WalkAwayMetres);
+
         return area == plot.AreaId && DistanceTo(plot, position) <= BuildingRules.WalkAway ? null : BuildingText.ClosedFar(BuildingRules.WalkAwayMetres);
     }
 
@@ -1052,9 +1205,8 @@ internal sealed partial class Architects(
         if (plots.CountAll + adding > settings.MostPiecesOnServer)
             return BuildingText.ServerFull(settings.MostPiecesOnServer);
 
-        return !access.IsStaff(player) && plots.CountOn(plot.Id) + adding > settings.MostPiecesOnPlayerPlot
-            ? BuildingText.PlotFull(settings.MostPiecesOnPlayerPlot)
-            : null;
+        var most = plot.IsHome ? settings.MostPiecesInHome : settings.MostPiecesOnPlayerPlot;
+        return !access.IsStaff(player) && plots.CountOn(plot.Id) + adding > most ? BuildingText.PlotFull(most) : null;
     }
 
     private void OnInviteAsked(PlayerId id, int number)
@@ -1068,19 +1220,66 @@ internal sealed partial class Architects(
             return;
         }
 
-        sharing.Invite(player, plot, target, (text, done) => Answer(player, text, done));
+        sharing.Invite(player, plots.FindOutside(plot) ?? plot, target, (text, done) => Answer(player, text, done));
     }
 
     private void OnBuilderRemoveAsked(PlayerId id, long characterId)
     {
         if (TryFindBuilding(id, out var player, out var plot))
-            sharing.Remove(player, plot, characterId, (text, done) => Answer(player, text, done));
+            sharing.Remove(player, plots.FindOutside(plot) ?? plot, characterId, (text, done) => Answer(player, text, done));
     }
 
     private void OnShareAsked(PlayerId id, bool shared)
     {
         if (TryFindBuilding(id, out var player, out var plot))
-            sharing.Share(player, plot, shared, (text, done) => Answer(player, text, done));
+            sharing.Share(player, plots.FindOutside(plot) ?? plot, shared, (text, done) => Answer(player, text, done));
+    }
+
+    // The owner offers the plot (its outside, from a home) at a price, or takes it off. Its sign stands while it is offered.
+    private void OnSaleAsked(PlayerId id, bool forSale, int price)
+    {
+        if (!TryFindBuilding(id, out var player, out var building))
+            return;
+
+        var plot = plots.FindOutside(building) ?? building;
+        if (!access.IsOwner(player, plot) || player.Character is not { } owner)
+        {
+            Answer(player, BuildingText.NotOwner, done: false);
+            return;
+        }
+
+        if (forSale ? !PlotSaleRules.IsPrice(price) : price != 0)
+        {
+            logger.LogWarning("[CyrodiilRP] {Player} sent {Price} gold to offer plot #{Plot} for sale: {ForSale}.", player.Ref, price, plot.Id, forSale);
+            Answer(player, BuildingText.Malformed, done: false);
+            return;
+        }
+
+        fire.Run(SaleAction, async () =>
+        {
+            PlotRecord? now;
+            try
+            {
+                now = await plots.SetSaleAsync(plot, owner.Id, forSale, forSale ? price : plot.Price);
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "[CyrodiilRP] {Player} could not offer plot #{Plot} for sale.", player.Ref, plot.Id);
+                Answer(player, BuildingText.ChangeFailed, done: false);
+                return;
+            }
+
+            if (now is null)
+            {
+                Answer(player, BuildingText.NotOwner, done: false);
+                return;
+            }
+
+            audit.Log(SaleAction, player.Ref, null, new SaleDetails(plot.Id, forSale, now.Price));
+            Answer(player, forSale ? BuildingText.OfferedForSale(plot.Id, price) : BuildingText.OfferWithdrawn(plot.Id), done: true);
+            if (player.IsLive)
+                SendState(player);
+        });
     }
 
     // Who builds on the plot shows anew to everyone building on it, and one who may no longer is let go at the next look.
@@ -1088,7 +1287,7 @@ internal sealed partial class Architects(
     {
         foreach (var (player, session) in _open.ToList())
         {
-            if (session.Tool == ArchitectTool.Build && session.PlotId == plot.Id)
+            if (session.Tool == ArchitectTool.Build && (session.PlotId == plot.Id || plots.FindHomeOf(plot.Id)?.Id == session.PlotId))
                 SendState(player);
         }
     }
@@ -1120,7 +1319,8 @@ internal sealed partial class Architects(
         : ArchitectRules.IsTiltAllowed(piece, rotation) ? Refuse(plot, piece, position, rotation.Y)
         : BuildingText.OnlyTurnsRound;
 
-    private static Phrase? Refuse(PlotRecord plot, Piece piece, Vector3 position, float yaw) => ArchitectRules.Judge(plot.Box, piece, position, yaw) switch
+    // A home is built on anywhere inside it.
+    private static Phrase? Refuse(PlotRecord plot, Piece piece, Vector3 position, float yaw) => plot.IsHome ? null : ArchitectRules.Judge(plot.Box, piece, position, yaw) switch
     {
         PlotFit.Fits => null,
         PlotFit.Outside => BuildingText.Outside,
@@ -1157,14 +1357,20 @@ internal sealed partial class Architects(
         var settings = plots.Settings;
         ArchitectPlotView? plotView = null;
         var staff = access.IsStaff(player);
-        if (session.Tool == ArchitectTool.Build && plots.TryFindPlot(session.PlotId, out var plot))
+        if (session.Tool == ArchitectTool.Build && plots.TryFindPlot(session.PlotId, out var plot) && plots.FindOutside(plot) is { } outside)
         {
             var owner = access.IsOwner(player, plot);
+            var home = plot.IsHome ? plot : plots.FindHomeOf(plot.Id);
             plotView = new ArchitectPlotView(plot.Id, plot.Kind, plot.Box.Width, plot.Box.Depth, (int)MathF.Round(plot.Box.Height / CentimetresPerMetre),
-                plot.Price, plot.WeeklyTax, plots.CountOn(plot.Id), staff ? 0 : settings.MostPiecesOnPlayerPlot, owner,
-                owner ? plots.ListBuilders(plot.Id).Select(builder => new ArchitectBuilderView(builder.CharacterId, builder.Name)).ToList() : [],
-                plot.SharedWithFaction, owner && factions.FindOf(player) is not null);
+                plot.Price, plot.WeeklyTax, plots.CountOn(plot.Id), staff ? 0 : plot.IsHome ? settings.MostPiecesInHome : settings.MostPiecesOnPlayerPlot, owner,
+                owner ? plots.ListBuilders(outside.Id).Select(builder => new ArchitectBuilderView(builder.CharacterId, builder.Name)).ToList() : [],
+                outside.SharedWithFaction, owner && factions.FindOf(player) is not null, plot.IsHome, home?.Interior ?? string.Empty,
+                outside.OwnerCharacterId is not null && outside.ForSale, outside.Price, PlotSaleRules.MostPrice);
         }
+
+        var pays = BuildingMaterials.Pays(player);
+        var held = session.Tool == ArchitectTool.Build && plots.TryFindPlot(session.PlotId, out var heldOn) ? materials.Held(player, heldOn) : MaterialBill.Empty;
+        _open[player] = session with { Held = held };
 
         var choices = session.Tool == ArchitectTool.Choose ? ListChoices(player) : [];
         var view = new ArchitectView(
@@ -1176,7 +1382,10 @@ internal sealed partial class Architects(
             Enum.GetValues<PieceCategory>(),
             settings.PresetSearches.Select(each => each.Tab).Distinct().ToList(),
             new ArchitectFormView(PlotKind.Residential, settings.PlotPrice, settings.PlotWeeklyTax, (int)MathF.Round(settings.PlotHeight / CentimetresPerMetre),
-                settings.MostTiles, ArchitectRules.MostGold, ArchitectRules.MostHeightMetres, BuildingGrid.TileCentimetres));
+                settings.MostTiles, ArchitectRules.MostGold, ArchitectRules.MostHeightMetres, BuildingGrid.TileCentimetres),
+            ListInteriors(plotView?.Home),
+            pays,
+            materials.Materials.Select(material => new ArchitectMaterialView(material.Key, material.Name, held.CountOf(material.Key))).ToList());
         rpc.SendArchitectState(player.Id, JsonSerializer.Serialize(view, ArchitectJson.Default.ArchitectView), session.PlotId, session.Tool.ToString());
         if (plotView is not null)
         {
@@ -1184,6 +1393,16 @@ internal sealed partial class Architects(
             rpc.SendArchitectPlotPieces(player.Id, onPlot.Select(piece => piece.Id).ToArray(), onPlot.Select(piece => piece.Piece).ToArray(),
                 onPlot.Select(piece => piece.Collides ? 1 : 0).ToArray());
         }
+    }
+
+    // Those to choose from, and the inside of a building the plot's home is when it is one, so the page names it.
+    private List<ArchitectInteriorView> ListInteriors(string? current)
+    {
+        var settings = plots.Settings;
+        var interiors = settings.HomeInteriors.ToList();
+        if (!string.IsNullOrEmpty(current) && interiors.All(interior => interior.Key != current) && homes.FindInterior(current) is { } house)
+            interiors.Add(house);
+        return interiors.Select(interior => new ArchitectInteriorView(interior.Key, interior.Name, interior.Picture)).ToList();
     }
 
     // The plots of the architect's area within reach, the nearest first.
@@ -1200,9 +1419,57 @@ internal sealed partial class Architects(
             .ToList();
     }
 
+    // The owner (or the staff on duty) chooses the plot's home: made the first time, its interior changed while it is empty.
+    private void OnHomeChosen(PlayerId id, string key)
+    {
+        if (!TryFindBuilding(id, out var player, out var plot))
+            return;
+
+        if (plot.IsHome || (!access.IsOwner(player, plot) && !access.IsStaff(player)))
+        {
+            Answer(player, BuildingText.HomeNotOwner, done: false);
+            return;
+        }
+
+        if (homes.FindInterior(key) is not { } interior)
+        {
+            Answer(player, BuildingText.HomeUnknown, done: false);
+            return;
+        }
+
+        var area = interior.ListAreas()[0];
+        var home = plots.FindHomeOf(plot.Id);
+        if (home is not null && plots.CountOn(home.Id) > 0)
+        {
+            Answer(player, BuildingText.HomeNotEmpty, done: false);
+            return;
+        }
+
+        fire.Run(HomeJob, async () =>
+        {
+            var chosen = home is null
+                ? await plots.AddHomeAsync(plot, interior.Key, area, interior.Arrival.Z, player.Ref)
+                : await plots.SetInteriorAsync(home, interior.Key, area, interior.Arrival.Z);
+            if (chosen is null)
+            {
+                Answer(player, BuildingText.HomeNotEmpty, done: false);
+                return;
+            }
+
+            homes.ForgetDimension(chosen.Id);
+            audit.Log(HomeAction, player.Ref, null, new HomeDetails(plot.Id, chosen.Id, interior.Key));
+            Answer(player, BuildingText.HomeChosen(plot.Id, interior.Name), done: true);
+            SendState(player);
+        });
+    }
+
+    private sealed record HomeDetails(long Plot, long Home, string Interior);
+
     private sealed record BreakDetails(long Piece, long Plot, string Key, int Parts);
 
     private sealed record GroupDetails(long Plot, IReadOnlyList<long> Pieces);
+
+    private sealed record SaleDetails(long Plot, bool ForSale, int Price);
 
     private sealed record CollisionDetails(long Plot, IReadOnlyList<long> Pieces, bool Collides);
 

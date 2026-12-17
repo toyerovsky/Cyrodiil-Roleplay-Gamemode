@@ -1047,6 +1047,46 @@ namespace CyrodiilRP.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CyrodiilRP.Data.HomeVisit", b =>
+                {
+                    b.Property<long>("CharacterId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("character_id");
+
+                    b.Property<DateTimeOffset>("EnteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("entered_at");
+
+                    b.Property<long>("PlotId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("plot_id");
+
+                    b.HasKey("CharacterId")
+                        .HasName("pk_home_visits");
+
+                    b.HasIndex("PlotId")
+                        .HasDatabaseName("ix_home_visits_plot_id");
+
+                    b.ToTable("home_visits", (string)null);
+                });
+
+            modelBuilder.Entity("CyrodiilRP.Data.KnownDungeon", b =>
+                {
+                    b.Property<string>("AreaId")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("area_id");
+
+                    b.Property<DateTimeOffset>("LearnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("learned_at");
+
+                    b.HasKey("AreaId")
+                        .HasName("pk_known_dungeons");
+
+                    b.ToTable("known_dungeons", (string)null);
+                });
+
             modelBuilder.Entity("CyrodiilRP.Data.LoreField", b =>
                 {
                     b.Property<long>("CharacterId")
@@ -1312,6 +1352,15 @@ namespace CyrodiilRP.Data.Migrations
                         .HasColumnType("real")
                         .HasColumnName("height");
 
+                    b.Property<long?>("HomeOf")
+                        .HasColumnType("bigint")
+                        .HasColumnName("home_of");
+
+                    b.Property<string>("Interior")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("interior");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -1370,6 +1419,10 @@ namespace CyrodiilRP.Data.Migrations
                     b.HasIndex("Area")
                         .HasDatabaseName("ix_plots_area");
 
+                    b.HasIndex("HomeOf")
+                        .IsUnique()
+                        .HasDatabaseName("ix_plots_home_of");
+
                     b.HasIndex("OwnerCharacterId")
                         .HasDatabaseName("ix_plots_owner_character_id");
 
@@ -1377,7 +1430,9 @@ namespace CyrodiilRP.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_plots_gold", "price >= 0 AND weekly_tax >= 0");
 
-                            t.HasCheckConstraint("ck_plots_size", "width > 0 AND depth > 0 AND height > 0");
+                            t.HasCheckConstraint("ck_plots_home", "(home_of IS NULL) = (interior IS NULL)");
+
+                            t.HasCheckConstraint("ck_plots_size", "height > 0 AND (home_of IS NOT NULL OR (width > 0 AND depth > 0))");
                         });
                 });
 
@@ -1404,6 +1459,33 @@ namespace CyrodiilRP.Data.Migrations
                     b.ToTable("plot_builders", (string)null);
                 });
 
+            modelBuilder.Entity("CyrodiilRP.Data.PlotLock", b =>
+                {
+                    b.Property<long>("PlotId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("plot_id");
+
+                    b.Property<long>("RefId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("ref_id");
+
+                    b.Property<DateTimeOffset>("LockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_at");
+
+                    b.Property<long>("LockedByCharacterId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("locked_by_character_id");
+
+                    b.HasKey("PlotId", "RefId")
+                        .HasName("pk_plot_locks");
+
+                    b.HasIndex("LockedByCharacterId")
+                        .HasDatabaseName("ix_plot_locks_locked_by_character_id");
+
+                    b.ToTable("plot_locks", (string)null);
+                });
+
             modelBuilder.Entity("CyrodiilRP.Data.PlotObject", b =>
                 {
                     b.Property<long>("Id")
@@ -1416,6 +1498,12 @@ namespace CyrodiilRP.Data.Migrations
                     b.Property<bool>("Collides")
                         .HasColumnType("boolean")
                         .HasColumnName("collides");
+
+                    b.Property<string>("Paid")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("paid");
 
                     b.Property<string>("Piece")
                         .IsRequired()
@@ -1869,6 +1957,23 @@ namespace CyrodiilRP.Data.Migrations
                         .HasConstraintName("fk_gold_deliveries_characters_character_id");
                 });
 
+            modelBuilder.Entity("CyrodiilRP.Data.HomeVisit", b =>
+                {
+                    b.HasOne("CyrodiilRP.Data.Character", null)
+                        .WithOne()
+                        .HasForeignKey("CyrodiilRP.Data.HomeVisit", "CharacterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_home_visits_characters_character_id");
+
+                    b.HasOne("CyrodiilRP.Data.Plot", null)
+                        .WithMany()
+                        .HasForeignKey("PlotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_home_visits_plots_plot_id");
+                });
+
             modelBuilder.Entity("CyrodiilRP.Data.LoreField", b =>
                 {
                     b.HasOne("CyrodiilRP.Data.Character", null)
@@ -1915,6 +2020,12 @@ namespace CyrodiilRP.Data.Migrations
 
             modelBuilder.Entity("CyrodiilRP.Data.Plot", b =>
                 {
+                    b.HasOne("CyrodiilRP.Data.Plot", null)
+                        .WithMany()
+                        .HasForeignKey("HomeOf")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_plots_plots_home_of");
+
                     b.HasOne("CyrodiilRP.Data.Character", null)
                         .WithMany()
                         .HasForeignKey("OwnerCharacterId")
@@ -1937,6 +2048,23 @@ namespace CyrodiilRP.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_plot_builders_plots_plot_id");
+                });
+
+            modelBuilder.Entity("CyrodiilRP.Data.PlotLock", b =>
+                {
+                    b.HasOne("CyrodiilRP.Data.Character", null)
+                        .WithMany()
+                        .HasForeignKey("LockedByCharacterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_plot_locks_characters_locked_by_character_id");
+
+                    b.HasOne("CyrodiilRP.Data.Plot", null)
+                        .WithMany()
+                        .HasForeignKey("PlotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_plot_locks_plots_plot_id");
                 });
 
             modelBuilder.Entity("CyrodiilRP.Data.PlotObject", b =>

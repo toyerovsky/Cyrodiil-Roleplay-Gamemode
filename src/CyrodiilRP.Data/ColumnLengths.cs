@@ -89,4 +89,7 @@ internal static class ColumnLengths
         var end = char.IsHighSurrogate(value[length - 1]) ? length - 1 : length;
         return value[..end];
     }
+
+    // A bill of building materials, "iron:1,plank:2".
+    public const int MaterialBill = 200;
 }

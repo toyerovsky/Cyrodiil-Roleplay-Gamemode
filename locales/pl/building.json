@@ -137,5 +137,31 @@
   "building.staff_shared_on": "Działka #{plot} jest udostępniona frakcji właściciela: budują na niej jej rangi z prawem budowania.",
   "building.staff_shared_off": "Działka #{plot} nie jest udostępniona żadnej frakcji.",
   "building.share_no_owner": "Działka #{plot} nie ma właściciela, więc nie ma frakcji, której można ją udostępnić.",
-  "building.swept": "Zabrano {count} obiektów budownictwa w promieniu {metres} m, których nie trzyma żadna działka."
+  "building.swept": "Zabrano {count} obiektów budownictwa w promieniu {metres} m, których nie trzyma żadna działka.",
+  "building.home_not_chosen": "Ta działka nie ma jeszcze domu w środku: wybiera go jej właściciel w trybie architekta.",
+  "building.home_interior_gone": "Wnętrza tego domu nie ma już na tym serwerze. Zapytaj obsługę.",
+  "building.home_chosen": "Domem w działce #{plot} jest teraz {name}.",
+  "building.home_not_empty": "Najpierw wynieś wszystko z domu: wnętrze zmienia tylko pusty dom.",
+  "building.home_unknown": "Tego wnętrza nie ma na tym serwerze.",
+  "building.home_not_owner": "Dom wybiera tylko właściciel działki.",
+  "building.home_no_marking": "Działki wyznacza się na zewnątrz, nie w domu.",
+  "building.lock_option": "Zamknij",
+  "building.unlock_option": "Otwórz zamek",
+  "building.locked": "Zamknięte na klucz.",
+  "building.locked_now": "Zamknięte: otworzą to tylko ci, którzy budują na tej działce.",
+  "building.unlocked_now": "Otwarte: każdy może to otworzyć.",
+  "building.lock_nothing_near": "W zasięgu nie ma pojemnika ani drzwi działki, na której budujesz.",
+  "building.need_materials": "Za mało materiałów: brakuje jeszcze {materials}.",
+  "building.undo_needs_materials": "Żeby to cofnąć, w plecaku musi znowu być {materials}.",
+  "building.removed_back": "Usunięto: {name}, {materials} wraca do plecaka.",
+  "building.removed_many_back": {
+    "one": "Usunięto {count} element, {materials} wraca do plecaka.",
+    "few": "Usunięto {count} elementy, {materials} wraca do plecaka.",
+    "many": "Usunięto {count} elementów, {materials} wraca do plecaka.",
+    "other": "Usunięto {count} elementu, {materials} wraca do plecaka."
+  },
+  "building.sale_sold": "Działka #{id} sprzedana za {price} sztuk złota, które są już na twoim koncie w banku.",
+  "building.offered_for_sale": "Działka #{id} jest na sprzedaż za {price} sztuk złota. Jej tabliczka stoi, dopóki się nie sprzeda albo jej nie wycofasz.",
+  "building.offer_withdrawn": "Działka #{id} nie jest już na sprzedaż. Tabliczki nie ma.",
+  "building.sign_stays": "Tabliczka działki zostaje: można ją przesunąć samą, ale nie usunąć, skopiować ani przenieść z innymi elementami."
 }

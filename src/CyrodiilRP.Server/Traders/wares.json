@@ -126,6 +126,12 @@
     "weight": 3.0
   },
   {
+    "id": "DL9Gem0IronNugget",
+    "form": "040014C0",
+    "value": 5,
+    "weight": 1.0
+  },
+  {
     "id": "DrinkAle",
     "form": "000B1200",
     "value": 5,
@@ -460,6 +466,12 @@
     "form": "00023D69",
     "value": 25,
     "weight": 0.2
+  },
+  {
+    "id": "StoneWallStone01",
+    "form": "00025946",
+    "value": 1,
+    "weight": 2.0
   },
   {
     "id": "Sweetcake",

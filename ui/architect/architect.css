@@ -127,25 +127,76 @@
   pointer-events: none;
 }
 
-/* Every plate over the game is dark enough to read against a sunlit scene. */
+/* Every panel over the game lies on the quest journal's framed paper: the frame keeps its size, the paper stretches, and
+   the page's light-on-dark colours turn to ink for it. */
+.architect__sheet {
+  --night-text: var(--ink);
+  --night-muted: var(--ink-soft);
+  --night-line: var(--ink-line);
+  --night-refusal: var(--problem);
+  --gold-light: var(--wood);
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-image: url("../rp/art/game/quest-history.webp") 36 fill / 30px stretch;
+  filter: drop-shadow(0 4px 10px var(--shadow-deep));
+}
+
+/* A panel's name between the journal's flowers, over its separator. */
+.architect__sheet .architect__sheet-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  padding-bottom: 10px;
+  font-family: var(--font-title);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--wood);
+  background: url("../rp/art/game/separator-decorated.webp") center bottom / 100% 10px no-repeat;
+}
+
+.architect__sheet .architect__sheet-title::before,
+.architect__sheet .architect__sheet-title::after {
+  width: 34px;
+  height: 17px;
+  content: "";
+  background: url("../rp/art/game/flower-left.webp") center / contain no-repeat;
+}
+
+.architect__sheet .architect__sheet-title::after {
+  background-image: url("../rp/art/game/flower-right.webp");
+}
+
 .architect__bar,
 .architect__picked {
   position: absolute;
-  background: var(--night);
-  border: 1px solid var(--night-line);
-  border-radius: var(--radius);
   pointer-events: auto;
 }
 
+/* The bar: the dividers, the plot's name and facts, the tools at the right, then what happened and the keys. */
 .architect__bar {
-  top: 16px;
+  top: 12px;
   left: 50%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 24px;
-  width: min(1100px, calc(100% - 32px));
-  padding: 12px 18px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+  width: min(1240px, calc(100% - 24px));
+  padding: 22px 34px 24px;
   transform: translateX(-50%);
+}
+
+.architect__crest {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+}
+
+.architect__heading {
+  min-width: 0;
 }
 
 .architect__title {
@@ -153,38 +204,184 @@
   font-family: var(--font-title);
   font-size: 22px;
   font-weight: 600;
-  color: var(--gold-light);
+  color: var(--wood);
 }
 
-.architect__facts,
-.architect__keys {
-  margin: 0;
-  font-size: 16px;
-  color: var(--night-muted);
+.architect__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  color: var(--ink-soft);
 }
 
-.architect__keys {
-  grid-column: 1 / -1;
+.architect__fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
 }
 
+.architect__fact-icon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+/* A building material's icon, cut from the trader's sheet of the game's icons. */
+.architect__material-icon {
+  --cell: 22px;
+  display: inline-block;
+  flex: none;
+  width: var(--cell);
+  height: var(--cell);
+  background-image: url("../trader/wares.webp");
+  background-size: calc(var(--columns) * var(--cell)) auto;
+  background-position: calc(var(--col) * -1 * var(--cell)) calc(var(--row) * -1 * var(--cell));
+  background-repeat: no-repeat;
+}
+
+.architect__material-icon--small {
+  --cell: 18px;
+}
+
+/* The tools: the game's icon over a short name, the key in the corner, lit as the inventory's picked row. */
 .architect__tools {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.architect__tool {
+  position: relative;
+  display: grid;
+  grid-template-rows: 30px auto;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-width: 76px;
+  padding: 6px 8px 5px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ink);
+  text-align: center;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+
+.architect__tool img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.architect__tool .rp-key {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  min-width: 20px;
+  height: 20px;
+  font-size: 11px;
+  border-image-width: 0 10px;
+}
+
+.architect__tool:hover,
+.architect__tool:focus-visible,
+.architect__tool[aria-expanded="true"],
+.architect__tool[aria-pressed="true"] {
+  outline: none;
+  background: url("../rp/art/game/entry.webp") center / 100% 100% no-repeat;
+}
+
+.architect__tool:focus-visible {
+  box-shadow: var(--focus-ring);
 }
 
 .architect__status {
   grid-column: 1 / -1;
-  margin: 4px 0 0;
-  font-size: 18px;
+  margin: 6px 0 0;
+  font-size: 17px;
+  font-weight: 700;
 }
 
 .architect__status--done {
-  color: var(--gold-light);
+  color: var(--confirmed);
 }
 
 .architect__status--refused {
-  color: var(--night-refusal);
+  color: var(--problem);
+}
+
+/* What the keys do now: each key as the game's prompts draw it and a word. */
+.architect__legend {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 2px 0 0;
+  padding: 6px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--ink-line);
+}
+
+.architect__legend-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.architect__legend-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.architect__legend .rp-key {
+  min-width: 22px;
+  height: 22px;
+  font-size: 12px;
+  border-image-width: 0 11px;
+}
+
+.architect__legend .rp-key--mouse img {
+  height: 22px;
+}
+
+.architect__plus {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+/* A button with its key at its end, and its icon at its start where it has one. */
+.architect__keyed.rp-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.architect__keyed img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.architect__keyed .rp-key,
+.architect__setting-name .rp-key {
+  min-width: 20px;
+  height: 20px;
+  font-size: 11px;
+  border-image-width: 0 10px;
 }
 
 /* The catalogue over the whole screen, as the game's own menus are: its tabs across the top, the pieces in rows. */
@@ -282,6 +479,26 @@
   color: var(--ink-soft);
 }
 
+.architect__piece-cost {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* More of it than the pack holds: the server refuses the placing, so the tile says so first. */
+.architect__cost--short {
+  color: var(--problem);
+}
+
+.architect__cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
 .architect__catalogue-foot {
   display: flex;
   align-items: center;
@@ -303,14 +520,20 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  width: 280px;
+  width: 300px;
   max-width: calc(100% - 32px);
-  padding: 14px 16px;
-  background: var(--night);
-  border: 1px solid var(--night-line);
-  border-radius: var(--radius);
+  padding: 30px 32px;
   transform: translateY(-50%);
   pointer-events: auto;
+}
+
+/* The panel's settings scroll inside its frame where the screen is too short for them. */
+.architect__panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .architect__setting {
@@ -320,10 +543,14 @@
 }
 
 .architect__setting-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   font-family: var(--font-title);
-  font-size: 16px;
-  color: var(--gold-light);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--wood);
 }
 
 .architect__choices {
@@ -339,14 +566,16 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-width: min(560px, calc(100% - 32px));
-  padding: 12px 16px;
+  max-width: min(640px, calc(100% - 32px));
+  padding: 28px 32px;
 }
 
 .architect__picked-name {
   margin: 0;
-  font-size: 18px;
-  color: var(--gold-light);
+  font-family: var(--font-title);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--wood);
 }
 
 /* The arrows in a cross: forward over back, left and right either side. */
@@ -398,24 +627,27 @@
   pointer-events: none;
 }
 
-/* The list of the plot's pieces at the right, under the bar (three lines of keys at most) and over the picked piece's
-   buttons. */
+/* The list of the plot's pieces at the right, under the bar (listStyle places it) and over the picked piece's buttons. */
 .architect__list-panel {
   position: absolute;
-  top: 240px;
   right: 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: 320px;
+  width: 340px;
   max-width: calc(100% - 32px);
-  max-height: calc(100% - 500px);
   min-height: 200px;
-  padding: 14px 16px;
-  background: var(--night);
-  border: 1px solid var(--night-line);
-  border-radius: var(--radius);
+  padding: 30px 32px;
   pointer-events: auto;
+}
+
+/* The owner's panel holds more than its builders: on a short screen the whole of it scrolls, nothing in it shrinks. */
+.architect__list-panel--scroll {
+  overflow-y: auto;
+}
+
+.architect__list-panel.architect__list-panel--scroll > * {
+  flex: none;
 }
 
 .architect__list {
@@ -471,14 +703,74 @@
 }
 
 .architect__list-row[aria-pressed="true"] {
-  color: var(--gold-light);
-  background: rgb(228 196 131 / 18%);
+  background: url("../rp/art/game/entry.webp") center / 100% 100% no-repeat;
 }
 
 .architect__list-row:hover,
 .architect__list-row:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
+}
+
+/* How much of a home's walls show. */
+.architect__range {
+  width: 100%;
+  accent-color: var(--wood);
+}
+
+.architect__range:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* The interiors a plot's home may be: a picture each, two to a row, the one chosen lit. */
+.architect__interiors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.architect__interior {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  padding: 6px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  text-align: center;
+  color: var(--night-text);
+  background: none;
+  border: 1px solid var(--night-line);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.architect__interior[aria-pressed="true"] {
+  background: url("../rp/art/game/entry.webp") center / 100% 100% no-repeat;
+  border-color: var(--wood);
+}
+
+.architect__interior:hover,
+.architect__interior:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.architect__interior-picture {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  font-family: var(--font-display, var(--font-body));
+  font-size: 22px;
+  color: var(--night-muted);
+  background: var(--ink-wash);
+  border-radius: 2px;
 }
 
 .architect__list-id {
@@ -555,10 +847,7 @@
   display: grid;
   gap: 12px;
   width: min(440px, calc(100vw - 32px));
-  padding: 16px 18px;
-  border: 1px solid var(--night-line);
-  border-radius: var(--radius);
-  background: var(--night);
+  padding: 30px 32px;
   transform: translate(-50%, -50%);
   pointer-events: auto;
 }

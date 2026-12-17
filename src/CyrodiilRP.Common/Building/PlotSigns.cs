@@ -9,6 +9,24 @@ public static class PlotSigns
     // How far outside the front's edge the sign stands, in centimetres.
     public const float Outside = 60f;
 
+    // The farthest a sign may stand from its plot's edge, in centimetres.
+    public const float Reach = 500f;
+
+    // The deepest a plot may begin below or above where its sign stands, in centimetres.
+    public const float GroundReach = 3000f;
+
+    // The key architect mode carries a plot's sign under, as if it were a piece of the catalogue. No piece has it.
+    public const string Key = "plot.sign";
+
+    // Within reach of the plot's edge, inside it or out, and near its ground.
+    public static bool Fits(PlotBox box, Vector3 sign)
+    {
+        var nearestX = Math.Clamp(sign.X, box.MinX, box.MaxX);
+        var nearestY = Math.Clamp(sign.Y, box.MinY, box.MaxY);
+        var fromEdge = new Vector2(sign.X - nearestX, sign.Y - nearestY).Length();
+        return fromEdge <= Reach && MathF.Abs(sign.Z - box.GroundZ) <= GroundReach;
+    }
+
     public static Vector2 SpotOn(PlotBox box, PlotEdge edge)
     {
         var middleX = (box.MinX + box.MaxX) / 2f;

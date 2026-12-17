@@ -68,7 +68,39 @@ const PIECES = [
 // The pieces go to the page in two parts, as the server sends a big catalogue.
 const HALF = Math.ceil(PIECES.length / 2);
 
-const PLOT = { id: 3, kind: "Residential", width: 12, depth: 8, heightMetres: 15, price: 5000, weeklyTax: 100, pieces: 4 };
+// What a piece costs as the server's shipped rules price it, roughly, and what a player's pack holds.
+const COSTS = {
+  Houses: { plank: 30, stone: 10, iron: 2 },
+  Kits: { plank: 2 },
+  Floors: { plank: 3 },
+  Farm: { stone: 8 },
+  Fences: { plank: 1 },
+  Doors: { plank: 3, iron: 1 },
+};
+const costOf = (amounts) => Object.entries(amounts ?? { plank: 1 }).map(([material, count]) => ({ material, count }));
+const PROP_COSTS = { Large: { plank: 6, stone: 2 }, Medium: { plank: 3 } };
+const MATERIALS = [
+  { key: "plank", name: "Plank", count: 12 },
+  { key: "stone", name: "Stone Brick", count: 4 },
+  { key: "iron", name: "Iron Ore", count: 1 },
+];
+const PRICED = PIECES.map((piece) => ({ ...piece, cost: costOf(COSTS[piece.category]) }));
+
+const PLOT = { id: 3, kind: "Residential", width: 12, depth: 8, heightMetres: 15, price: 5000, weeklyTax: 100, pieces: 4, isHome: false, home: "" };
+
+// The interiors a plot's home may be, as the server ships them.
+const INTERIORS = [
+  { key: "shack", name: "Waterfront shack", picture: "shack" },
+  { key: "bravil", name: "Bravil house", picture: "bravil" },
+  { key: "leyawiin", name: "Leyawiin house", picture: "leyawiin" },
+  { key: "cheydinhal", name: "Cheydinhal house", picture: "cheydinhal" },
+  { key: "bruma", name: "Bruma house", picture: "bruma" },
+  { key: "arborwatch", name: "Arborwatch", picture: "arborwatch" },
+  { key: "aleswell", name: "Aleswell farmhouse", picture: "aleswell" },
+];
+
+// Building inside the Bruma house, the home of the plot: no tiles, no sign, a most of its own.
+const HOME = { id: 9, width: 0, depth: 0, pieces: 2, mostPieces: 300, isHome: true, home: "bruma" };
 // The pieces standing on the plot, and where the game would show each one's middle on the screen.
 const PLOT_PIECES = [
   { id: 101, key: "furniture.table", at: [0.3, 0.6], collides: true },
@@ -112,6 +144,7 @@ const PROPS = Array.from({ length: PROP_PAGE + 12 }, (_, index) => {
     placements: 100 - index,
     picture: index === PROP_PAGE + 11 ? "https://catalog.invalid/none.webp" : picture(index + 3),
     description: `A ${name.toLowerCase()} of the game.`,
+    cost: costOf(PROP_COSTS[Math.max(...size) >= 500 ? "Large" : Math.max(...size) >= 200 ? "Medium" : "Small"]),
   };
 });
 
@@ -120,7 +153,8 @@ const say = (key, args = {}) => (typeof building[key] === "object" ? building[ke
 
 // #house: the town house on the plot is picked. #choose: /abuild off a plot, the plots near to choose from. #far: none near. #picked: the table on the plot is picked. #mark: the staff mark a new plot. #marked: one is marked, its form open.
 // #player: B gave the player their own view. #polish: the page in Polish. #blank: no picture drawn yet. #own: a player, not
-// the staff, building on their own plot, one builder let build there and a faction to share it with.
+// the staff, building on their own plot, one builder let build there and a faction to share it with. #home: that player
+// building inside the plot's home.
 const SCENARIOS = {
   "": { tool: "Build" },
   choose: { tool: "Choose" },
@@ -133,15 +167,20 @@ const SCENARIOS = {
   player: { tool: "Build", player: true },
   polish: { tool: "Build", locale: "pl" },
   own: { tool: "Build", own: true },
+  home: { tool: "Build", own: true, home: true },
 };
 
 // A plot of a player's own: the most pieces it holds, and who builds on it with them.
-const OWN_PLOT = { mostPieces: 100, owner: true, builders: [{ character: 41, name: "Marcus Varro" }], sharedWithFaction: false, hasFaction: true };
-const NOBODY_ELSE = { mostPieces: 0, owner: false, builders: [], sharedWithFaction: false, hasFaction: false };
+const SALE = { forSale: false, salePrice: 5000, mostSalePrice: 10_000_000 };
+const OWN_PLOT = { mostPieces: 100, owner: true, builders: [{ character: 41, name: "Marcus Varro" }], sharedWithFaction: false, hasFaction: true, ...SALE };
+const NOBODY_ELSE = { mostPieces: 0, owner: false, builders: [], sharedWithFaction: false, hasFaction: false, ...SALE };
 
 export function pretendGame(readym) {
   const scenario = SCENARIOS[location.hash.slice(1)] ?? SCENARIOS[""];
-  const state = { tool: scenario.tool, plot: scenario.tool === "Build" ? { ...PLOT, ...(scenario.own ? OWN_PLOT : NOBODY_ELSE) } : null };
+  const state = {
+    tool: scenario.tool,
+    plot: scenario.tool === "Build" ? { ...PLOT, ...(scenario.own ? OWN_PLOT : NOBODY_ELSE), ...(scenario.home ? HOME : {}) } : null,
+  };
   let step = 0;
   let carried = null;
   let fits = false;
@@ -159,6 +198,9 @@ export function pretendGame(readym) {
     categories: CATEGORIES,
     presets: Object.keys(PRESETS),
     form: FORM,
+    interiors: INTERIORS,
+    pays: !!scenario.own,
+    materials: MATERIALS,
   });
   const send = () => later(() => readym.emit("State", JSON.stringify(view())));
   const answer = (text, done) => later(() => readym.emit("Answer", text, done));
@@ -213,8 +255,8 @@ export function pretendGame(readym) {
       case "ArchitectReady":
         if (scenario.locale) readym.emit("Locale", scenario.locale);
         readym.emit("Step", STEPS[step]);
-        readym.emit("Pieces", JSON.stringify(PIECES.slice(0, HALF)), true);
-        readym.emit("Pieces", JSON.stringify(PIECES.slice(HALF)), false);
+        readym.emit("Pieces", JSON.stringify(PRICED.slice(0, HALF)), true);
+        readym.emit("Pieces", JSON.stringify(PRICED.slice(HALF)), false);
         readym.emit("State", JSON.stringify(view()));
         if (state.tool === "Build") sendPlotPieces();
         if (selected) pick(selected);
@@ -326,6 +368,20 @@ export function pretendGame(readym) {
         send();
         break;
       }
+      case "ArchitectShellOpacity":
+        break;
+      case "ArchitectChooseHome": {
+        const interior = INTERIORS.find((each) => each.key === args[0]);
+        state.plot = { ...state.plot, home: interior.key };
+        answer(say("building.home_chosen", { plot: state.plot.id, name: interior.name }), true);
+        send();
+        break;
+      }
+      case "ArchitectOfferForSale":
+        state.plot = { ...state.plot, forSale: args[0], salePrice: args[0] ? args[1] : state.plot.salePrice };
+        answer(args[0] ? say("building.offered_for_sale", { id: state.plot.id, price: args[1] }) : say("building.offer_withdrawn", { id: state.plot.id }), true);
+        send();
+        break;
       case "ArchitectShareWithFaction":
         state.plot = { ...state.plot, sharedWithFaction: args[0] };
         answer(say(args[0] ? "building.shared_on" : "building.shared_off"), true);

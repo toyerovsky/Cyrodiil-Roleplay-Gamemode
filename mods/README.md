@@ -25,7 +25,7 @@ packages in `sdk/`.
   `FindRest` for carrying), `IEquippedWeapon` (client). Design: [Jobs/docs/SDK-CHANGES.md](Jobs/docs/SDK-CHANGES.md). Emotes plays through
   `IAnimations` too (`Play`, and `PlayOn` for another player's character).
 - **Custom items** (`ICustomItems`, server): an item defined at run time as a copy of a game-file item with its name,
-  value, weight, damage, mesh or scale replaced. Jobs makes its firewood and lumber axe so. Design: oblivion-mod's
+  value, weight, damage, mesh or scale replaced. Jobs makes its plank and lumber axe so. Design: oblivion-mod's
   `docs/features/custom-items/manual.md`.
 
 So Jobs, HungerAndThirst and Emotes build against the packages of the server they are for, as the gamemode does

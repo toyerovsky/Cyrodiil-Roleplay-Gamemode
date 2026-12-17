@@ -121,5 +121,29 @@
   "building.staff_shared_on": "Plot #{plot} is shared with its owner's faction: its ranks that hold Build build there.",
   "building.staff_shared_off": "Plot #{plot} is not shared with any faction.",
   "building.share_no_owner": "Nobody owns plot #{plot}, so there is no faction to share it with.",
-  "building.swept": "Took away {count} of the building's objects within {metres} m that no plot holds."
+  "building.swept": "Took away {count} of the building's objects within {metres} m that no plot holds.",
+  "building.home_not_chosen": "This plot has no home inside yet: its owner chooses one in architect mode.",
+  "building.home_interior_gone": "This home's interior is no longer offered on this server. Ask the staff.",
+  "building.home_chosen": "The home inside plot #{plot} is now {name}.",
+  "building.home_not_empty": "Take everything out of the home first: only an empty home changes its interior.",
+  "building.home_unknown": "That interior is not offered on this server.",
+  "building.home_not_owner": "Only the plot's owner chooses its home.",
+  "building.home_no_marking": "Plots are marked outside, not inside a home.",
+  "building.lock_option": "Lock",
+  "building.unlock_option": "Unlock",
+  "building.locked": "It's locked.",
+  "building.locked_now": "Locked: only those who build on this plot can open it.",
+  "building.unlocked_now": "Unlocked: anyone can open it.",
+  "building.lock_nothing_near": "There is no container or door of a plot you build on within reach.",
+  "building.need_materials": "Not enough materials: {materials} more is needed.",
+  "building.undo_needs_materials": "To take that back, the pack needs {materials} again.",
+  "building.removed_back": "{name} removed, {materials} back in the pack.",
+  "building.removed_many_back": {
+    "one": "{count} piece removed, {materials} back in the pack.",
+    "other": "{count} pieces removed, {materials} back in the pack."
+  },
+  "building.sale_sold": "Plot #{id} was sold for {price} gold, now in your bank account.",
+  "building.offered_for_sale": "Plot #{id} is for sale for {price} gold. Its sign stands until it sells or you take it off.",
+  "building.offer_withdrawn": "Plot #{id} is off sale. Its sign is gone.",
+  "building.sign_stays": "The plot's sign stays: it can be moved alone, never removed, copied or taken with other pieces."
 }

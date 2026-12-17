@@ -651,17 +651,18 @@ public static partial class RpContracts
     [ServerToClient]
     public static partial void FisherRecords(string json);
 
-    // The plots near the player: the asset their signs stand as, each plot's id, then ten numbers a plot: its first tile x
-    // and y, width and depth in tiles, ground and height in centimetres, and its sign's x, y, z and yaw. A plot not listed
-    // any more takes its pieces with it.
+    // The plots near the player: the asset their signs stand as, each plot's id, then eleven numbers a plot: its first tile
+    // x and y, width and depth in tiles, ground and height in centimetres, its sign's x, y, z and yaw, and 1 for a plot
+    // outside, 0 for the home the player stands in (no tiles, no sign, built on anywhere inside). A plot not listed any more
+    // takes its pieces with it.
     [ServerToClient]
     public static partial void PlotsHere(string signAsset, long[] plots, float[] numbers);
 
     // Pieces of one plot near the player that came or changed, the rest of the plot as it was: each one's id and asset,
-    // then twelve numbers a piece: x, y and z in centimetres, pitch, yaw and roll in degrees, its scale, 1 where it
-    // collides (0 where it is walked through), and the light it brings, red, green and blue (0 to 255) and its reach in
-    // centimetres (0 for none), and each one's game object (its ref id, 0 for a mesh the player's game stands itself). A
-    // big plot comes in several.
+    // then thirteen numbers a piece: x, y and z in centimetres, pitch, yaw and roll in degrees, its scale, 1 where it
+    // collides (0 where it is walked through), the light it brings, red, green and blue (0 to 255) and its reach in
+    // centimetres (0 for none), and its role: 1 for a home's door marker, which architect mode alone shows, 2 for a home's
+    // shell, which architect mode does not pick (0 for any other piece), and each one's game object (its ref id, 0 for a mesh the player's game stands itself). A big plot comes in several.
     [ServerToClient]
     public static partial void PiecesStood(long plot, long[] pieces, string[] assets, float[] numbers, long[] references);
 
@@ -694,6 +695,11 @@ public static partial class RpContracts
     // The building catalogue as the architect's game needs it, sent as the mode opens: each piece's key, asset and scale.
     [ServerToClient]
     public static partial void ArchitectCatalogue(string[] keys, string[] assets, float[] scales);
+
+    // The furniture among those pieces the game docks a character on: for each piece by its key, how many markers, then
+    // five numbers each (x, y, z along the piece, its yaw, its kind; FurnitureMarker).
+    [ServerToClient]
+    public static partial void ArchitectFurnitureMarkers(string[] pieces, int[] counts, float[] numbers);
 
     // The drawer's pieces as a JSON array of ArchitectPieceView, sent as the mode opens in parts under a message's limit:
     // the first part starts the list again, the others add to it.
@@ -765,6 +771,10 @@ public static partial class RpContracts
     [ClientToServer]
     public static partial void ArchitectShareWithFaction(bool shared);
 
+    // The owner of the plot built on offers it for sale at the price in gold, or takes it off sale (price 0).
+    [ClientToServer]
+    public static partial void ArchitectOfferForSale(bool forSale, int price);
+
     // A piece's box as the game measured its mesh at its scale: min x, y, z, then max x, y, z, in centimetres.
     [ClientToServer]
     public static partial void ArchitectMeasured(string piece, float[] bounds);
@@ -795,6 +805,18 @@ public static partial class RpContracts
     [ClientToServer]
     public static partial void ArchitectUndo();
 
+    // The owner of the plot built on chooses the interior of its home, by the interior's key.
+    [ClientToServer]
+    public static partial void ArchitectChooseHome(string interior);
+
+    // The player is held still where they came into a home, at this spot (the character's position, in centimetres), while
+    // its shell stands: the game lets them go at their first move key.
+    [ServerToClient]
+    public static partial void HomeHeld(float x, float y, float z);
+
+    [ClientToServer]
+    public static partial void HomeLetGo();
+
     [ClientToServer]
     public static partial void ArchitectClose();
 
@@ -814,8 +836,9 @@ public static partial class RpContracts
 
     // Where the run's chest comes to rest on the ground: the asset's box dropped from the point, turned by yaw, at most drop
     // down, on ground leaning at most mostTilt degrees. standYaw: the yaw the chest's object stands at, which the tilt is for.
+    // around: how far from the point to look when there is no rest under it.
     [ServerToClient]
-    public static partial void DelveFindRest(string asset, float x, float y, float z, float drop, float yaw, float standYaw, float mostTilt);
+    public static partial void DelveFindRest(string asset, float x, float y, float z, float drop, float yaw, float standYaw, float mostTilt, float around);
 
     // The answer to DelveFindRest: where the chest's origin rests and its pitch and roll there, rests false when it starts
     // inside something, has no floor within the drop or the ground leans too much.

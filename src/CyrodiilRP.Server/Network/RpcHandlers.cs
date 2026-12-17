@@ -413,6 +413,11 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
 
     public event Action<PlayerId, bool>? ArchitectShareAsked;
 
+    public event Action<PlayerId, bool, int>? ArchitectSaleAsked;
+
+    partial void OnArchitectOfferForSale(RpcContext context, bool forSale, int price) =>
+        callbacks.Raise("rpc.architect_offer_for_sale", ArchitectSaleAsked, context.Sender, forSale, price);
+
     partial void OnArchitectInviteBuilder(RpcContext context, int player) =>
         callbacks.Raise("rpc.architect_invite_builder", ArchitectInviteAsked, context.Sender, player);
 
@@ -454,4 +459,13 @@ internal sealed partial class RpcHandlers(Callbacks callbacks)
     partial void OnArchitectNewPlot(RpcContext context) => callbacks.Raise("rpc.architect_new_plot", ArchitectNewPlotAsked, context.Sender);
 
     partial void OnArchitectUndo(RpcContext context) => callbacks.Raise("rpc.architect_undo", ArchitectUndoAsked, context.Sender);
+
+    public event Action<PlayerId, string>? ArchitectHomeChosen;
+
+    public event Action<PlayerId>? HomeLetGoAsked;
+
+    partial void OnHomeLetGo(RpcContext context) => callbacks.Raise("rpc.home_let_go", HomeLetGoAsked, context.Sender);
+
+    partial void OnArchitectChooseHome(RpcContext context, string interior) =>
+        callbacks.Raise("rpc.architect_choose_home", ArchitectHomeChosen, context.Sender, interior);
 }

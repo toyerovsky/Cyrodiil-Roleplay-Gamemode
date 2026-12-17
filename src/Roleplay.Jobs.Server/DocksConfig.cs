@@ -42,7 +42,7 @@ public sealed class DocksConfig
         {
             Name = "Lumber Camp Leader",
             Sells = [new ForemanWare { Item = "custom:jobs.lumber-axe", Name = "Lumber Axe", Price = 50, Icon = "WeapIronWarAxe" }],
-            Buys = [new ForemanWare { Item = "custom:jobs.firewood", Name = "Firewood", Price = 1 }],
+            Buys = [new ForemanWare { Item = "custom:jobs.firewood", Name = "Plank", Price = 1 }],
         },
         new()
         {

@@ -45,12 +45,17 @@
       cursorEpoch = state.cursorEpoch;
       forgetCursor();
     }
-    if (state.hidden || !state.seq) {
+    const hasWork = !!state.title && state.health > 0;
+    const hasLines = Array.isArray(state.lines) && state.lines.length > 0;
+    // A state with neither work nor a line (what is left once the work faded, or a page that just loaded) has
+    // nothing to show: the plate stays hidden rather than appear empty.
+    if (state.hidden || !state.seq || (!hasWork && !hasLines)) {
+      clearTimeout(fadeTimer);
+      clearTimeout(hideTimer);
       panel.classList.add('hidden');
       return;
     }
 
-    const hasWork = !!state.title && state.health > 0;
     title.textContent = state.title || '';
     count.textContent = hasWork ? `${Math.min(state.damage, state.health)} / ${state.health}` : '';
     const done = hasWork ? Math.max(0, Math.min(1, state.damage / state.health)) : 0;

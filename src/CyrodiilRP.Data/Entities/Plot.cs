@@ -4,8 +4,9 @@ namespace CyrodiilRP.Data;
 // Depth: its tiles, side by side along the world's axes. GroundZ: where its box starts, Height: how high above that a
 // piece may reach, both in centimetres. Price and WeeklyTax: in gold. Sign: where its sign stands and the way it faces.
 // OwnerCharacterId: null while nobody owns it. ForSale: one nobody owns is bought at its sign, unless the staff keep it off
-// sale (a plot for an event). SharedWithFaction: the members of the owner's faction whose rank holds Build build on it
-// too.
+// sale (a plot for an event); one owned is for sale while its owner offers it at Price. SharedWithFaction: the members of the owner's faction whose rank holds Build build on it
+// too. HomeOf: set on a home, the inside of a plot in a dimension of its own, to the plot outside, whose owner and builders
+// are the home's; a home has no tiles, sign or price. Interior: the home's interior, by its key in the building settings.
 public sealed class Plot
 {
     public long Id { get; set; }
@@ -43,6 +44,10 @@ public sealed class Plot
     public float SignZ { get; set; }
 
     public float SignYaw { get; set; }
+
+    public long? HomeOf { get; set; }
+
+    public string? Interior { get; set; }
 
     public required string MadeByRef { get; set; }
 

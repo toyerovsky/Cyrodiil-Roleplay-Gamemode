@@ -33,8 +33,8 @@ client half (`client/`) and a server half (`server/`), built on the platform's S
   (`/f`) and a tab in the F10 menu. See `docs/features/factions.md`.
 - **Trader:** an NPC placed with the staff command `/anpc here trader <shop>`, without the game's services (the
   game's trading and rooms do not apply to it). Its window is a shop with the game's icons: food, drinks, clothes,
-  potions, tools, weapons, armour, books. It only sells. It takes no harm. The crosshair names it, as every person of
-  the mode, by what it does.
+  potions, tools, weapons, armour, books (`general`), or planks, stone bricks and iron ore for building (`builder`). It
+  only sells. It takes no harm. The crosshair names it, as every person of the mode, by what it does.
 - **Talking to the mode's people:** the game's own dialogue with a trader, a banker, a stablemaster, a mentor, the
   registrar, an auctioneer, a fisher or a Jobs foreman offers the topic "Services", which opens that person's window.
   See `docs/features/npc-dialogue.md`.
@@ -74,7 +74,9 @@ client half (`client/`) and a server half (`server/`), built on the platform's S
   `docs/features/notice-board.md`.
 - **Building:** the staff mark plots of land on a grid of 1.83 m tiles (`/aplot new`) and place, move and remove the
   game's buildings, fences and furniture on them in architect mode (`/abuild`), a page over the game with a drawer of
-  pieces dragged into the world under the mouse. See `docs/features/building.md`.
+  pieces dragged into the world under the mouse. A player buys a plot at its sign, builds on it paying each piece in
+  planks, stone bricks and iron ore (half back on removal), and may sell it on at a price of their own. See
+  `docs/features/building.md`.
 - **Spawn:** the staff set it in the outside world (`/aspawn here`, a button in the panel), a new character goes
   there after closing the game's creator.
 - **Level zones:** the zone, not the player's level, decides what spawns and how tough it is: game regions in Oblivion

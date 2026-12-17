@@ -1,5 +1,6 @@
 using CyrodiilRP.Server;
 using CyrodiilRP.Server.Zones;
+using ReadyM.Api.Idents;
 
 namespace CyrodiilRP.Tests.Zones;
 
@@ -27,7 +28,7 @@ public sealed class ZoneStrengthTests
     public void Gradient_uses_radial_distance_rounding_and_a_clamped_radius(int x, int y, int expected)
     {
         var zone = new ZoneDefinition { Mode = ZoneMode.Gradient, MinLevel = 1, MaxLevel = 6, Origin = [0, 0], Radius = 10 };
-        Assert.Equal(expected, ZoneLevels.ForCell(zone, new ZoneCell(default, default, x, y), 40));
+        Assert.Equal(expected, ZoneLevels.ForCell(zone, new ZoneCell(default, default, x, y, DimensionId.Main), 40));
     }
 
     [Theory]

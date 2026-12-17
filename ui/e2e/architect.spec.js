@@ -20,8 +20,11 @@ test("the catalogue opens over the screen, a piece dragged out of it lands on th
   await page.goto("/architect/index.html");
   const status = page.getByRole("status");
   const catalogue = page.getByRole("region", { name: t("drawer") });
+  await expect(catalogue).toHaveCount(0);
+  await page.getByRole("button", { name: t("pieces") }).click();
   await expect(catalogue).toBeVisible();
-  await expect(page.locator("[data-facts]")).toHaveText("Residential, 12 by 8 tiles, 15 m high, pieces: 4");
+  await expect(page.locator("[data-facts]")).toHaveAttribute("aria-label", "Residential, 12 by 8 tiles, 15 m high, pieces: 4");
+  await expect(page.locator("[data-facts]")).toContainText(t("fact_size").replace("{width}", "12").replace("{depth}", "8"));
   await expect(catalogue.getByRole("tab", { name: t("category.Houses") })).toHaveAttribute("aria-selected", "true");
   await expect(catalogue.locator("[data-piece]")).toHaveCount(6);
   await expect(catalogue.locator("img.architect__picture")).toHaveCount(6);
@@ -41,7 +44,7 @@ test("the catalogue opens over the screen, a piece dragged out of it lands on th
   await page.mouse.up();
 
   await expect(status).toHaveText(server("placed").replace("{name}", "Chest"));
-  await expect(page.locator("[data-facts]")).toHaveText("Residential, 12 by 8 tiles, 15 m high, pieces: 5");
+  await expect(page.locator("[data-facts]")).toHaveAttribute("aria-label", "Residential, 12 by 8 tiles, 15 m high, pieces: 5");
   await expect(page.locator("[data-catalogue]")).toHaveCount(0);
   await screenshot(page, testInfo, "architect-placed");
   const grabs = await readSent(page, "ArchitectGrab");
@@ -59,6 +62,7 @@ test("the catalogue opens over the screen, a piece dragged out of it lands on th
 
 test("Esc while a piece is dragged puts it back, and a piece not drawn yet shows its frame", async ({ page }, testInfo) => {
   await page.goto("/architect/index.html#blank");
+  await page.getByRole("button", { name: t("pieces") }).click();
   const piece = page.locator('[data-piece="house.tent-1"]');
   await expect(piece).toBeVisible();
   await expect(piece.locator(".architect__picture--waiting")).toHaveCount(1);
@@ -73,8 +77,8 @@ test("Esc while a piece is dragged puts it back, and a piece not drawn yet shows
 
 test("the staff pick a piece, turn it with the keys, take it away and let go with Esc", async ({ page }, testInfo) => {
   await page.goto("/architect/index.html");
-  await expect(page.locator("[data-catalogue]")).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Building starts over the plot with its tools, the catalogue shut
+  await expect(page.locator("[data-panel]")).toBeVisible();
   await expect(page.locator("[data-catalogue]")).toHaveCount(0);
   const point = await at(page, 0.3, 0.4);
   await page.mouse.click(point.x, point.y);
@@ -100,7 +104,8 @@ test("the staff pick a piece, turn it with the keys, take it away and let go wit
   await expect(picked).toBeVisible();
 
   // Picked, the keys edit the piece: the view's keys and its line give way
-  await expect(page.locator("[data-keys]")).toHaveText(t("edit_keys"));
+  await expect(page.locator("[data-keys]")).toContainText(t("legend.let_go"));
+  await expect(page.locator("[data-keys]")).not.toContainText(t("legend.paste"));
   // Copied while the game has nothing left to answer, so no answer comes over the copy's note
   await page.keyboard.press("Control+c");
   await expect(page.getByRole("status")).toHaveText(t("copied").replace("{name}", "Table"));
@@ -184,13 +189,13 @@ test("the staff pick a piece, turn it with the keys, take it away and let go wit
 
 test("a player on their own plot sees no staff tools, lets a builder go, lets another build and shares with their faction", async ({ page }, testInfo) => {
   await page.goto("/architect/index.html#own");
-  await expect(page.locator("[data-catalogue]")).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Building starts over the plot with its tools, the catalogue shut
+  await expect(page.locator("[data-panel]")).toBeVisible();
   await expect(page.locator("[data-catalogue]")).toHaveCount(0);
 
   await expect(page.locator('[data-action="remove-plot"]')).toHaveCount(0);
   await expect(page.locator('[data-action="turn-front"]')).toHaveCount(0);
-  await expect(page.locator("[data-facts]")).toContainText(t("pieces_of_most").replace("{pieces}", "4").replace("{most}", "100"));
+  await expect(page.locator("[data-facts]")).toContainText(t("fact_pieces_of_most").replace("{pieces}", "4").replace("{most}", "100"));
 
   await page.locator('[data-action="builders"]').click();
   const panel = page.locator("[data-builders]");
@@ -210,10 +215,99 @@ test("a player on their own plot sees no staff tools, lets a builder go, lets an
   expect(await readSent(page, "ArchitectInviteBuilder")).toEqual([[12]]);
 });
 
+test("a player sees the building materials in their pack and what each piece costs, the ones they cannot pay for marked", async ({ page }, testInfo) => {
+  await page.goto("/architect/index.html#own");
+  await expect(page.locator("[data-panel]")).toBeVisible();
+
+  const held = page.locator("[data-materials]");
+  await expect(held).toHaveAttribute("aria-label", t("materials_held").replace("{materials}", "12 Plank, 4 Stone Brick, 1 Iron Ore"));
+  await expect(held.locator('[data-material="plank"]')).toHaveText("12 Plank");
+
+  await page.getByRole("button", { name: t("pieces") }).click();
+  await expect(page.locator("[data-catalogue]")).toBeVisible();
+  const house = page.locator('[data-piece="house.farmhouse-1"] [data-cost]');
+  await expect(house).toHaveClass(/architect__piece-cost--short/);
+  await expect(house).toHaveAttribute("aria-label", t("cost_short").replace("{cost}", "30 Plank, 10 Stone Brick, 2 Iron Ore"));
+  await screenshot(page, testInfo, "architect-costs-short");
+  await page.getByRole("tab", { name: t("category.Fences") }).click();
+  const fence = page.locator('[data-piece="fence.rail"] [data-cost]');
+  await expect(fence).not.toHaveClass(/architect__piece-cost--short/);
+  await expectNoHorizontalOverflow(page, "[data-catalogue]");
+  await screenshot(page, testInfo, "architect-costs");
+});
+
+test("the owner puts the plot up for sale at a price and takes it off again", async ({ page }, testInfo) => {
+  await page.goto("/architect/index.html#own");
+  await expect(page.locator("[data-panel]")).toBeVisible();
+
+  await page.locator('[data-action="builders"]').click();
+  const panel = page.locator("[data-builders]");
+  await expect(panel.locator('[data-action="offer-sale"]')).toBeDisabled();
+  await panel.locator('[data-field="sale-price"]').fill("900");
+  await panel.locator('[data-action="offer-sale"]').click();
+  await expect(panel.locator("[data-sale-offered]")).toHaveText(t("sale_offered").replace("{price}", "900"));
+  await expect(page.locator("[data-status]")).toContainText(server("offered_for_sale").replace("{id}", "3").replace("{price}", "900"));
+  await expectNoHorizontalOverflow(page, "[data-builders]");
+  await screenshot(page, testInfo, "architect-sale-offered");
+
+  await panel.locator('[data-action="withdraw-sale"]').click();
+  await expect(panel.locator('[data-field="sale-price"]')).toBeVisible();
+  expect(await readSent(page, "ArchitectOfferForSale")).toEqual([[true, 900], [false, 0]]);
+});
+
+test("the owner chooses the home inside the plot from its interiors, and the one chosen is lit", async ({ page }, testInfo) => {
+  await page.goto("/architect/index.html#own");
+  // Building starts over the plot with its tools, the catalogue shut
+  await expect(page.locator("[data-panel]")).toBeVisible();
+  await expect(page.locator("[data-catalogue]")).toHaveCount(0);
+
+  await page.locator('[data-action="home"]').click();
+  const panel = page.locator("[data-home]");
+  await expect(panel.locator("[data-home-current]")).toHaveText(t("home_none"));
+  await expect(panel.locator("[data-interior]")).toHaveCount(7);
+  await expect(panel.locator('[data-interior="bruma"]')).toHaveAttribute("aria-pressed", "false");
+  await expectNoHorizontalOverflow(page, "[data-home]");
+  await screenshot(page, testInfo, "architect-home-choose");
+
+  await panel.locator('[data-interior="bruma"]').click();
+  await expect(panel.locator('[data-interior="bruma"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.locator("[data-home-current]")).toHaveText(t("home_current").replace("{name}", "Bruma house"));
+  await expect(page.locator("[data-status]")).toContainText(server("home_chosen").replace("{plot}", "3").replace("{name}", "Bruma house"));
+  expect(await readSent(page, "ArchitectChooseHome")).toEqual([["bruma"]]);
+  await screenshot(page, testInfo, "architect-home-chosen");
+
+  // Esc closes the chooser before anything else
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-home]")).toHaveCount(0);
+  expect(await readSent(page, "ArchitectLeave")).toEqual([]);
+});
+
+test("inside a home the bar names it, and the plot's own tools are not there", async ({ page }, testInfo) => {
+  await page.goto("/architect/index.html#home");
+  // Building starts over the plot with its tools, the catalogue shut
+  await expect(page.locator("[data-panel]")).toBeVisible();
+  await expect(page.locator("[data-catalogue]")).toHaveCount(0);
+  await expect(page.locator(".architect__title")).toContainText(t("home_title").replace("{name}", "Bruma house"));
+  await expect(page.locator("[data-facts]")).toHaveAttribute(
+    "aria-label",
+    t("home_facts").replace("{pieces}", t("pieces_of_most").replace("{pieces}", "2").replace("{most}", "300")),
+  );
+  await expect(page.locator("[data-facts]")).toContainText(t("fact_home"));
+  for (const action of ["home", "plots", "remove-plot", "turn-front"]) await expect(page.locator(`[data-action="${action}"]`)).toHaveCount(0);
+  await expect(page.locator('[data-action="builders"]')).toHaveCount(1);
+  await screenshot(page, testInfo, "architect-home-inside");
+
+  // The walls are seen through by default, and as much as the slider says
+  expect((await readSent(page, "ArchitectShellOpacity")).at(-1)).toEqual([60]);
+  await page.locator("[data-shell-opacity]").fill("25");
+  await expect(page.locator(".architect__setting-name", { hasText: t("shell_value").replace("{percent}", "25") })).toBeVisible();
+  expect((await readSent(page, "ArchitectShellOpacity")).at(-1)).toEqual([25]);
+});
+
 test("T swaps the gizmo's arrows for rings that turn the picked piece, and back", async ({ page }, testInfo) => {
   await page.goto("/architect/index.html");
-  await expect(page.locator("[data-catalogue]")).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Building starts over the plot with its tools, the catalogue shut
+  await expect(page.locator("[data-panel]")).toBeVisible();
   await expect(page.locator("[data-catalogue]")).toHaveCount(0);
   const point = await at(page, 0.3, 0.4);
   await page.mouse.click(point.x, point.y);
@@ -238,8 +332,8 @@ test("T swaps the gizmo's arrows for rings that turn the picked piece, and back"
 
 test("the panel sets the grid, how far a turn goes and what a piece stands on", async ({ page }, testInfo) => {
   await page.goto("/architect/index.html");
-  await expect(page.locator("[data-catalogue]")).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Building starts over the plot with its tools, the catalogue shut
+  await expect(page.locator("[data-panel]")).toBeVisible();
   await expect(page.locator("[data-catalogue]")).toHaveCount(0);
   const panel = page.getByRole("complementary", { name: t("panel") });
   await expect(panel).toBeVisible();
@@ -270,8 +364,9 @@ test("the panel sets the grid, how far a turn goes and what a piece stands on", 
 
 test("a picked piece goes up and down by the height chosen, X lets go of it", async ({ page }) => {
   await page.goto("/architect/index.html#picked");
-  await expect(page.locator("[data-catalogue]")).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Building starts over the plot with its tools, the catalogue shut
+  await expect(page.locator("[data-panel]")).toBeVisible();
+  await expect(page.locator("[data-catalogue]")).toHaveCount(0);
   const panel = page.getByRole("complementary", { name: t("panel") });
   await panel.getByRole("button", { name: t("centimetres").replace("{centimetres}", "25") }).click();
   await page.keyboard.down("z");
@@ -283,7 +378,7 @@ test("a picked piece goes up and down by the height chosen, X lets go of it", as
   await page.keyboard.press("x");
   expect((await readSent(page, "ArchitectDeselect")).length).toBe(1);
   await expect(page.locator("[data-picked]")).toHaveCount(0);
-  await expect(page.locator("[data-keys]")).toHaveText(t("view_keys"));
+  await expect(page.locator("[data-keys]")).toContainText(t("legend.zoom"));
 });
 
 test("off a plot, /abuild lists the plots near to build on, a new plot to mark, and Plots goes back", async ({ page }, testInfo) => {
@@ -300,9 +395,8 @@ test("off a plot, /abuild lists the plots near to build on, a new plot to mark, 
   await list.getByRole("button", { name: t("build_on").replace("{plot}", t("plot").replace("{id}", "7")) }).click();
   expect(await readSent(page, "ArchitectChoose")).toEqual([[7]]);
   await expect(page.locator(".architect__title")).toHaveText(`${t("title")}: ${t("plot").replace("{id}", "7")}`);
-  await expect(page.locator("[data-catalogue]")).toBeVisible();
+  await expect(page.locator("[data-catalogue]")).toHaveCount(0);
 
-  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: t("plots") }).click();
   expect(await readSent(page, "ArchitectChoose")).toEqual([[7], [0]]);
   await expect(list).toBeVisible();
@@ -325,8 +419,9 @@ test("a plot is removed from the list or while building on it, only once the pag
   expect(await readSent(page, "ArchitectLeave")).toEqual([]);
 
   await list.getByRole("button", { name: t("build_on").replace("{plot}", t("plot").replace("{id}", "3")) }).click();
-  await expect(page.locator("[data-catalogue]")).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Building starts over the plot with its tools, the catalogue shut
+  await expect(page.locator("[data-panel]")).toBeVisible();
+  await expect(page.locator("[data-catalogue]")).toHaveCount(0);
   await page.getByRole("complementary", { name: t("panel") }).getByRole("button", { name: t("remove_plot") }).click();
   await expect(confirm).toContainText(t("remove_confirm").replace("{id}", "3").replace("{pieces}", "4"));
   await confirm.getByRole("button", { name: t("remove_no") }).click();
@@ -377,8 +472,9 @@ test("the staff mark a new plot, a wrong price is refused, and the plot opens to
   const [[json]] = await readSent(page, "ArchitectSavePlot");
   expect(JSON.parse(json)).toEqual({ kind: "Industrial", price: 2500, weeklyTax: 100, heightMetres: 12 });
   await expect(page.getByRole("status")).toHaveText(server("plot_made").replace("{id}", "4").replace("{width}", "12").replace("{depth}", "8"));
-  await expect(page.locator("[data-facts]")).toHaveText("Industrial, 12 by 8 tiles, 12 m high, pieces: 0");
-  await expect(page.getByRole("region", { name: t("drawer") })).toBeVisible();
+  await expect(page.locator("[data-facts]")).toHaveAttribute("aria-label", "Industrial, 12 by 8 tiles, 12 m high, pieces: 0");
+  await expect(page.getByRole("region", { name: t("drawer") })).toHaveCount(0);
+  await expect(page.locator("[data-panel]")).toBeVisible();
 });
 
 test("the marked plot's form shows at once, and Esc clears the mark before it leaves", async ({ page }, testInfo) => {
@@ -393,10 +489,10 @@ test("the marked plot's form shows at once, and Esc clears the mark before it le
 
 test("WASD moves the view, the right mouse button turns it and the wheel brings it nearer", async ({ page }, testInfo) => {
   await page.goto("/architect/index.html");
-  await expect(page.locator("[data-catalogue]")).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Building starts over the plot with its tools, the catalogue shut
+  await expect(page.locator("[data-panel]")).toBeVisible();
   await expect(page.locator("[data-catalogue]")).toHaveCount(0);
-  await expect(page.locator(".architect__keys").first()).toHaveText(t("view_keys"));
+  await expect(page.locator("[data-keys]")).toContainText(t("legend.zoom"));
 
   // Held keys: each change is sent once, not every repeat
   await page.keyboard.down("w");
@@ -425,6 +521,7 @@ test("WASD moves the view, the right mouse button turns it and the wheel brings 
 
 test("the Kits tab lists a kit's parts, another kit's on its chip, and the game hears what is shown", async ({ page }, testInfo) => {
   await page.goto("/architect/index.html");
+  await page.getByRole("button", { name: t("pieces") }).click();
   const catalogue = page.locator("[data-catalogue]");
   await expect(catalogue).toBeVisible();
   await catalogue.getByRole("tab", { name: t("category.Kits") }).click();
@@ -441,8 +538,9 @@ test("the Kits tab lists a kit's parts, another kit's on its chip, and the game 
 
 test("a picked house breaks apart into its kit's parts", async ({ page }) => {
   await page.goto("/architect/index.html#house");
-  await expect(page.locator("[data-catalogue]")).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Building starts over the plot with its tools, the catalogue shut
+  await expect(page.locator("[data-panel]")).toBeVisible();
+  await expect(page.locator("[data-catalogue]")).toHaveCount(0);
   const picked = page.locator("[data-picked]");
   await picked.getByRole("button", { name: t("break_apart") }).click();
   expect((await readSent(page, "ArchitectBreakApart")).length).toBe(1);
@@ -452,21 +550,21 @@ test("a picked house breaks apart into its kit's parts", async ({ page }) => {
 
 test("the game's own furniture says it cannot be broken apart", async ({ page }) => {
   await page.goto("/architect/index.html#picked");
-  await expect(page.locator("[data-catalogue]")).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Building starts over the plot with its tools, the catalogue shut
+  await expect(page.locator("[data-panel]")).toBeVisible();
+  await expect(page.locator("[data-catalogue]")).toHaveCount(0);
   await page.locator("[data-picked]").getByRole("button", { name: t("break_apart") }).click();
   await expect(page.getByRole("status")).toHaveText(t("break.GameObject"));
 });
 
 test("in the player's own view the game has the mouse until something is picked or the pieces open, and L hides the rest", async ({ page }, testInfo) => {
   await page.goto("/architect/index.html#player");
-  await expect(page.locator("[data-catalogue]")).toBeVisible();
-  // The pieces open hold the mouse for the page
-  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-catalogue]")).toHaveCount(0);
   await expect(page.locator("[data-playing]")).toHaveCount(1);
   await expect(page.locator("[data-crosshair]")).toBeVisible();
   await expect(page.locator("[data-panel]")).toHaveCount(0);
-  await expect(page.locator("[data-keys]")).toHaveText(t("player_keys"));
+  await expect(page.locator("[data-keys]")).toContainText(t("legend.plot_view"));
+  await expect(page.locator("[data-keys]")).not.toContainText(t("legend.paste"));
   expect((await readSent(page, "ArchitectWantsInput")).at(-1)).toEqual([false]);
   await screenshot(page, testInfo, "architect-player");
 
@@ -487,8 +585,8 @@ test("in the player's own view the game has the mouse until something is picked 
 
 test("L hides the interface over the plot, a click on the world still builds, and L or C brings it back", async ({ page }, testInfo) => {
   await page.goto("/architect/index.html");
-  await expect(page.locator("[data-catalogue]")).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Building starts over the plot with its tools, the catalogue shut
+  await expect(page.locator("[data-panel]")).toBeVisible();
   await expect(page.locator("[data-catalogue]")).toHaveCount(0);
   await page.keyboard.press("l");
   await expect(page.locator("[data-hidden]")).toHaveCount(1);
@@ -514,6 +612,7 @@ test("the page reads in Polish", async ({ page }, testInfo) => {
 
 test("the catalog's props are searched, filtered, paged, dragged onto the plot, and a picture that will not load is drawn", async ({ page }, testInfo) => {
   await page.goto("/architect/index.html");
+  await page.getByRole("button", { name: t("pieces") }).click();
   const catalogue = page.getByRole("region", { name: t("drawer") });
   await catalogue.getByRole("tab", { name: t("category.Props") }).click();
   const props = catalogue.locator("[data-props] [data-piece]");
@@ -545,10 +644,37 @@ test("the catalog's props are searched, filtered, paged, dragged onto the plot, 
   expect((await readSent(page, "ArchitectGrab")).at(-1)[2]).toBe("prop.lcbed03l");
 });
 
+test("the catalogue opened again shows the tab, the words and the place in the list it was left at, and a new search starts at the top", async ({ page }, testInfo) => {
+  await page.goto("/architect/index.html");
+  await page.getByRole("button", { name: t("pieces") }).click();
+  const catalogue = page.getByRole("region", { name: t("drawer") });
+  await catalogue.getByRole("tab", { name: t("category.Props") }).click();
+  await catalogue.getByLabel(t("search_label")).fill("a");
+  // The search waits for the typing to rest, and a new search starts the list at the top: scroll once it has gone
+  await expect.poll(async () => JSON.parse((await readSent(page, "ArchitectSearch")).at(-1)[0]).text).toBe("a");
+  const list = catalogue.locator("[data-props]");
+  await expect(list.locator("[data-piece]").first()).toBeVisible();
+  await list.evaluate((element) => (element.scrollTop = element.scrollHeight));
+  const left = await list.evaluate((element) => element.scrollTop);
+  expect(left).toBeGreaterThan(0);
+
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press("KeyC");
+  await expect(catalogue).toHaveCount(0);
+  await page.keyboard.press("KeyC");
+  await expect(catalogue.getByRole("tab", { name: t("category.Props") })).toHaveAttribute("aria-selected", "true");
+  await expect(catalogue.getByLabel(t("search_label"))).toHaveValue("a");
+  await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(left);
+  await screenshot(page, testInfo, "architect-catalogue-kept");
+
+  await catalogue.getByLabel(t("search_label")).fill("bed");
+  await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(0);
+});
+
 test("the plot's pieces are listed and picked from the list, a box over the ground picks many, and they move and go together", async ({ page }, testInfo) => {
   await page.goto("/architect/index.html");
-  await expect(page.locator("[data-catalogue]")).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Building starts over the plot with its tools, the catalogue shut
+  await expect(page.locator("[data-panel]")).toBeVisible();
   await expect(page.locator("[data-catalogue]")).toHaveCount(0);
   await page.keyboard.press("p");
   const list = page.locator("[data-plot-list]");
@@ -577,11 +703,12 @@ test("the plot's pieces are listed and picked from the list, a box over the grou
   await expect(page.getByRole("status")).toHaveText("3 pieces moved.");
   await page.locator('[data-group] [data-action="remove"]').click();
   await expect(page.getByRole("status")).toHaveText("3 pieces removed.");
-  await expect(page.locator("[data-facts]")).toHaveText("Residential, 12 by 8 tiles, 15 m high, pieces: 1");
+  await expect(page.locator("[data-facts]")).toHaveAttribute("aria-label", "Residential, 12 by 8 tiles, 15 m high, pieces: 1");
 });
 
 test("a tab such as Doors lists its own pieces, then the catalog's props its preset finds, and its words narrow both", async ({ page }, testInfo) => {
   await page.goto("/architect/index.html");
+  await page.getByRole("button", { name: t("pieces") }).click();
   const catalogue = page.getByRole("region", { name: t("drawer") });
   await catalogue.getByRole("tab", { name: t("category.Doors") }).click();
   await expect(catalogue.locator("[data-from-catalog]")).toHaveText(t("from_catalog"));

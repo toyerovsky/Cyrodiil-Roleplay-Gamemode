@@ -46,8 +46,9 @@ can stand round the chest.
   change (10 s after the clear). Taking the share or leaving the run takes it down. It never takes a click.
 - **When it drops**, a show by its tier plays on it (Uncommon, Rare or Legendary) for everyone inside, and they read:
   "The last creature fell, and the spoils of the delve with it."
-- **A share each.** Taking the Spoils of the Delve out of the chest never takes it: it stays for the others. Each
-  character the run counts gets `delve.prizesEach` (3) prizes of its tier's table instead, one more from an Epic chest
+- **A share each.** The chest never opens: opening it closes its window at once, and the Spoils of the Delve in it
+  stay for the others. Each character the run counts gets `delve.prizesEach` (3) prizes of its tier's table as they
+  open it, one more from an Epic chest
   and two more from a Legendary one (3, 4, 5), into the pack, with
   the show and the card (titled "Spoils of the Delve"). A second try says the share was taken; someone the run does not
   count is told the spoils are not theirs.
@@ -60,7 +61,7 @@ can stand round the chest.
 |---|---|---|
 | A run's refill, then each second | The run set up and followed until cleared, then the chest made at the last kill | `Dungeons/DelveChests.cs` |
 | The RPC `DelveRestFound` from the game asked | Where the chest lies under the spot, and its tilt | `Dungeons/DelveChests.cs`, client `Goodies/DelveRests.cs` |
-| The Spoils of the Delve taken from the chest | Refused, and a share for the one who reached for it | `Dungeons/DelveChests.cs`, `Goodies/LootRewards.cs` |
+| Opening the chest | Refused, and a share for the one who opened it | `Dungeons/DelveChests.cs`, `Goodies/LootRewards.cs` |
 | `/adelve <tier>` (staff) | The tier of the chest of the run the staff member is in, before or after it drops, the shares given back, everyone marked again | `Dungeons/DelveCommands.cs` |
 | `delve` in `server/config.json` | On or off, the token's name, prizes each, the wait, the tables and each zone's odds, checked at start; without tables and zones the mode's own (`Dungeons/delve-loot.json`) | `DelveSettings.cs` |
 
@@ -88,14 +89,18 @@ can stand round the chest.
   `MostCorpseDrift` (300) from there or `MostCorpseFall` (150) below it. A corpse gone has the chest where it stood.
   Positions are a character's capsule middle, in centimetres.
 - **The floor.** The server cannot see the dungeon's floor, so the character of the run nearest the spot is asked
-  (RPC `DelveFindRest`): its game drops the chest's box (`ILocalProps.FindPreciseRest`) from 60 over the spot, at most
+  (RPC `DelveFindRest`): its game drops the chest's box (`ILocalProps.FindPreciseRest`) from 120 over the spot, at most
   400 down, and answers `DelveRestFound` with where it lies and its pitch and roll for the yaw the chest stands at.
   Only the ground holds it up (the landscape, floors, walls and rocks, interiors too): bodies and the weapons the dead
   dropped do not, so it never hangs on them. Each bottom corner is let down to the ground and the chest tilted to the
-  plane they reach, on ground leaning at most `MostTilt` (25 degrees), so it lies flat on a slope and does not hang
-  off a step. A rest straight under the spot (`IsRestOf`, at most 50 across, the tilt within the most) is taken. A refusal, an answer out of place or none in 3 s has the game asked again
-  under where the creature stood (`DelveRestTry`), and failing that too the chest stands at `FallbackRest`, 90 under
-  where it stood, as a person's feet and level, with a warning in the log.
+  plane they reach, on ground leaning at most `MostTilt` (45 degrees, as a dungeon's ramps lean), so it lies flat on a slope and does not hang
+  off a step. With no such rest under the spot, the game tries 8 spots `LookAround` (75) around it, a step off a wall
+  the chest's box starts inside or off ground too steep, and then the spot and those around it again with the box laid
+  level on whatever ground is there (`ILocalProps.FindRest`), which a steep slope or a body may hold up. A rest within
+  `MostRestDrift` (125) across and the drop, the tilt within the most, is taken (`IsRestOf`). A refusal, an answer out
+  of place or none in 3 s has the game asked again under where the creature stood (`DelveRestTry`), and failing that
+  too the chest stands at `FallbackRest`, level where it stood, with a warning in the log: lower, it went under a
+  slope's ground.
 - **The chest.** `entities.Create<Container>` in the interior cell under a `ServerRefIds` ref id, turned by a random
   yaw (the entity's `Rotation` is the yaw less 90, as building's objects) and tilted by its `Pitch` and `Roll` (the
   platform spawns furniture, containers, doors and activators tilted, characters and plants always upright), with the token (`cyrodiilrp.delve_spoils`,
@@ -103,11 +108,13 @@ can stand round the chest.
   on a container, server-authoritative and saved: each client's game has the chest's components ignore the engine's
   Pawn channel, so the look trace still finds it and it opens). It goes when the run ends; one whose interior is not
   loaded then stays in the interior's save until the next run there sets up.
-- **The share.** Taking from a container is a request (`ItemTransferEvent`, cause `Container`), so the take of the
-  token is always cancelled, as is a player's take of a stray token from a body or the ground. The game's own people
-  take from containers too, and their inventories reach the server only as whole lists, so while the chest stands
-  `DelveChests` takes the token back from any NPC of the interior each second. A character the run `Holds` and has not claimed is marked claimed and given their prizes
-  through `LootRewards`, as a goodie box gives.
+- **The share.** Opening a container is a request (`ContainerOpenEvent`), so `DelveChests.ClaimShare` cancels every
+  opening of a delve chest (`ContainerOpenReject.Refused`), and a character the run `Holds` and has not claimed is
+  marked claimed and given their prizes through `LootRewards`, as a goodie box gives. The menu shows the chest's
+  things until the refusal comes, so the token keeps it from looking empty, and taking it (`ItemTransferEvent`) is
+  always cancelled, as is a player's take of a stray token from a body or the ground. The game's own people take from
+  containers too, and their inventories reach the server only as whole lists, so while the chest stands `DelveChests`
+  takes the token back from any NPC of the interior each second.
 - **The mark** is the RPC `DelveMark` (the chest's point, `Open` or `Gone`, its `DelveTier`, its base form and its name
   in the player's language) to each character inside who has not taken their share and whose game does not show it as it
   stands, kept in the chest's `Marked`: new in the run, back from a load (which takes every effect) and everyone again
@@ -122,10 +129,11 @@ can stand round the chest.
 - **No chest per player.** A container's contents are one list for everyone near, so nobody is shown a chest of their
   own; the share in the pack does what a private chest would.
 
-## What it cannot do without instances
+## In a run's copy
 
-Two groups in one dungeon share one run, so one chest. A dungeon of several interiors is a run per interior in the
-prototype, so each interior gets a chest of its own, at its own last kill.
+Each run is in a copy of its own (`docs/features/dungeons.md`), so each run has a chest of its own. A run that goes
+down to deeper levels still has one chest, on its entrance level: it counts that level's creatures and drops at that
+level's last kill.
 
 ## Not confirmed in game
 

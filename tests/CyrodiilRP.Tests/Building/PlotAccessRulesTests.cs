@@ -13,7 +13,8 @@ public sealed class PlotAccessRulesTests
     private const long OtherGuild = 31;
 
     private static PlotRecord Plot(long? owner, bool shared) =>
-        new(1, "L_Tamriel", new PlotBox(0, 0, 10, 4, 100f, 1500f), PlotKind.Residential, 5000, 100, owner, Vector3.Zero, 0f, shared, ForSale: owner is null);
+        new(1, "L_Tamriel", new PlotBox(0, 0, 10, 4, 100f, 1500f), PlotKind.Residential, 5000, 100, owner, Vector3.Zero, 0f, shared, ForSale: owner is null, HomeOf: null,
+            Interior: null);
 
     [Fact]
     public void The_owner_builds_on_their_plot_and_on_one_nobody_owns_only_the_builders_the_staff_let()

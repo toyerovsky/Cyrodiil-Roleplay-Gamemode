@@ -19,7 +19,7 @@ internal sealed class PieceRegistry
     public PieceRegistry(IEnumerable<PieceSettings> settings)
     {
         var pieces = settings.Select(s => new Piece(s.Key, s.Name, s.Category, s.Asset, s.Scale, s.Use, s.Object, s.ReadForm(), null, s.Kit, s.Collides,
-            s.Light?.ToLight())).ToList();
+            s.Light?.ToLight(), s.HomeDoor, s.HomeMarker)).ToList();
         _drawer = pieces.Select(p => p.Key).ToList();
         _pieces = pieces.ToDictionary(p => p.Key, StringComparer.Ordinal);
     }

@@ -8,16 +8,16 @@ namespace CyrodiilRP.Server.Dungeons;
 [Service]
 internal sealed partial class DelveChestRegistry
 {
-    private readonly Dictionary<AreaId, DelveChest> _chests = [];
+    private readonly Dictionary<FullAreaId, DelveChest> _chests = [];
 
     public IReadOnlyCollection<DelveChest> All => _chests.Values;
 
-    public DelveChest? Find(AreaId area) => _chests.GetValueOrDefault(area);
+    public DelveChest? Find(FullAreaId area) => _chests.GetValueOrDefault(area);
 
     public DelveChest? FindByChest(uint refId) =>
         refId == 0 ? null : _chests.Values.FirstOrDefault(chest => chest.ChestRefId == refId);
 
-    public void Begin(AreaId area, long nowMs, string? zone) =>
+    public void Begin(FullAreaId area, long nowMs, string? zone) =>
         _chests.Add(area, new DelveChest(area, DelveChestState.Waiting, zone, DelveTier.Standard, 0, default, false, 0, 0, nowMs,
             [], 0, default, default, DelveRestTry.Spot, 0f, PlayerId.Invalid, [], []));
 
@@ -28,5 +28,5 @@ internal sealed partial class DelveChestRegistry
         _chests[chest.Area] = chest;
     }
 
-    public void End(AreaId area) => _chests.Remove(area);
+    public void End(FullAreaId area) => _chests.Remove(area);
 }

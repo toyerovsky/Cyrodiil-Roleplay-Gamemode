@@ -1,8 +1,7 @@
 <script setup>
-import { nextTick, onMounted, onUnmounted, ref, useTemplateRef } from "vue";
-import { RpButton, RpIcon, RpPanel } from "../rp/index.js";
+import { onMounted, onUnmounted, ref } from "vue";
+import { RpIcon, RpPanel } from "../rp/index.js";
 import { usePageTexts } from "../shared/locale.js";
-import { isComposing, isHeldPress } from "../shared/press.js";
 import { WARE_COLUMNS, WARE_ICONS } from "../trader/wares.js";
 
 const props = defineProps({ bridge: { type: Object, required: true } });
@@ -13,9 +12,12 @@ const GOLD = "Gold001";
 // The delve chest's share is shown on the quest journal's framed paper.
 const DELVE = "DelveChest";
 
+// How long a card stays before it fades. The page holds no input, so it goes by itself.
+const SHOWN_MS = 10_000;
+
 // The card as the server sent it: {source, prizes}. Null while none is shown.
 const card = ref(null);
-const panel = useTemplateRef("panel");
+let hideTimer = 0;
 
 const iconOf = (prize) => WARE_ICONS[prize.id];
 const iconStyle = (prize) => {
@@ -24,48 +26,34 @@ const iconStyle = (prize) => {
 };
 const count = (prize) => prize.count.toLocaleString(locale.value);
 
-async function onState(shown) {
+// A new card replaces the one shown and starts its time again.
+function onState(shown) {
   card.value = shown;
-  await nextTick();
-  panel.value?.$el.querySelector('[data-action="close"]')?.focus();
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => {
+    card.value = null;
+  }, SHOWN_MS);
 }
 
-function close() {
+// The player moved: the card goes before its time.
+function fade() {
+  clearTimeout(hideTimer);
   card.value = null;
-}
-
-function leave() {
-  if (!card.value) return;
-  close();
-  props.bridge.close();
-}
-
-function onKeydown(event) {
-  if (!card.value || isComposing(event)) return;
-  if (isHeldPress(event)) {
-    event.preventDefault();
-    return;
-  }
-
-  if (event.key !== "Escape") return;
-  event.preventDefault();
-  leave();
 }
 
 onMounted(() => {
   props.bridge.onState(onState);
-  props.bridge.onClosed(close);
-  window.addEventListener("keydown", onKeydown);
+  props.bridge.onFaded(fade);
   props.bridge.signalReady();
 });
 
-onUnmounted(() => window.removeEventListener("keydown", onKeydown));
+onUnmounted(() => clearTimeout(hideTimer));
 </script>
 
 <template>
+  <Transition name="loot-fade">
   <div v-if="card" class="loot">
     <RpPanel
-      ref="panel"
       class="loot__panel"
       :class="{ 'loot__panel--delve': card.source === DELVE }"
       :title="t[`title.${card.source}`]"
@@ -89,10 +77,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
           <span class="loot__rarity">{{ t[`rarity.${prize.rarity}`] }}</span>
         </li>
       </ul>
-
-      <div class="loot__footer">
-        <RpButton data-action="close" variant="primary" @click="leave">{{ t.close }}</RpButton>
-      </div>
     </RpPanel>
   </div>
+  </Transition>
 </template>

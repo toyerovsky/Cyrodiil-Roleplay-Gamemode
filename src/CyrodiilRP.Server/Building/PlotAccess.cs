@@ -16,10 +16,13 @@ internal sealed partial class PlotAccess(Plots plots, Factions factions, StaffRo
 
     public bool MayBuild(OnlinePlayer player, PlotRecord plot) => IsStaff(player) || Of(player, plot) != PlotAccessKind.None;
 
+    // A home is built by whoever builds on its plot outside.
     public PlotAccessKind Of(OnlinePlayer player, PlotRecord plot)
     {
-        if (player.Character is not { } character)
+        if (player.Character is not { } character || plots.FindOutside(plot) is not { } outside)
             return PlotAccessKind.None;
+
+        plot = outside;
 
         var ownerFaction = plot.OwnerCharacterId is { } owner && plot.SharedWithFaction ? factions.FindOf(owner)?.Id : null;
         var own = factions.FindMembership(player);
@@ -27,5 +30,6 @@ internal sealed partial class PlotAccess(Plots plots, Factions factions, StaffRo
             own?.Rank.Allows(FactionPermission.Build) == true);
     }
 
-    public bool IsOwner(OnlinePlayer player, PlotRecord plot) => player.Character is { } character && plot.OwnerCharacterId == character.Id;
+    public bool IsOwner(OnlinePlayer player, PlotRecord plot) =>
+        player.Character is { } character && plots.FindOutside(plot)?.OwnerCharacterId == character.Id;
 }

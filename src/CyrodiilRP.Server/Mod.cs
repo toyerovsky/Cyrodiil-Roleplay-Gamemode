@@ -3,15 +3,21 @@ using CyrodiilRP.Server.Faction;
 using CyrodiilRP.Server.Infrastructure;
 using CyrodiilRP.Server.Staff;
 using Microsoft.Extensions.Logging;
+using ReadyM.Api.DI;
 using ReadyM.SDK.Attributes;
 
 namespace CyrodiilRP.Server;
 
 [ModEntry]
-internal sealed partial class Mod(Persistence persistence, StaffRoles roles, Factions factions, RpConfig config, ILogger logger)
+internal sealed partial class Mod
 {
-    private void Init()
+    private void Init(IDependencyResolver services)
     {
+        var persistence = services.Resolve<Persistence>();
+        var roles = services.Resolve<StaffRoles>();
+        var factions = services.Resolve<Factions>();
+        var config = services.Resolve<RpConfig>();
+        var logger = services.Resolve<ILogger>();
         config.Stable.RequireValid();
         config.Specializations.RequireValid();
         config.Away.RequireValid();

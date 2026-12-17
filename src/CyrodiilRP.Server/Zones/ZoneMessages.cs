@@ -85,7 +85,7 @@ internal sealed partial class ZoneMessages(
         var offsets = new List<string>();
         foreach (var spawner in entities.Query<Spawner>())
         {
-            if (ZoneSpawns.CellOf(spawner) == cell)
+            if (spawns.CellOf(spawner) == cell)
                 offsets.Add(string.Create(CultureInfo.InvariantCulture, $"{spawner.RefId:X8}: {spawner.LevelOffset} {spawner.BaseId.FormId.Value:X8} {(spawns.IsSpawned(spawner) ? "Spawned" : "Unspawned")}"));
         }
         call.Reply(ZonesText.Diagnostics(cell.Area.ToString(), cell.Kind.ToString(), cell.X, cell.Y,

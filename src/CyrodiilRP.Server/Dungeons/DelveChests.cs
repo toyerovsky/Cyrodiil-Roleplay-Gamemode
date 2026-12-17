@@ -32,10 +32,11 @@ namespace CyrodiilRP.Server.Dungeons;
 // characters walk through it, so one in a narrow corridor blocks nobody. Once
 // the corpse lies still, the spot is the corpse, or where the creature last stood alive when the corpse lies far from
 // there or below it (a crack, a chasm, lava), and one player's game finds the floor under it, under where it stood
-// when the corpse has none. Taking the token is always refused, and each
-// character the run counts gets a share of their own instead, once: rolled from the tier's table into their pack.
-// Nobody can take another's share, so the run may stand round the chest. A container's contents are one list for
-// everyone, so no player is shown a chest of their own.
+// when the corpse has none. Opening the chest is always refused, and each
+// character the run counts gets a share of their own as they open it, once: rolled from the tier's table into their
+// pack. Nobody can take another's share, so the run may stand round the chest. A container's contents are one list for
+// everyone, so no player is shown a chest of their own; the token only keeps it from looking empty while the menu waits
+// for the refusal, and taking it is refused too.
 [Service]
 internal sealed partial class DelveChests(
     DungeonRunRegistry runs,
@@ -107,13 +108,13 @@ internal sealed partial class DelveChests(
         NoteZones();
         foreach (var run in runs.All)
         {
-            if (run.IsReset && chests.Find(run.Area) is null)
-                chests.Begin(run.Area, now, ZoneOf(run));
+            if (run.IsUnderWay && chests.Find(run.EntranceArea) is null)
+                chests.Begin(run.EntranceArea, now, ZoneOf(run));
         }
 
         foreach (var chest in chests.All.ToList())
         {
-            if (runs.Find(chest.Area) is not { } run)
+            if (runs.Find(chest.Area.Dimension) is not { } run)
             {
                 foreach (var player in online.All.Where(player => player.IsLive && chest.Marked.Contains(player.ReadyMId)))
                     SendMark(player, chest, DelveMark.Gone);
@@ -134,7 +135,7 @@ internal sealed partial class DelveChests(
                     Settle(chest, run, now);
                     break;
                 case DelveChestState.Placing when now - chest.SinceMs >= RestWaitMs:
-                    logger.LogWarning("[CyrodiilRP] delve.chest in {Area}: no game said where the chest rests under {Spot}.", chest.Area.ToManaged(), chest.Spot);
+                    logger.LogWarning("[CyrodiilRP] delve.chest in {Area}: no game said where the chest rests under {Spot}.", chest.Area.Area.ToManaged(), chest.Spot);
                     TryNext(chest, run, now);
                     break;
                 case DelveChestState.Placing:
@@ -290,12 +291,12 @@ internal sealed partial class DelveChests(
         var asked = characters.MinBy(character => Vector3.DistanceSquared(character.Position, spot)).Player;
         chests.Put(chest with { State = DelveChestState.Placing, Spot = spot, Try = attempt, Asked = asked.Id, SinceMs = now });
         rpc.SendDelveFindRest(asked.Id, ChestAsset, spot.X, spot.Y, spot.Z + DelveChestRules.RestLift, DelveChestRules.RestDrop, chest.Yaw,
-            chest.Yaw + ObjectYawOffset, DelveChestRules.MostTilt);
+            chest.Yaw + ObjectYawOffset, DelveChestRules.MostTilt, DelveChestRules.LookAround);
         logger.LogInformation("[CyrodiilRP] delve.chest in {Area}: the chest drops at {Spot} ({Try}).", chest.Area, spot, attempt);
     }
 
-    // The spot found no rest: where the creature stood is tried next, and with no rest there either the chest stands at
-    // its feet.
+    // The spot found no rest: where the creature stood is tried next, and with no rest there either the chest stands where
+    // it stood.
     private void TryNext(DelveChest chest, DungeonRun run, long now)
     {
         switch (chest.Try)
@@ -304,8 +305,8 @@ internal sealed partial class DelveChests(
                 Ask(chest, run, chest.Stood, DelveRestTry.Stood, now);
                 break;
             case DelveRestTry.Stood:
-                logger.LogWarning("[CyrodiilRP] delve.chest in {Area}: no rest under where the creature stood either, so the chest stands at its feet.",
-                    chest.Area.ToManaged());
+                logger.LogWarning("[CyrodiilRP] delve.chest in {Area}: no rest under where the creature stood either, so the chest stands where it stood.",
+                    chest.Area.Area.ToManaged());
                 Place(chest, run, DelveChestRules.FallbackRest(chest.Stood));
                 break;
             default:
@@ -317,7 +318,7 @@ internal sealed partial class DelveChests(
     private void OnRestFound(PlayerId sender, DelveChestRest rest, bool rests)
     {
         var chest = chests.All.FirstOrDefault(chest => chest.State == DelveChestState.Placing && chest.Asked == sender);
-        if (chest is null || runs.Find(chest.Area) is not { } run)
+        if (chest is null || runs.Find(chest.Area.Dimension) is not { } run)
             return;
 
         if (rests && DelveChestRules.IsRestOf(chest.Spot, rest))
@@ -415,21 +416,26 @@ internal sealed partial class DelveChests(
         DelveTier.Legendary => GoodieRarity.Legendary,
     };
 
+    // The token is never taken, from the chest or from anywhere a stray one lies.
     [EventHandler(Stage.Validate)]
-    public void ClaimShare(in ItemTransferEvent transfer, EventContext context)
+    public void RefuseToken(in ItemTransferEvent transfer, EventContext context)
     {
-        if (transfer.To.Kind != ItemHolderKind.Player || !customItems.TryGet(TokenKey, out var token) || transfer.Stack.BaseId != token)
+        if (transfer.To.Kind == ItemHolderKind.Player && customItems.TryGet(TokenKey, out var token) && transfer.Stack.BaseId == token)
+            context.Cancel();
+    }
+
+    // A delve chest is never browsed: opening it is refused, and hands whoever opens it their share.
+    [EventHandler(Stage.Validate)]
+    public void ClaimShare(in ContainerOpenEvent open, EventContext context)
+    {
+        if (chests.FindByChest(open.RefId) is not { } chest)
             return;
 
-        // The token is never taken, from the chest or from anywhere a stray one lies.
-        context.Cancel();
-        if (transfer.Cause != ItemTransferCause.Container || transfer.From.Kind != ItemHolderKind.Container)
-            return;
-
+        context.Cancel(ContainerOpenReject.Refused);
         if (!online.TryGet(context.Origin, out var player) || !player.IsPlaying || !entities.TryLookup(context.Origin, out MainCharacter main))
             return;
 
-        if (chests.FindByChest(transfer.From.RefId) is not { State: DelveChestState.Open } chest || runs.Find(chest.Area) is not { } run)
+        if (chest.State != DelveChestState.Open || runs.Find(chest.Area.Dimension) is not { } run)
         {
             chat.Notify(player, DelveText.NotYours);
             return;
@@ -477,7 +483,7 @@ internal sealed partial class DelveChests(
             }
 
             if (taken > 0)
-                logger.LogInformation("[CyrodiilRP] delve.chest in {Area}: {Npc:X8} carried the spoils token, taken back.", chest.Area.ToManaged(), npc.RefId);
+                logger.LogInformation("[CyrodiilRP] delve.chest in {Area}: {Npc:X8} carried the spoils token, taken back.", chest.Area.Area.ToManaged(), npc.RefId);
         }
     }
 
@@ -507,7 +513,8 @@ internal sealed partial class DelveChests(
         var characters = new List<(OnlinePlayer, Vector3)>();
         foreach (var player in online.All.Where(player => player.IsLive && player.IsPlaying && run.Inside.Contains(player.ReadyMId)))
         {
-            if (proximity.TryLocate(player.Id, out var area, out var position) && area == run.Area)
+            if (proximity.TryLocate(player.Id, out var area, out var position) && area == run.Entrance
+                && resolver.TryLocate(player.Id, out var cell) && cell.Dimension == run.Root)
                 characters.Add((player, position));
         }
 
@@ -524,9 +531,9 @@ internal sealed partial class DelveChests(
     }
 
     private string? ZoneOf(DungeonRun run) =>
-        resolver.Find(ZoneCell.From(new FullCellId(FullAreaId.InMain(run.Area), OblivionCellIds.Interior)))?.Id
+        resolver.Find(ZoneCell.From(new FullCellId(run.EntranceArea, OblivionCellIds.Interior)))?.Id
         ?? DelveTierRules.ZoneOf(run.Inside.Select(character => _lastZone.GetValueOrDefault(character)));
 
-    private bool TryFindInterior(AreaId area, out Cell cell) =>
-        entities.TryLookup(new FullCellId(FullAreaId.InMain(area), OblivionCellIds.Interior), out cell);
+    private bool TryFindInterior(FullAreaId area, out Cell cell) =>
+        entities.TryLookup(new FullCellId(area, OblivionCellIds.Interior), out cell);
 }

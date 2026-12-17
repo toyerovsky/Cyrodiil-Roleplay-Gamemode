@@ -64,7 +64,7 @@ internal sealed class CatalogPropRegistry
             var kind = ObjectOf(entry);
             var formId = kind == PieceObject.Mesh ? 0u : uint.Parse(entry.Form, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
             var piece = new Piece(PropKeys.Of(entry.Key), entry.Name, PieceCategory.Props, entry.Asset, Scale, PieceUse.Any, kind, formId, null,
-                string.Empty, CollidesOf(entry.Type), null);
+                string.Empty, CollidesOf(entry.Type), null, HomeDoor: false, HomeMarker: false);
             props.Add(new CatalogProp(entry.Key, entry.EditorId, entry.Name, entry.Plugin, entry.Type, entry.Category,
                 new Vector3(entry.Size[0], entry.Size[1], entry.Size[2]), entry.Placements, entry.Picture, entry.Keywords, entry.Description, piece));
         }

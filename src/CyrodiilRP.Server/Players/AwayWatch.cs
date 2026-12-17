@@ -40,6 +40,8 @@ internal sealed partial class AwayWatch(
         rpc.TypingReported += OnTypingReported;
         rpc.PresenceReported += OnPresenceReported;
         online.Left += player => _stirs.Remove(player.Id);
+        // A game that reconnects keeps the screen it showed, and the server starts the player afresh: take it down
+        online.Loaded += player => rpc.SendAwayEnded(player.Id);
         commands.Add(new CommandSpec { Name = "afk", Usage = ChatText.CmdAfk, Category = CommandCategory.General, Aliases = ["away"] },
             GoAway);
     }

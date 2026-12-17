@@ -12,7 +12,7 @@ namespace CyrodiilRP.Server.Dungeons;
 // it is, and Asked the player whose game finds its rest there, while Placing. Yaw: how the chest is turned. Claimed: the
 // characters (ReadyM ids) that took their share. Marked: the characters inside whose game shows the chest as it stands.
 internal sealed record DelveChest(
-    AreaId Area,
+    FullAreaId Area,
     DelveChestState State,
     string? Zone,
     DelveTier Tier,

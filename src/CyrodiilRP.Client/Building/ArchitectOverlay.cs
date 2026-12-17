@@ -29,8 +29,10 @@ internal sealed partial class ArchitectOverlay(
     IInput input,
     ChatOverlay chat,
     ArchitectWorld world,
+    BuildingProps building,
     ArchitectCamera view,
     PiecePictures pictures,
+    FurnitureMarkerShapes furniture,
     ILogger logger)
 {
     private const string PageName = "architect";
@@ -128,6 +130,7 @@ internal sealed partial class ArchitectOverlay(
 
         if (!_open || plot != _plot || tool != _tool)
         {
+            building.ShowMarkers(true);
             world.Begin(plot, tool);
             view.Begin(plot);
         }
@@ -171,6 +174,7 @@ internal sealed partial class ArchitectOverlay(
     private void Update()
     {
         pictures.Wanted = _open;
+        furniture.Show(_open ? world.ListShownFurniture() : []);
         if (!_open || !Page.IsReady || Page.Opened is not { } opened)
             return;
 
@@ -236,6 +240,7 @@ internal sealed partial class ArchitectOverlay(
         world.SetPlotPieces([]);
         world.End();
         view.End();
+        building.ShowMarkers(false);
         if (Page.Opened is not { } opened)
             return;
 
@@ -516,6 +521,16 @@ internal sealed partial class ArchitectOverlay(
 
     [ReceiveFromCef]
     private void OnArchitectShareWithFaction(BrowserHandle browser, bool shared) => rpc.SendArchitectShareWithFaction(shared);
+
+    [ReceiveFromCef]
+    private void OnArchitectOfferForSale(BrowserHandle browser, bool forSale, int price) => rpc.SendArchitectOfferForSale(forSale, price);
+
+    [ReceiveFromCef]
+    private void OnArchitectChooseHome(BrowserHandle browser, string interior) => rpc.SendArchitectChooseHome(interior);
+
+    // How much of a home's shell shows, in percent.
+    [ReceiveFromCef]
+    private void OnArchitectShellOpacity(BrowserHandle browser, int percent) => building.SeeShellsThrough(Math.Clamp(percent, 0, 100) / 100f);
 
     [ReceiveFromCef]
     private void OnArchitectCopy(BrowserHandle browser) => world.Copy();

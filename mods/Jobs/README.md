@@ -34,8 +34,8 @@ Roleplay jobs for the ReadyM Roleplay server on OblivionMP, from the game's own 
     setup allowed measures in their game (`ILocalProps.TryMeasure`); until then it is a flat 3 by 3. Carry it to an outlet and put it down there: the crate is delivered, can no longer
     be picked up, and is cleared away 10 s later. The **Dock Foreman** pays 1 gold a delivered crate when you ask (his window),
     and remembers what he owes you over restarts (`wages.json`, by ReadyM account).
-  - **Lumber:** the **Lumber Camp Leader** sells the Lumber Axe for 50 gold, about 50 crates, and buys firewood at 1
-    gold each; a tree gives more than one.
+  - **Lumber:** the **Lumber Camp Leader** sells the Lumber Axe for 50 gold, about 50 crates, and buys planks at 1
+    gold each; a tree gives more than one. Planks build pieces on a plot (Cyrodiil RP's building materials).
   - **Quarry:** the **Quarry Foreman** sells an Iron Warhammer for 150 gold and buys stone bricks at 1 gold each.
   - Foremen are people Jobs stands and keeps itself (`ForemanNpcs`), labelled over their heads and named by role on the
     crosshair of whoever faces one (`ForemanCrosshair`). They take no harm. Talking to one in the
@@ -57,7 +57,7 @@ The server decides everything. A felled tree, a spent node and a block of quarri
 > **Needs SDK features no package has yet.** It builds against an oblivion-mod checkout on its rp-framework branch
 > (see [../README.md](../README.md)), which carries new SDK APIs: `IFoliage` and `IProps` (client and server),
 > `IAnimations`, `IWeaponHits`, `IEquippedWeapon` and `ILocalProps` (client), with `ILocalProps.FindRest` for carrying
-> and `ILocalProps.PlaceBox` for the docks' deposits, and `ICustomItems` (server) for the firewood and the lumber axe. The relay, the game's OblivionMp mod and
+> and `ILocalProps.PlaceBox` for the docks' deposits, and `ICustomItems` (server) for the plank and the lumber axe. The relay, the game's OblivionMp mod and
 > the SDK mod must be that build too. What changed in the SDK and why: [docs/SDK-CHANGES.md](docs/SDK-CHANGES.md).
 
 ## How trees work in Oblivion Remastered
@@ -97,13 +97,13 @@ real references, and are not handled yet.
   when it lands. `tools/HitBoxProbe` shows the hit box's state.
 - **Sharing:** a tree's damage adds up for everyone who strikes it, and what it gives is shared by that damage, most
   valuable first, as an ore node's is: whoever did most of the work gets the best of it, and one last hit snuck in
-  gets little or nothing. Firewood is worth 1 gold, so with it alone the share is simply by damage.
+  gets little or nothing. A plank is worth 1 gold, so with it alone the share is simply by damage.
 - **Lumber camps** (`lumberCampsOnly`, off by default): a tree can only be felled within 30 m of a lumber camp, a map
   marker named "...Lumber..." or one in the config. The first attack on a tree outside every camp says where wood can
   be had.
 - **The panel:** a small half-transparent plate at the top right, 30% down the screen, shows the tree, vein or quarry
   last hit ("Oak", "Iron vein", "Aleswell Quarry"), its progress ("12 / 20" and a thin bar), and under it what came of
-  it: what the player got ("+3 Firewood"), a hint, or why a hit did not count (no axe, too far, outside a lumber
+  it: what the player got ("+3 Plank"), a hint, or why a hit did not count (no axe, too far, outside a lumber
   camp, someone felled it a moment before). It fades six seconds after the last hit and steps aside while a game menu
   is open. Its page is `Content/web/panel.html` (plain HTML, Cinzel and Alegreya, the fonts' OFL licences beside
   them, and in `art/` the game's own HUD box and diamond tab, which `ui/scripts/bake-game-art.py` writes, and its
@@ -121,7 +121,7 @@ A mod that draws its own woodcutting interface (a CEF page, a widget) injects `I
 | `ShowMessages` | false keeps woodcutting out of Jobs' own panel, for a mod that draws its own |
 | `LumberCampsOnly`, `LumberCamps` | whether trees are kept to lumber camps, and the camps (name, center, radius) |
 | `HitCounted` | a hit of this player's the server counted: the tree's `FoliageId`, `Kind` ("Oak", empty for an unlisted kind), `Damage` so far (everyone's), `Health` |
-| `ChopEnded` | `Felled` (a tree this player hit came down) or `Refused`, the sentence Jobs has for it, and `Gains`, what the player got, each such as "3 Firewood" |
+| `ChopEnded` | `Felled` (a tree this player hit came down) or `Refused`, the sentence Jobs has for it, and `Gains`, what the player got, each such as "3 Plank" |
 | `TreeFelled` | any tree coming down near this player, theirs included (`ByLocalPlayer`), with its kind, scale and `Feller` |
 | `TreeGrewBack` | a felled tree's `FoliageId` |
 
@@ -173,7 +173,7 @@ does not regrow the forest.
 **Its own items.** Oblivion has no log or firewood item, so the mod makes them at run time through the SDK's
 `ICustomItems`, with no plugin: each entry of `items` is a copy of a game-file item (`base`) with whatever of `name`,
 `value`, `weight`, `damage`, `armor`, `mesh`, `scale`, `icon` (another item's inventory icon) and `enchantment` it sets
-in place of the base's (the config's comment shows an enchantment's shape). A felled tree gives **Firewood** (a Stone
+in place of the base's (the config's comment shows an enchantment's shape). A felled tree gives **Planks** (key `jobs.firewood`, a Stone
 Brick shown with a static mesh and Gnarl Bark's icon, so it drops, bounces and sounds like what it looks like), and the **Lumber Axe** is an
 Iron Battle Axe that does 1 damage in a fight and chops as a tier 1 axe. A drop or an axe names one as `"custom:"` and
 its `key`; the staff give one through the admin panel, and the lumber axe is bought. Custom items last one server session: a restart loses those in saved inventories.
@@ -216,9 +216,9 @@ its `key`; the staff give one through the admin panel, and the lumber axe is bou
   fall. A player who comes close later, or joins later, sees only the stump. Untested in game.
 - A tree is a foliage mesh whose name (not its folder) holds "tree" and not "branch", "bark", "shrub", "bush" or
   "stump": the fallen-branch meshes (`SM_Branches_TreeBark_*`) near Weye counted as trees before.
-- Firewood on a chopping block.
-- **Custom items:** the firewood's mesh (`Wood01`) is a plank, waiting for a better pick. Its Gnarl Bark icon, armor
-  ratings and enchantments are untested in game. Seen working in game: the lumber axe, firewood with its mesh, collision and sounds. A
+- Planks on a chopping block.
+- **Custom items:** the plank's mesh (`Wood01`). Its Gnarl Bark icon, armor
+  ratings and enchantments are untested in game. Seen working in game: the lumber axe, the plank with its mesh, collision and sounds. A
   replaced mesh does not show on a weapon in hand yet.
 - **Mining by damage, normal attacks included, is untested in game**, as are bark chips and chips flying back towards
   the one who struck. Before it, seen working: iron (KotN's vein, whose mesh comes from

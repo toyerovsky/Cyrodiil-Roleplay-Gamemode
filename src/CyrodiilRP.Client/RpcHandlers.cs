@@ -316,8 +316,8 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
     partial void OnDelveProgress(string banner, int slain, int creatures, string tier) =>
         DelveProgressed?.Invoke(banner, slain, creatures, tier);
 
-    partial void OnDelveFindRest(string asset, float x, float y, float z, float drop, float yaw, float standYaw, float mostTilt) =>
-        DelveRestAsked?.Invoke(new DelveRestAsk(asset, new Vector3(x, y, z), drop, yaw, standYaw, mostTilt));
+    partial void OnDelveFindRest(string asset, float x, float y, float z, float drop, float yaw, float standYaw, float mostTilt, float around) =>
+        DelveRestAsked?.Invoke(new DelveRestAsk(asset, new Vector3(x, y, z), drop, yaw, standYaw, mostTilt, around));
 
     public event Action? GamblingInvitationShown;
     public event Action<string>? GamblingChanged;
@@ -420,9 +420,13 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     public event Action<long, long[], string[], float[], long[]>? PiecesStood;
 
+    public event Action<Vector3>? HomeHeld;
+
     public event Action<long[]>? PiecesGone;
 
     public event Action<string[], string[], float[]>? ArchitectCatalogueArrived;
+
+    public event Action<string[], int[], float[]>? ArchitectFurnitureMarkersArrived;
 
     public event Action<string, long, string>? ArchitectChanged;
 
@@ -444,12 +448,17 @@ internal sealed partial class RpcHandlers(IUserInterface ui)
 
     partial void OnPlotsHere(string signAsset, long[] plots, float[] numbers) => PlotsArrived?.Invoke(signAsset, plots, numbers);
 
+    partial void OnHomeHeld(float x, float y, float z) => HomeHeld?.Invoke(new Vector3(x, y, z));
+
     partial void OnPiecesStood(long plot, long[] pieces, string[] assets, float[] numbers, long[] references) =>
         PiecesStood?.Invoke(plot, pieces, assets, numbers, references);
 
     partial void OnPiecesGone(long[] pieces) => PiecesGone?.Invoke(pieces);
 
     partial void OnArchitectCatalogue(string[] keys, string[] assets, float[] scales) => ArchitectCatalogueArrived?.Invoke(keys, assets, scales);
+
+    partial void OnArchitectFurnitureMarkers(string[] pieces, int[] counts, float[] numbers) =>
+        ArchitectFurnitureMarkersArrived?.Invoke(pieces, counts, numbers);
 
     partial void OnArchitectState(string json, long plot, string tool) => ArchitectChanged?.Invoke(json, plot, tool);
 

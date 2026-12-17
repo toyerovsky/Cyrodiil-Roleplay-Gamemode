@@ -18,7 +18,7 @@ export const PAGES = [
   { name: "loot", title: "Loot", scenarios: ["", "delve", "many", "custom"], game: "Goodies/LootOverlay.cs" },
   { name: "notebook", title: "Notebooks", scenarios: ["", "book", "plain", "poster", "new", "poor", "full", "many"], game: "Notebooks/NotebookOverlay.cs" },
   { name: "menu", title: "Player menu", scenarios: ["", "help", "account", "dice", "lore", "faction", "factionmember", "factionless"], game: "PlayerMenu/PlayerMenuOverlay.cs" },
-  { name: "architect", title: "Architect", scenarios: ["", "blank", "picked", "mark", "marked", "player", "polish"], game: "Building/ArchitectOverlay.cs" },
+  { name: "architect", title: "Architect", scenarios: ["", "blank", "picked", "mark", "marked", "player", "polish", "home"], game: "Building/ArchitectOverlay.cs" },
   { name: "admin", title: "Staff panel", scenarios: ["", "card", "items", "offduty", "sanctions", "audit", "world", "nospawn", "dice", "gambling", "factions"], game: "Admin/AdminOverlay.cs" },
   { name: "frozen", title: "Frozen", scenarios: ["", "long"], game: "Admin/FrozenOverlay.cs" },
   { name: "welcome", title: "Welcome", scenarios: ["", "first", "empty"], game: "Welcome/WelcomeOverlay.cs" },
